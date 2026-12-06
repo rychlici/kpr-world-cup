@@ -57,12 +57,13 @@ export const vychoziVolby = (): VolbyPlanu => ({
 export function formatPro(jednotek: number): Format | null {
   if (jednotek >= 2 && jednotek <= 6) return 'liga';
   if (jednotek >= 7 && jednotek <= 12) return 'k12';
-  if (jednotek >= 13 && jednotek <= 24) return 'k24';
+  if (jednotek >= 13 && jednotek <= 18) return 'k24';
+  if (jednotek >= 19 && jednotek <= 24) return 'k24p';
   if (jednotek >= 25 && jednotek <= MAX_JEDNOTEK) return 'k48';
   return null;
 }
 
-const PORADI_FORMATU: Record<Format, number> = { liga: 0, k12: 1, k24: 2, k48: 3 };
+const PORADI_FORMATU: Record<Format, number> = { liga: 0, k12: 1, k24: 2, k24p: 3, k48: 4 };
 
 export function celkemSRezervou(jadro: number, rezervaProcent: number): number {
   return Math.ceil((jadro * 100) / (100 - rezervaProcent));
@@ -100,13 +101,16 @@ export function sestavKola(
     return kola;
   }
   kola.push({ druh: 'kval', nazev: 'KVALIFIKACE', rezimQcpr: 'trenink', delka: dK, rozjizdek: kvalRozj, volitelne: false });
-  if (volby.kval2) {
+  if (volby.kval2 && format !== 'k24p') {
     kola.push({ druh: 'kval2', nazev: 'KVALIFIKACE, 2. POKUS', rezimQcpr: 'trenink', delka: dK, rozjizdek: kvalRozj, volitelne: true });
   }
-  if (format === 'k48') {
+  if (format === 'k24p') {
+    kola.push({ druh: 'boj', nazev: 'BOJE O POSTUP', rezimQcpr: 'hra', delka: dH, rozjizdek: 2, volitelne: false });
+  }
+  if (format === 'k48' || format === 'k24p') {
     kola.push({ druh: 'rozstrel', nazev: 'ROZSTŘELY', rezimQcpr: 'hra', delka: dH, rozjizdek: 3, volitelne: false });
   }
-  if (format === 'k24' || format === 'k48') {
+  if (format === 'k24' || format === 'k24p' || format === 'k48') {
     kola.push({ druh: 'semi', nazev: 'SEMIFINÁLE', rezimQcpr: 'hra', delka: dH, rozjizdek: 2, volitelne: false });
   }
   if (format === 'k12' && sMalym) {
@@ -253,7 +257,7 @@ export function naplanuj(v: VstupPlanu): VystupPlanu {
     if (pouzitFormat === 'liga') {
       pridej('ligaKolo', 'Přidat další kolo CPR Game', zvolena.dH + v.prechod);
     } else {
-      if (!v.volby.kval2) {
+      if (!v.volby.kval2 && pouzitFormat !== 'k24p') {
         pridej('kval2', 'Přidat druhý kvalifikační pokus, počítá se lepší výsledek', Math.ceil(jedn / 6) * (zvolena.dK + v.prechod));
       }
       if (pouzitFormat === 'k12' && jedn - 6 >= 2 && !zvolena.sMalym) {

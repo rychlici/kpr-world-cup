@@ -44,6 +44,9 @@ export async function sekce(p: Page, id: string) {
 }
 
 let skore = 99;
+export const resetSkore = () => {
+  skore = 99;
+};
 export const dalsiSkore = () => {
   skore -= 1;
   if (skore < 20) skore = 98;

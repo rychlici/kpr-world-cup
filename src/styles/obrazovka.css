@@ -616,6 +616,18 @@ body.obrazovka.bez-kurzoru * {
   font-size: 24px;
   padding: 5px 12px;
 }
+/* Čtyři kvalifikační rozjížďky vedle sebe: užší řádky, ať se vejdou jména. */
+.o-vysledky.ctyri {
+  gap: 24px;
+}
+.o-vysledky.ctyri .o-radek {
+  gap: 10px;
+  padding: 10px 12px;
+  border-left-width: 6px;
+}
+.o-vysledky.ctyri .o-misto {
+  width: 1.5em;
+}
 .o-tabulka .o-radek:nth-child(1) { animation-delay: 0.02s; }
 .o-tabulka .o-radek:nth-child(2) { animation-delay: 0.04s; }
 .o-tabulka .o-radek:nth-child(3) { animation-delay: 0.06s; }

@@ -45,6 +45,7 @@ export const NAZEV_FORMATU: Record<Format, string> = {
   liga: 'LIGA',
   k12: 'KVALIFIKACE A FINÁLE',
   k24: 'KVALIFIKACE, SEMIFINÁLE, FINÁLE',
+  k24p: 'KVALIFIKACE, BOJE O POSTUP, ROZSTŘELY, SEMIFINÁLE, FINÁLE',
   k48: 'KVALIFIKACE, ROZSTŘELY, SEMIFINÁLE, FINÁLE',
 };
 
@@ -52,6 +53,7 @@ export const NAZEV_DRUHU: Record<DruhKola, string> = {
   kval: 'KVALIFIKACE',
   kval2: 'KVALIFIKACE, 2. POKUS',
   hra: 'KOLO',
+  boj: 'BOJE O POSTUP',
   rozstrel: 'ROZSTŘEL',
   semi: 'SEMIFINÁLE',
   male: 'MALÉ FINÁLE',

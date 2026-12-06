@@ -192,7 +192,7 @@ function NavrhPlanu({ s, onSekce }: { s: Soutez; onSekce: (x: Sekce) => void }) 
                   <input type="number" min={2} max={12} value={volby?.ligaKol ?? 3} onChange={(e) => nastav({ ligaKol: Math.max(2, cislo((e.target as HTMLInputElement).value)) })} />
                 </label>
               )}
-              {p.format !== 'liga' && (
+              {p.format !== 'liga' && p.format !== 'k24p' && (
                 <label class="pole">
                   Druhý kvalifikační pokus
                   <select value={volby?.kval2 ? 'ano' : 'ne'} onChange={(e) => nastav({ kval2: (e.target as HTMLSelectElement).value === 'ano' })}>

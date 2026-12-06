@@ -3,8 +3,8 @@
 
 export type Rezim = 'tymy' | 'jednotlivci';
 export type RezimQcpr = 'trenink' | 'hra';
-export type Format = 'liga' | 'k12' | 'k24' | 'k48';
-export type DruhKola = 'kval' | 'kval2' | 'hra' | 'rozstrel' | 'semi' | 'male' | 'finale';
+export type Format = 'liga' | 'k12' | 'k24' | 'k24p' | 'k48';
+export type DruhKola = 'kval' | 'kval2' | 'hra' | 'boj' | 'rozstrel' | 'semi' | 'male' | 'finale';
 export type Pole = 'hloubka' | 'uvolneni' | 'frekvence' | 'poloha';
 export const POLE: Pole[] = ['hloubka', 'uvolneni', 'frekvence', 'poloha'];
 

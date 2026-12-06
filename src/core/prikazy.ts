@@ -11,6 +11,7 @@ import {
   koloDruhu,
   najdiRozhodnuti,
   pokusProShodu,
+  nazevSkupiny,
   poradiProSemiHadem,
   rozjizdkyKola,
   slozeniKola,
@@ -308,20 +309,8 @@ function vytvorRozjizdkyKola(k: Soutez, kolo: Kolo) {
     novaRozjizdka(k, kolo, 1, kolo.nazev, obs);
     return;
   }
-  const nazevSkupiny = (i: number) => {
-    switch (kolo.druh) {
-      case 'kval':
-      case 'kval2':
-        return `${kolo.nazev}, ROZJÍŽĎKA ${i + 1}`;
-      case 'rozstrel':
-        return `ROZSTŘEL ${i + 1}`;
-      case 'semi':
-        return `SEMIFINÁLE ${i + 1}`;
-      default:
-        return kolo.nazev;
-    }
-  };
-  kolo.skupiny.forEach((g, i) => novaRozjizdka(k, kolo, i + 1, nazevSkupiny(i), g));
+  const nazev = (i: number) => (kolo.druh === 'kval' || kolo.druh === 'kval2' ? `${kolo.nazev}, ROZJÍŽĎKA ${i + 1}` : nazevSkupiny(k, kolo, i));
+  kolo.skupiny.forEach((g, i) => novaRozjizdka(k, kolo, i + 1, nazev(i), g));
 }
 
 export function pripravKolo(s: Soutez, ctx: Ctx, koloId: string): Vysledek {

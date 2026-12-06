@@ -2,10 +2,10 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { formatCasu, stavCasovace } from '../core/casovac';
 import { figurina, KRATKY_NAZEV_POLE, NAZEV_REZIMU } from '../core/konstanty';
-import { aktivniKola, konecnePoradi, poradiKola, rozjizdkyKola, slozeniKola, tabulkaLigy } from '../core/poradi';
+import { aktivniKola, konecnePoradi, nazevSkupiny, poradiKola, rozjizdkyKola, slozeniKola, tabulkaLigy } from '../core/poradi';
 import { hodnotyProShodu } from '../core/prikazy';
 import { casovaOsa } from '../core/skluz';
-import type { Casovac, Kolo, Rozjizdka, Soutez } from '../core/types';
+import type { Casovac, Rozjizdka, Soutez } from '../core/types';
 import { POLE } from '../core/types';
 import { dalsiKolo, hranicePostupu, urciZobrazeni, type Zobrazeni } from '../core/zobrazeni';
 import * as db from '../data/db';
@@ -351,11 +351,11 @@ function VysledkyPohled({ s, z, ted }: { s: Soutez; z: Zobrazeni; ted: number })
   return (
     <>
       <Hlava s={s} titul={`VÝSLEDKY: ${kolo.nazev}`} podtitul={kolo.stav === 'uzavreno' ? 'KONEČNÉ VÝSLEDKY KOLA' : 'PRŮBĚŽNÉ VÝSLEDKY'} ted={ted} />
-      <div class={`o-vysledky ${vice || t ? 'vedle' : ''}`}>
+      <div class={`o-vysledky ${vice || t ? 'vedle' : ''} ${pk.skupiny.length >= 4 ? 'ctyri' : ''}`}>
         {pk.skupiny.map((g, gi) => {
           const radky = [...g.radky].sort((a, b) => a.pozice - b.pozice);
           const pocet = radky.length + g.bezVysledku.length;
-          const rm = vice || t ? { sloupcu: 1, radku: Math.max(pocet, 1), vel: pocet > 9 ? 's' : pocet > 6 ? 'm' : 'l' } : rozmerTabulky(pocet);
+          const rm = vice || t ? { sloupcu: 1, radku: Math.max(pocet, 1), vel: pocet > 9 ? 's' : pocet > 6 || pk.skupiny.length >= 4 ? 'm' : 'l' } : rozmerTabulky(pocet);
           return (
             <section key={gi} class="o-skupina">
               {vice && <h2>{g.nazev}</h2>}
@@ -433,13 +433,6 @@ function VysledkyPohled({ s, z, ted }: { s: Soutez; z: Zobrazeni; ted: number })
   );
 }
 
-function nazevSkupiny(k: Kolo, i: number): string {
-  if (k.druh === 'rozstrel') return `ROZSTŘEL ${i + 1}`;
-  if (k.druh === 'semi') return `SEMIFINÁLE ${i + 1}`;
-  if (k.druh === 'finale' || k.druh === 'male') return k.nazev;
-  return `ROZJÍŽĎKA ${i + 1}`;
-}
-
 function PostupujiciPohled({ s, z, ted }: { s: Soutez; z: Zobrazeni; ted: number }) {
   const dalsi = dalsiKolo(s);
   if (!dalsi) return <Cekame s={s} z={z} ted={ted} />;
@@ -451,7 +444,7 @@ function PostupujiciPohled({ s, z, ted }: { s: Soutez; z: Zobrazeni; ted: number
       <div class={`o-postup sloupcu-${Math.min(skupiny.length, 4)}`}>
         {skupiny.map((g, i) => (
           <section key={i} class="o-postup-skupina" style={{ animationDelay: `${i * 0.25}s` }}>
-            {skupiny.length > 1 && <h2>{nazevSkupiny(dalsi, i)}</h2>}
+            {(skupiny.length > 1 || dalsi.druh === 'boj') && <h2>{nazevSkupiny(s, dalsi, i)}</h2>}
             <ul>
               {g.map((id, j) => (
                 <li key={id} style={{ animationDelay: `${i * 0.25 + j * 0.08}s` }}>

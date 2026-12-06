@@ -66,6 +66,8 @@ export function hranicePostupu(s: Soutez, k: Kolo): number | null {
   const f = s.plan?.format;
   if (!f || f === 'liga') return null;
   if (k.druh === 'rozstrel') return 4;
+  if (k.druh === 'boj') return 1;
+  if (k.druh === 'kval' && f === 'k24p') return 4;
   if (k.druh === 'semi') return 3;
   if ((k.druh === 'kval' || k.druh === 'kval2') && !(k.druh === 'kval' && aktivniKola(s).some((x) => x.druh === 'kval2'))) {
     return f === 'k12' ? 6 : f === 'k24' ? 12 : 18;

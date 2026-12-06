@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { odehrajKolo, otevriObrazovku, potvrdDialog, sekce, snimek, zalozSoutez, zapis } from './pomoc';
+import { odehrajKolo, otevriObrazovku, potvrdDialog, resetSkore, sekce, snimek, zalozSoutez, zapis } from './pomoc';
 
 test('celá soutěž ve dvou oknech: zápis je na obrazovce do 1 s, vyhlášení, export', async ({ page, context }, info) => {
   const obr = await otevriObrazovku(context);
@@ -214,4 +214,53 @@ test('14 soutěžících: kvalifikace, los semifinále na obrazovce, finále', a
   await expect(page.getByText('Soutěž je dokončená')).toBeVisible();
   await sekce(page, 'poradi');
   await expect(page.getByTestId('konecne-poradi').locator('tbody tr')).toHaveCount(14);
+});
+
+test('24 týmů: první 4 z rozjížďky, boje o 17. a 18. místo, rozstřely, semifinále, finále', async ({ page, context }, info) => {
+  test.setTimeout(240_000);
+  resetSkore();
+  const obr = await otevriObrazovku(context);
+  await zalozSoutez(page, { nazev: 'Svetovy pohar', lidi: 110, cas: 120 });
+  await expect(page.getByText('BOJE O POSTUP').first()).toBeVisible();
+
+  // Kvalifikace: 4 rozjížďky, Trénink. Po poslední výsledky po rozjížďkách s hranicí postupu.
+  let hotovo = 0;
+  await odehrajKolo(page, async () => {
+    if (++hotovo < 4) return;
+    await expect(obr.locator('[data-rezim="vysledky"]')).toBeVisible();
+    await expect(obr.getByText('ROZJÍŽĎKA 4', { exact: true })).toBeVisible();
+    await snimek(obr, `${info.project.name}-k24p-0-vysledky-kvalifikace`);
+  });
+  await expect(obr.locator('[data-rezim="postupujici"]')).toBeVisible();
+  await expect(obr.getByText('BOJ O 17. MÍSTO')).toBeVisible();
+  await expect(obr.getByText('BOJ O 18. MÍSTO')).toBeVisible();
+  await snimek(obr, `${info.project.name}-k24p-1-postupujici-boje`);
+
+  // Boje o postup: CPR Game, 4 týmy na figurínách 1 až 4.
+  const dalsi = page.getByRole('button', { name: /^Na další kolo/ });
+  await expect(dalsi.or(page.getByTestId('pripravit-kolo'))).toBeVisible();
+  if (await dalsi.isVisible()) await dalsi.click();
+  await page.getByTestId('pripravit-kolo').click();
+  const karta = page.locator('.rozjizdka').first();
+  await expect(karta).toContainText('BOJ O 17. MÍSTO');
+  await karta.getByTestId('vyvolat').click();
+  await expect(obr.locator('[data-rezim="rozjizdka"]')).toBeVisible();
+  await expect(obr.getByTestId('o-figurina-4')).toBeVisible();
+  await expect(obr.locator('.o-dlazdice.volna')).toHaveCount(2);
+  await snimek(obr, `${info.project.name}-k24p-2-boj`);
+  await odehrajKolo(page);
+  await expect(obr.getByText('ROZSTŘEL 3')).toBeVisible();
+  await snimek(obr, `${info.project.name}-k24p-3-postupujici-rozstrely`);
+
+  for (let i = 0; i < 4; i++) {
+    if (await page.getByText('Soutěž je dokončená').isVisible()) break;
+    await odehrajKolo(page);
+  }
+  await expect(page.getByText('Soutěž je dokončená')).toBeVisible();
+  await sekce(page, 'poradi');
+  const radky = page.getByTestId('konecne-poradi').locator('tbody tr');
+  await expect(radky).toHaveCount(24);
+  await expect(radky.nth(18)).toContainText('BOJ O 17. MÍSTO');
+  await expect(radky.nth(23)).toContainText('BOJ O 18. MÍSTO');
+  await snimek(page, `${info.project.name}-k24p-4-poradi`);
 });

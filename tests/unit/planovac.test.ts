@@ -49,7 +49,9 @@ describe('formát podle počtu jednotek (4.2)', () => {
     expect(formatPro(7)).toBe('k12');
     expect(formatPro(12)).toBe('k12');
     expect(formatPro(13)).toBe('k24');
-    expect(formatPro(24)).toBe('k24');
+    expect(formatPro(18)).toBe('k24');
+    expect(formatPro(19)).toBe('k24p');
+    expect(formatPro(24)).toBe('k24p');
     expect(formatPro(25)).toBe('k48');
     expect(formatPro(48)).toBe('k48');
     expect(formatPro(49)).toBeNull();
@@ -63,11 +65,14 @@ describe('akceptační kontrola 4.3', () => {
     expect(p.vejdeSe).toBe(true);
     expect(p.delkaKval).toBe(5);
     expect(p.delkaHra).toBe(4);
-    expect(p.format).toBe('k24');
-    expect(p.kola.map((k) => [k.druh, k.rozjizdek])).toEqual([
-      ['kval', 4],
-      ['semi', 2],
-      ['finale', 1],
+    expect(p.format).toBe('k24p');
+    expect(p.celkem).toBe(120);
+    expect(p.kola.map((k) => [k.druh, k.rozjizdek, k.rezimQcpr])).toEqual([
+      ['kval', 4, 'trenink'],
+      ['boj', 2, 'hra'],
+      ['rozstrel', 3, 'hra'],
+      ['semi', 2, 'hra'],
+      ['finale', 1, 'hra'],
     ]);
   });
   it('6 týmů a 4 dvojice vyjdou jako liga', () => {
@@ -91,25 +96,25 @@ describe('příklady z návrhu (8, 25, 110 lidí)', () => {
     expect(p.celkem).toBe(47);
     expect(kolikKolNavic(p, v)).toBe(9);
   });
-  it('110 lidí, 120 min: 82 min, druhý kvalifikační pokus se vejde (117)', () => {
+  it('110 lidí (24 týmů), 120 min: 120 min, druhý kvalifikační pokus se nenabízí', () => {
     const p = naplanuj(vstup(110, 120));
-    expect(p.celkem).toBe(82);
-    expect(p.rezerva).toBe(9);
-    expect(p.nabidky.find((n) => n.typ === 'kval2')).toMatchObject({ celkemPak: 117, vejdeSe: true });
+    expect(p.format).toBe('k24p');
+    expect(p.celkem).toBe(120);
+    expect(p.rezerva).toBe(12);
+    expect(p.nabidky.find((n) => n.typ === 'kval2')).toBeUndefined();
   });
-  it('110 lidí, 60 min: nevejde se, chybí 2 minuty, délky na minimu', () => {
+  it('110 lidí, 60 min: nevejde se, délky na minimu', () => {
     const p = naplanuj(vstup(110, 60));
     expect(p.vejdeSe).toBe(false);
-    expect(p.chybi).toBe(2);
+    expect(p.chybi).toBe(29);
     expect(p.delkaKval).toBe(2);
     expect(p.delkaHra).toBe(2);
   });
-  it('110 lidí, 60 min s přechodem 2 min se vejde', () => {
-    const v = { ...vstup(110, 60), prechod: 2 };
-    const p = naplanuj(v);
+  it('110 lidí, 90 min: vejde se se zkrácenými pokusy', () => {
+    const p = naplanuj(vstup(110, 90));
     expect(p.vejdeSe).toBe(true);
-    expect(p.celkem).toBe(58);
-    expect([p.delkaKval, p.delkaHra]).toEqual([3, 2]);
+    expect(p.celkem).toBe(89);
+    expect([p.delkaKval, p.delkaHra]).toEqual([2, 2]);
   });
 });
 
@@ -201,6 +206,7 @@ describe('plánovač pro všechny počty 2 až 250 a časy 45, 60, 90, 120', () 
             expect(kval.rozjizdek, tag).toBe(Math.ceil(J / 6));
           }
           if (p.format === 'k24') expect(druhy, tag).toEqual(['kval', 'semi', 'finale']);
+          if (p.format === 'k24p') expect(druhy, tag).toEqual(['kval', 'boj', 'rozstrel', 'semi', 'finale']);
           if (p.format === 'k48') expect(druhy, tag).toEqual(['kval', 'rozstrel', 'semi', 'finale']);
           if (p.format === 'k12') expect(druhy.filter((d) => d !== 'male'), tag).toEqual(['kval', 'finale']);
         }
@@ -226,9 +232,12 @@ describe('ruční přepis a volby', () => {
     expect(p.kola[4].nazev).toContain('FINÁLE');
   });
   it('druhý kvalifikační pokus', () => {
-    const p = naplanuj(vstup(110, 120, 'tymy', { kval2: true }));
+    const p = naplanuj(vstup(0, 120, 'tymy', { kval2: true, velikosti: Array(18).fill(4) }));
     expect(p.kola.map((k) => k.druh)).toEqual(['kval', 'kval2', 'semi', 'finale']);
-    expect(p.celkem).toBe(117);
+    expect(p.celkem).toBe(99);
+    // 19 až 24: postupuje se z každé rozjížďky, druhý pokus tam není
+    const q = naplanuj(vstup(110, 120, 'tymy', { kval2: true }));
+    expect(q.kola.map((k) => k.druh)).toEqual(['kval', 'boj', 'rozstrel', 'semi', 'finale']);
   });
   it('jednotlivci mají pokus nejvýš 2 minuty', () => {
     const p = naplanuj(vstup(20, 120, 'jednotlivci'));

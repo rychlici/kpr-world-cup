@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'preact/hooks';
 import { NAZEV_REZIMU } from '../core/konstanty';
 import {
-  aktivniKola, coBlokujeUzavreni, otevreneShody, poradiKola, rozjizdkyKola, slozeniKola, tabulkaLigy, type OtevrenaShoda,
+  aktivniKola, coBlokujeUzavreni, nazevSkupiny, otevreneShody, poradiKola, rozjizdkyKola, slozeniKola, tabulkaLigy, type OtevrenaShoda,
 } from '../core/poradi';
 import * as P from '../core/prikazy';
 import type { Kolo, Soutez } from '../core/types';
@@ -228,6 +228,18 @@ export function KoloSekce({ onSekce }: { onSekce: (s: Sekce) => void }) {
 function PripravaKola({ s, kolo }: { s: Soutez; kolo: Kolo }) {
   const sl = slozeniKola(s, kolo);
   const ro = obchod.jenCteni;
+  const ted = useTed(500);
+  const nasazeni = kolo.druh === 'rozstrel' ? otevreneShody(s).filter((x) => x.kontext === 'nasazeni') : [];
+  if (nasazeni.length > 0)
+    return (
+      <div class="karta">
+        <h2>Nasazení do rozstřelů</h2>
+        <p class="pozn">Přímo postupující se do rozstřelů rozdělí hadem podle procent z kvalifikace. Stejné procento mění rozdělení, rozhodněte proto pořadí.</p>
+        {nasazeni.map((x) => (
+          <KartaShody key={x.klic + x.jednotky.join()} s={s} o={x} ted={ted} vybrany={null} onVyber={() => undefined} />
+        ))}
+      </div>
+    );
   if (sl.chyba) return <div class="zprava info">{sl.chyba}</div>;
   if (sl.potrebujeLos) return <Losovani s={s} kolo={kolo} kandidati={sl.kandidatiLosu} />;
   const liga = s.plan?.format === 'liga';
@@ -237,7 +249,7 @@ function PripravaKola({ s, kolo }: { s: Soutez; kolo: Kolo }) {
       {liga && <LigaTabulkaMala s={s} />}
       {sl.skupiny.map((g, i) => (
         <p key={i}>
-          <b>{sl.skupiny.length > 1 ? `${kolo.druh === 'rozstrel' ? 'Rozstřel' : 'Rozjížďka'} ${i + 1}: ` : ''}</b>
+          <b>{sl.skupiny.length > 1 || kolo.druh === 'boj' ? `${nazevSkupiny(s, kolo, i)}: ` : ''}</b>
           {g.map((id) => jm(s, id)).join(', ')}
         </p>
       ))}

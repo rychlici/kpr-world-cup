@@ -160,6 +160,87 @@ export function vyrovnaneRozjizdky(ids: string[]): string[][] {
 
 const formatSouteze = (s: Soutez): Format => s.plan?.format ?? 'liga';
 
+/** Kolik jich v 19 až 24 postupuje z každé kvalifikační rozjížďky přímo. */
+export const POSTUP_Z_ROZJIZDKY = 4;
+
+/** Název skupiny (rozjížďky) v kole: ROZJÍŽĎKA 2, BOJ O 17. MÍSTO, ROZSTŘEL 1, SEMIFINÁLE 2. */
+export function nazevSkupiny(s: Soutez, kolo: Kolo, i: number): string {
+  switch (kolo.druh) {
+    case 'kval':
+    case 'kval2':
+      return `ROZJÍŽĎKA ${i + 1}`;
+    case 'boj':
+      return `BOJ O ${primychPostupu(s) + 1 + i}. MÍSTO`;
+    case 'rozstrel':
+      return `ROZSTŘEL ${i + 1}`;
+    case 'semi':
+      return `SEMIFINÁLE ${i + 1}`;
+    default:
+      return kolo.nazev;
+  }
+}
+
+/** Kvalifikační rozjížďky (skupiny) v pořadí po rozhodnutých shodách. Jen formát 19 až 24. */
+function kvalPoRozjizdkach(s: Soutez): string[][] | null {
+  const kval = koloDruhu(s, 'kval');
+  if (!kval || kval.stav !== 'uzavreno') return null;
+  return poradiKola(s, kval).skupiny.map((g) => [...g.radky].sort((a, b) => a.pozice - b.pozice).map((r) => r.jednotkaId));
+}
+
+/** Počet týmů, které z kvalifikace postupují přímo (první 4 z každé rozjížďky). */
+export function primychPostupu(s: Soutez): number {
+  const kval = koloDruhu(s, 'kval');
+  if (!kval) return 0;
+  const skupiny = kval.skupiny.length > 0 ? kval.skupiny : vyrovnaneRozjizdky(s.jednotky.map((j) => j.id));
+  return skupiny.reduce((a, g) => a + Math.min(POSTUP_Z_ROZJIZDKY, g.length), 0);
+}
+
+/** Přímo postupující z kvalifikace (první 4 z každé rozjížďky). */
+export function primoPostupujici(s: Soutez): string[] | null {
+  const g = kvalPoRozjizdkach(s);
+  return g ? g.flatMap((x) => x.slice(0, POSTUP_Z_ROZJIZDKY)) : null;
+}
+
+/** Kdo hraje boje o postup: [5. místa ze všech rozjížděk, 6. místa], jen neprázdné. */
+export function kandidatiBoju(s: Soutez): string[][] | null {
+  const g = kvalPoRozjizdkach(s);
+  if (!g) return null;
+  const out: string[][] = [];
+  for (let p = POSTUP_Z_ROZJIZDKY; p < 6; p++) {
+    const ids = g.map((x) => x[p]).filter((x): x is string => !!x);
+    if (ids.length > 0) out.push(ids);
+  }
+  return out;
+}
+
+/** Vítězové bojů o postup v pořadí míst (17., 18.). Kdo je v boji sám, postupuje bez boje. */
+export function vitezoveBoju(s: Soutez): string[] | null {
+  const kand = kandidatiBoju(s);
+  if (!kand) return null;
+  const boj = koloDruhu(s, 'boj');
+  const hraji = kand.filter((g) => g.length > 1);
+  if (hraji.length > 0 && (!boj || boj.stav !== 'uzavreno')) return null;
+  const pk = boj && boj.stav === 'uzavreno' ? poradiKola(s, boj) : null;
+  let gi = 0;
+  return kand.map((g) => {
+    if (g.length === 1) return g[0];
+    const sk = pk!.skupiny[gi++];
+    return [...sk.radky].sort((a, b) => a.pozice - b.pozice)[0].jednotkaId;
+  });
+}
+
+/** Nasazení přímo postupujících do rozstřelů podle procent z kvalifikace (napříč rozjížďkami). */
+export function poradiProNasazeni(s: Soutez): VysledekRazeni | null {
+  const kval = koloDruhu(s, 'kval');
+  const ids = primoPostupujici(s);
+  if (!kval || !ids) return null;
+  const polozky: Polozka[] = ids.map((id) => {
+    const sk = kvalVysledek(s, id)?.hodnoty.celkem ?? -1;
+    return { jednotkaId: id, skore: sk, klic: `skore:${sk}` };
+  });
+  return seradSeShodami(polozky, s.shody, kval.id, 'nasazeni', (p) => `R${had(p, 3)}`, true);
+}
+
 // ---------- pořadí kola ----------
 
 export interface SkupinaPoradi {
@@ -185,12 +266,16 @@ function slotProKolo(s: Soutez, kolo: Kolo): { slot: ((p: number) => string) | n
       const ctx = kvalKontext(s);
       if (!ctx || ctx.id !== kolo.id) return { slot: null, kontext: 'postup' };
       if (f === 'k12') return { slot: (p) => (p < 6 ? 'F' : 'X'), kontext: 'postup' };
+      // 19 až 24: v každé rozjížďce první 4 postupují, 5. a 6. jdou do bojů o postup.
+      if (f === 'k24p') return { slot: (p) => (p < POSTUP_Z_ROZJIZDKY ? 'P' : p === POSTUP_Z_ROZJIZDKY ? 'B5' : p === POSTUP_Z_ROZJIZDKY + 1 ? 'B6' : 'X'), kontext: 'postup' };
       if (f === 'k24') {
         const sfHad = s.nastaveni.semifinaleZpusob === 'had';
         return { slot: (p) => (p < 12 ? (sfHad ? `S${had(p, 2)}` : 'S') : 'X'), kontext: 'postup' };
       }
       return { slot: (p) => (p < 18 ? `R${had(p, 3)}` : 'X'), kontext: 'postup' };
     }
+    case 'boj':
+      return { slot: (p) => (p === 0 ? 'P' : 'X'), kontext: 'postup' };
     case 'rozstrel':
       return { slot: (p) => (p < 4 ? 'S' : 'X'), kontext: 'postup' };
     case 'semi':
@@ -205,7 +290,7 @@ function slotProKolo(s: Soutez, kolo: Kolo): { slot: ((p: number) => string) | n
 export function poradiKola(s: Soutez, kolo: Kolo): PoradiKola {
   const { slot, kontext } = slotProKolo(s, kolo);
   const jeKvalKontext = (kolo.druh === 'kval' || kolo.druh === 'kval2') && kvalKontext(s)?.id === kolo.id && kolo.druh === 'kval2';
-  const skupinove = kolo.druh === 'rozstrel' || kolo.druh === 'semi';
+  const skupinove = kolo.druh === 'rozstrel' || kolo.druh === 'semi' || kolo.druh === 'boj' || (kolo.druh === 'kval' && formatSouteze(s) === 'k24p' && kolo.skupiny.length > 0);
   const skupinyIds = skupinove ? kolo.skupiny : [kolo.jednotky];
   const skupiny: SkupinaPoradi[] = skupinyIds.map((ids, gi) => {
     const polozky: Polozka[] = [];
@@ -217,7 +302,7 @@ export function poradiKola(s: Soutez, kolo: Kolo): PoradiKola {
     }
     const kompletni = bez.length === 0;
     const r = seradSeShodami(polozky, s.shody, kolo.id, kontext, slot, kompletni);
-    const nazev = skupinove ? `${kolo.druh === 'semi' ? 'SEMIFINÁLE' : 'ROZSTŘEL'} ${gi + 1}` : kolo.nazev;
+    const nazev = skupinove ? nazevSkupiny(s, kolo, gi) : kolo.nazev;
     return { nazev, jednotky: ids, radky: r.radky, shody: r.shody, kompletni, bezVysledku: bez };
   });
   return { kolo, skupiny };
@@ -322,8 +407,13 @@ export function otevreneShody(s: Soutez): OtevrenaShoda[] {
     const fin = aktivniKola(s).find((k) => k.druh === 'finale');
     if (fin && fin.stav === 'pripraveno') out.push(...t.shody.filter((x) => x.relevantni));
   }
+  const roz = koloDruhu(s, 'rozstrel');
+  if (f === 'k24p' && roz && roz.stav === 'planovano' && vitezoveBoju(s) !== null) {
+    const r = poradiProNasazeni(s);
+    if (r) out.push(...r.shody.filter((x) => x.relevantni));
+  }
   const semi = koloDruhu(s, 'semi');
-  if (f === 'k48' && semi && semi.stav === 'planovano' && s.nastaveni.semifinaleZpusob === 'had') {
+  if ((f === 'k48' || f === 'k24p') && semi && semi.stav === 'planovano' && s.nastaveni.semifinaleZpusob === 'had') {
     const roz = koloDruhu(s, 'rozstrel');
     if (roz && roz.stav === 'uzavreno') {
       const ids = postupZRozstrelu(s);
@@ -387,7 +477,21 @@ export function slozeniKola(s: Soutez, kolo: Kolo): Slozeni {
     case 'kval':
     case 'kval2':
       return { ok: true, chyba: null, jednotky: vsechny, skupiny: vyrovnaneRozjizdky(vsechny), potrebujeLos: false, kandidatiLosu: [] };
+    case 'boj': {
+      const kand = kandidatiBoju(s);
+      if (!kand) return chybaSlozeni('Nejdřív uzavřete kvalifikaci.');
+      const hraji = kand.filter((g) => g.length > 1);
+      return { ok: true, chyba: null, jednotky: hraji.flat(), skupiny: hraji, potrebujeLos: false, kandidatiLosu: [] };
+    }
     case 'rozstrel': {
+      if (f === 'k24p') {
+        const nas = poradiProNasazeni(s);
+        const vitezove = vitezoveBoju(s);
+        if (!nas || !vitezove) return chybaSlozeni('Nejdřív uzavřete boje o postup.');
+        if (nas.shody.some((x) => x.relevantni)) return chybaSlozeni('Rozhodněte shodu, která mění nasazení do rozstřelů.');
+        const ser = [...[...nas.radky].sort((a, b) => a.pozice - b.pozice).map((x) => x.jednotkaId), ...vitezove];
+        return { ok: true, chyba: null, jednotky: ser, skupiny: rozdelHadem(ser, 3), potrebujeLos: false, kandidatiLosu: [] };
+      }
       const ser = kvalSerazene(s).slice(0, 18);
       const g = rozdelHadem(ser, 3);
       return { ok: true, chyba: null, jednotky: ser, skupiny: g, potrebujeLos: false, kandidatiLosu: [] };
@@ -522,6 +626,10 @@ export function konecnePoradi(s: Soutez): RadekKonecny[] {
   const roz = koloDruhu(s, 'rozstrel');
   if (roz && roz.stav !== 'planovano') {
     pridejVrstvu(roz.jednotky, 'ROZSTŘEL', (id) => vysledekVKole(s, roz.id, id)?.hodnoty.celkem ?? null);
+  }
+  const boj = koloDruhu(s, 'boj');
+  if (boj && boj.stav !== 'planovano') {
+    boj.skupiny.forEach((g, i) => pridejVrstvu(g, nazevSkupiny(s, boj, i), (id) => vysledekVKole(s, boj.id, id)?.hodnoty.celkem ?? null));
   }
   pridejVrstvu(
     s.jednotky.map((j) => j.id),

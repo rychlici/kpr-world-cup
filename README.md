@@ -55,8 +55,22 @@ Data soutěže se ukládají v prohlížeči, a to zvlášť pro každou variant
 |---|---|
 | 2 až 6 | Liga: všichni v každém kole, body za umístění |
 | 7 až 12 | Kvalifikace a finále (případně malé finále) |
-| 13 až 24 | Kvalifikace, 2 semifinále, finále |
+| 13 až 18 | Kvalifikace, 2 semifinále, finále |
+| 19 až 24 | Kvalifikace, boje o postup, 3 rozstřely, 2 semifinále, finále |
 | 25 až 48 | Kvalifikace, 3 rozstřely, 2 semifinále, finále |
+
+Kvalifikace je vždy v režimu **Trénink**, všechna další kola v režimu **CPR Game**.
+
+### Formát 19 až 24 (soutěž na 6 figurínách)
+
+1. **Kvalifikace** (Trénink): 4 rozjížďky. Z každé postupují první 4, tedy 16.
+2. **Boj o 17. místo** (CPR Game, figuríny 1 až 4): týmy z 5. míst všech rozjížděk. Vítěz postupuje.
+3. **Boj o 18. místo** (CPR Game, figuríny 1 až 4): týmy z 6. míst. Vítěz postupuje.
+4. **3 rozstřely** po 6: 16 přímo postupujících se seřadí podle procent z kvalifikace, vítěz boje o 17. místo je 17., o 18. místo 18. Do rozstřelů se rozdělí hadem (1. do rozstřelu 1, 2. do 2, 3. do 3, 4. do 3, 5. do 2, 6. do 1 a tak dál). Z každého rozstřelu postupují první 4.
+5. **2 semifinále** po 6 (los nebo had), z každého první 3.
+6. **Finále** 6 týmů.
+
+Shodu na hranici postupu (4. a 5. místo, 5. a 6. místo v rozjížďce) nebo shodu, která mění rozdělení do rozstřelů, rozhoduje lektor.
 
 Tým má nejméně 4 lidi. Při méně než 8 lidech aplikace doporučí jednotlivce. Jednotlivců může být nejvýš 48.
 
