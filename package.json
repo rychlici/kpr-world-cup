@@ -1,0 +1,28 @@
+{
+  "name": "kpr-world-cup",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --port 8765 --strictPort",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "balicek": "npm run build && node scripts/balicek.mjs"
+  },
+  "dependencies": {
+    "preact": "^10.29.8"
+  },
+  "devDependencies": {
+    "@fontsource/rubik": "^5.3.1",
+    "@fontsource/saira": "^5.3.1",
+    "@playwright/test": "^1.65.2",
+    "@preact/preset-vite": "^2.10.6",
+    "fake-indexeddb": "^6.2.9",
+    "typescript": "^7.0.2",
+    "vite": "^6.4.6",
+    "vite-plugin-pwa": "^2.0.0",
+    "vitest": "^3.2.7"
+  }
+}

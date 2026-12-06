@@ -1,0 +1,319 @@
+import { useCallback, useEffect, useState } from 'preact/hooks';
+import { NAZEV_REZIMU } from '../core/konstanty';
+import {
+  aktivniKola, coBlokujeUzavreni, otevreneShody, poradiKola, rozjizdkyKola, slozeniKola, tabulkaLigy, type OtevrenaShoda,
+} from '../core/poradi';
+import * as P from '../core/prikazy';
+import type { Kolo, Soutez } from '../core/types';
+import { aktualniKolo, dalsiKolo, posledniUzavreneKolo } from '../core/zobrazeni';
+import { obchod } from '../data/obchod';
+import { potvrd, useTed } from '../ui/spolecne';
+import { akce } from './akce';
+import type { Sekce } from './App';
+import { KartaRozjizdky } from './Rozjizdka';
+import { KartaShody } from './Shody';
+import { useObchod } from './useObchod';
+import { Zapis } from './Zapis';
+
+const jm = (s: Soutez, id: string) => {
+  const j = s.jednotky.find((x) => x.id === id);
+  return j ? `${j.cislo}. ${j.nazev}` : id;
+};
+
+export function PokynQcpr({ kolo }: { kolo: Kolo }) {
+  return (
+    <div class="qcpr" data-testid="qcpr-pokyn">
+      <span>V QCPR NASTAVTE:</span>
+      <span class="co">{NAZEV_REZIMU[kolo.rezimQcpr]}</span>
+      <span class="delka">{kolo.delka} MIN</span>
+      <span>{kolo.rezimQcpr === 'trenink' ? 'Bez společného startu.' : 'Společný start 3, 2, 1.'}</span>
+    </div>
+  );
+}
+
+function shodyKola(s: Soutez, kolo: Kolo): OtevrenaShoda[] {
+  const vsechny = otevreneShody(s);
+  return vsechny.filter((o) => o.koloId === kolo.id || (o.kontext === 'liga' && kolo.druh === 'finale'));
+}
+
+export function KoloSekce({ onSekce }: { onSekce: (s: Sekce) => void }) {
+  const o = useObchod();
+  const s = o.soutez!;
+  const ted = useTed(250);
+  const kola = aktivniKola(s);
+  const vychozi = aktualniKolo(s) ?? dalsiKolo(s) ?? posledniUzavreneKolo(s);
+  const [koloId, setKoloId] = useState<string | null>(null);
+  const [pokusId, setPokusId] = useState<string | null>(null);
+  const kolo = kola.find((k) => k.id === koloId) ?? vychozi;
+
+  useEffect(() => {
+    // Po uzavření kola přejdi na další.
+    if (koloId && kola.find((k) => k.id === koloId)?.stav === 'uzavreno' && vychozi && vychozi.id !== koloId && vychozi.stav !== 'uzavreno') setKoloId(null);
+  }, [s.rev]);
+
+  useEffect(() => {
+    // Zápis z jiného kola nenechávej otevřený.
+    setPokusId(null);
+  }, [kolo?.id]);
+
+  const pokus = pokusId ? s.pokusy.find((p) => p.id === pokusId) ?? null : null;
+  const rozjPokusu = pokus ? s.rozjizdky.find((r) => r.id === pokus.rozjizdkaId)! : null;
+  const koloPokusu = rozjPokusu ? s.kola.find((k) => k.id === rozjPokusu.koloId)! : null;
+
+  const dalsi = useCallback(
+    (smer: number) => {
+      if (!pokus) return;
+      const vRozj = s.pokusy.filter((p) => p.rozjizdkaId === pokus.rozjizdkaId).sort((a, b) => a.figurina - b.figurina);
+      if (smer > 100) {
+        const cil = vRozj.find((p) => p.figurina === smer - 100);
+        if (cil) setPokusId(cil.id);
+        return;
+      }
+      const i = vRozj.findIndex((p) => p.id === pokus.id);
+      const n = vRozj[(i + smer + vRozj.length) % vRozj.length];
+      if (n) setPokusId(n.id);
+    },
+    [pokus, s.rev],
+  );
+
+  if (!s.plan?.potvrzeno) {
+    return (
+      <div class="karta">
+        <h2>Kolo</h2>
+        <p>Nejdřív potvrďte plán.</p>
+        <button class="tl hlavni" onClick={() => onSekce('plan')}>
+          Na plán
+        </button>
+      </div>
+    );
+  }
+  if (!kolo) return <div class="karta">Žádné kolo.</div>;
+
+  const blokovatStart = s.kontrolaFigurin === null;
+  const rozj = rozjizdkyKola(s, kolo.id).sort((a, b) => a.cislo - b.cislo);
+  const shody = shodyKola(s, kolo);
+  const duvody = kolo.stav === 'pripraveno' ? coBlokujeUzavreni(s, kolo) : [];
+  const neshodyInfo = kolo.stav !== 'planovano' && s.plan.format !== 'liga'
+    ? poradiKola(s, kolo).skupiny.flatMap((g) => g.shody.filter((x) => !x.relevantni && g.kompletni))
+    : [];
+
+  return (
+    <>
+      <div class="radek" style="margin-bottom:10px" role="tablist">
+        {kola.map((k) => (
+          <button
+            key={k.id}
+            class={`tl male ${k.id === kolo.id ? 'tmave' : ''}`}
+            onClick={() => {
+              setKoloId(k.id);
+              setPokusId(null);
+            }}
+          >
+            {k.nazev}
+            {k.stav === 'uzavreno' ? ' (uzavřeno)' : ''}
+          </button>
+        ))}
+      </div>
+
+      {!s.zahajeno && (
+        <div class="zprava varovani radek mezera">
+          Soutěž ještě není zahájená. Zahajte ji se začátkem úvodu, aby aplikace měřila skluz.
+          <button class="tl male tmave" onClick={() => akce((x, c) => P.zahajSoutez(x, c))} data-testid="zahajit-kolo">
+            Zahájit soutěž
+          </button>
+        </div>
+      )}
+
+      <PokynQcpr kolo={kolo} />
+
+      {pokus && rozjPokusu && koloPokusu && (
+        <Zapis key={pokus.id} s={s} pokus={pokus} rozjizdka={rozjPokusu} kolo={koloPokusu} onDalsi={dalsi} onZavrit={() => setPokusId(null)} />
+      )}
+
+      {kolo.stav === 'planovano' && <PripravaKola s={s} kolo={kolo} />}
+
+      {kolo.stav !== 'planovano' && blokovatStart && (
+        <div class="karta" style="border:3px solid var(--limetka)">
+          <h3>Kontrolní bod před první rozjížďkou</h3>
+          <p>
+            Figuríny jsou v aplikaci QCPR připojené postupně v pořadí 1 až 6, takže čísla v QCPR sedí s cedulemi a s obrazovkou. Barvy v QCPR sedí s cedulemi.
+          </p>
+          <button class="tl hlavni" disabled={o.jenCteni} onClick={() => akce((x, c) => P.potvrdKontroluFigurin(x, c))} data-testid="kontrola-figurin">
+            Potvrzuji, figuríny 1 až 6 sedí
+          </button>
+        </div>
+      )}
+
+      {kolo.druh === 'semi' && kolo.stav === 'pripraveno' && <ResetLosu s={s} kolo={kolo} />}
+
+      {shody.map((x) => (
+        <KartaShody key={x.klic + x.jednotky.join()} s={s} o={x} ted={ted} vybrany={pokusId} onVyber={setPokusId} />
+      ))}
+
+      {rozj.map((r) => (
+        <KartaRozjizdky key={r.id} s={s} r={r} ted={ted} vybrany={pokusId} onVyber={setPokusId} blokovatStart={blokovatStart} />
+      ))}
+
+      {neshodyInfo.length > 0 && (
+        <div class="zprava info">
+          Sdílené místo (shoda nemění výsledek, nerozhoduje se):{' '}
+          {neshodyInfo.map((x) => x.jednotky.map((id) => jm(s, id)).join(' a ')).join('; ')}.
+        </div>
+      )}
+
+      {kolo.stav === 'pripraveno' && (
+        <div class="karta">
+          <div class="radek mezera">
+            <div>
+              <h3>Uzavření kola</h3>
+              {duvody.length > 0 ? (
+                <div class="pozn" data-testid="duvody-uzavreni">{duvody.join(' ')}</div>
+              ) : (
+                <div class="pozn">Všechny výsledky jsou zveřejněné a shody vyřešené.</div>
+              )}
+            </div>
+            <button
+              class={`tl velke ${duvody.length === 0 ? 'hlavni' : ''}`}
+              disabled={duvody.length > 0 || o.jenCteni}
+              data-testid="uzavrit-kolo"
+              onClick={async () => {
+                const ok = await potvrd({ nadpis: `Uzavřít kolo ${kolo.nazev}?`, text: 'Po uzavření se určí postupující. Opravy výsledků pak půjdou jen do přípravy dalšího kola.', ano: 'Uzavřít kolo' });
+                if (ok !== null) await akce((x, c) => P.uzavriKolo(x, c, kolo.id), { zaloha: true, hotovo: 'Kolo je uzavřené.' });
+              }}
+            >
+              Uzavřít kolo
+            </button>
+          </div>
+        </div>
+      )}
+      {kolo.stav === 'uzavreno' && dalsiKolo(s) && (
+        <div class="zprava ok radek mezera">
+          Kolo {kolo.nazev} je uzavřené.
+          <button class="tl male tmave" onClick={() => {
+            setKoloId(dalsiKolo(s)!.id);
+            setPokusId(null);
+          }}>
+            Na další kolo: {dalsiKolo(s)!.nazev}
+          </button>
+        </div>
+      )}
+      {s.ukonceno && (
+        <div class="zprava ok radek mezera">
+          Soutěž je dokončená. Vyhlaste konečné pořadí na obrazovce, stáhněte export a uložte zálohu.
+          <button class="tl male tmave" onClick={() => onSekce('obrazovka')}>
+            Vyhlášení
+          </button>
+        </div>
+      )}
+    </>
+  );
+}
+
+function PripravaKola({ s, kolo }: { s: Soutez; kolo: Kolo }) {
+  const sl = slozeniKola(s, kolo);
+  const ro = obchod.jenCteni;
+  if (sl.chyba) return <div class="zprava info">{sl.chyba}</div>;
+  if (sl.potrebujeLos) return <Losovani s={s} kolo={kolo} kandidati={sl.kandidatiLosu} />;
+  const liga = s.plan?.format === 'liga';
+  return (
+    <div class="karta">
+      <h2>Příprava kola {kolo.nazev}</h2>
+      {liga && <LigaTabulkaMala s={s} />}
+      {sl.skupiny.map((g, i) => (
+        <p key={i}>
+          <b>{sl.skupiny.length > 1 ? `${kolo.druh === 'rozstrel' ? 'Rozstřel' : 'Rozjížďka'} ${i + 1}: ` : ''}</b>
+          {g.map((id) => jm(s, id)).join(', ')}
+        </p>
+      ))}
+      <button class="tl hlavni velke" disabled={ro} onClick={() => akce((x, c) => P.pripravKolo(x, c, kolo.id), { hotovo: 'Kolo je připravené.' })} data-testid="pripravit-kolo">
+        Připravit kolo
+      </button>
+    </div>
+  );
+}
+
+function LigaTabulkaMala({ s }: { s: Soutez }) {
+  const t = tabulkaLigy(s);
+  return (
+    <p class="pozn">
+      Průběžně: {t.radky.map((r) => `${r.misto}. ${jm(s, r.jednotkaId)} (${r.body} b.)`).join(', ')}
+    </p>
+  );
+}
+
+function Losovani({ s, kolo, kandidati }: { s: Soutez; kolo: Kolo; kandidati: string[] }) {
+  const los = s.losy.find((l) => l.koloId === kolo.id);
+  const had = s.nastaveni.semifinaleZpusob === 'had';
+  const ro = obchod.jenCteni;
+  const shody = otevreneShody(s).filter((x) => x.kontext === 'semifinale');
+  const ted = useTed(500);
+  return (
+    <div class="karta">
+      <h2>{had ? 'Rozdělení do semifinále hadem' : 'Los semifinále'}</h2>
+      <p>
+        Postupuje 12: {kandidati.map((id) => jm(s, id)).join(', ')}.
+      </p>
+      <p class="pozn">{had ? 'Rozdělení podle kvalifikačního pořadí.' : 'Náhodný los do dvou skupin po 6, nezávislý na skóre. Po potvrzení se uzamkne.'}</p>
+      {shody.map((x) => (
+        <KartaShody key={x.klic} s={s} o={x} ted={ted} vybrany={null} onVyber={() => undefined} />
+      ))}
+      {los && (
+        <div class="mrizka2" data-testid="los">
+          {los.skupiny.map((g, i) => (
+            <div key={i} class="karta" style="margin:0">
+              <h3>Semifinále {i + 1}</h3>
+              <ol style="margin:4px 0;padding-left:20px">
+                {g.map((id) => (
+                  <li key={id}>{jm(s, id)}</li>
+                ))}
+              </ol>
+            </div>
+          ))}
+        </div>
+      )}
+      <div class="radek" style="margin-top:10px">
+        <button class={`tl ${los ? '' : 'hlavni velke'}`} disabled={ro || shody.length > 0} onClick={() => akce((x, c) => P.losujSemifinale(x, c, kolo.id))} data-testid="losovat">
+          {los ? (had ? 'Rozdělit znovu' : 'Losovat znovu') : had ? 'Rozdělit hadem' : 'Vylosovat'}
+        </button>
+        {los && (
+          <button
+            class="tl hlavni velke"
+            disabled={ro}
+            data-testid="uzamknout-los"
+            onClick={async () => {
+              const ok = await potvrd({ nadpis: 'Potvrdit a uzamknout los?', text: 'Los se uzamkne. Opakovat ho půjde jen přes RESETOVAT A ZNOVU VYLOSOVAT se záznamem v historii.', ano: 'Uzamknout' });
+              if (ok !== null) await akce((x, c) => P.uzamkniLos(x, c, kolo.id), { zaloha: true, hotovo: 'Los je uzamčený, semifinále připravené.' });
+            }}
+          >
+            Potvrdit a uzamknout
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function ResetLosu({ s, kolo }: { s: Soutez; kolo: Kolo }) {
+  const los = s.losy.find((l) => l.koloId === kolo.id);
+  if (!los) return null;
+  return (
+    <div class="radek" style="justify-content:flex-end;margin-bottom:8px">
+      <span class="pozn">Los uzamčen {los.kdo ? `(${los.kdo})` : ''}.</span>
+      <button
+        class="tl male nebezpeci"
+        disabled={obchod.jenCteni}
+        onClick={async () => {
+          const ok = await potvrd({
+            nadpis: 'RESETOVAT A ZNOVU VYLOSOVAT?',
+            text: 'Uzamčený los se zruší a semifinále se vylosuje znovu. Jde to jen před startem semifinále. Zapíše se do historie.',
+            ano: 'Resetovat los',
+            nebezpeci: true,
+          });
+          if (ok !== null) await akce((x, c) => P.resetujLos(x, c, kolo.id), { hotovo: 'Los je zrušený, losujte znovu.' });
+        }}
+      >
+        Resetovat a znovu vylosovat
+      </button>
+    </div>
+  );
+}

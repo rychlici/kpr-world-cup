@@ -1,0 +1,96 @@
+:root {
+  --modra: #243054;
+  --modra-2: #34406a;
+  --modra-svetla: #e6e8ef;
+  --limetka: #dcef24;
+  --seda: #f8f9f9;
+  --seda-2: #eceef1;
+  --seda-3: #d5d9e0;
+  --text-2: #5a6380;
+  --bila: #ffffff;
+  --chyba: #c8102e;
+  --chyba-pozadi: #fdecee;
+  --ok: #0f7a3a;
+  --ok-pozadi: #e6f4ec;
+  --varovani: #8a5a00;
+  --varovani-pozadi: #fff4d6;
+  --f1: #e40813;
+  --f2: #7413a5;
+  --f3: #1356c4;
+  --f4: #ff7900;
+  --f5: #e81685;
+  --f6: #079a38;
+  --nadpis: 'Saira', 'Arial Narrow', sans-serif;
+  --text: 'Rubik', system-ui, sans-serif;
+  --radius: 4px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: var(--text);
+  color: var(--modra);
+  background: var(--seda);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+h4,
+.nadpis {
+  font-family: var(--nadpis);
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  margin: 0;
+}
+
+.sanitka {
+  display: inline-block;
+  background-color: currentColor;
+  -webkit-mask: url('../assets/sanitka.svg') center / contain no-repeat;
+  mask: url('../assets/sanitka.svg') center / contain no-repeat;
+  aspect-ratio: 1200 / 1060;
+}
+
+.f-1 { --fb: var(--f1); }
+.f-2 { --fb: var(--f2); }
+.f-3 { --fb: var(--f3); }
+.f-4 { --fb: var(--f4); }
+.f-5 { --fb: var(--f5); }
+.f-6 { --fb: var(--f6); }
+
+.figurina-znak {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  background: var(--fb);
+  color: var(--bila);
+  border-radius: var(--radius);
+  padding: 0.2em 0.45em;
+  font-family: var(--nadpis);
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.figurina-znak .sanitka {
+  height: 1.05em;
+}
+
+.figurina-znak .cara {
+  width: 1px;
+  align-self: stretch;
+  background: rgba(255, 255, 255, 0.75);
+}

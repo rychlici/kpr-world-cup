@@ -1,0 +1,199 @@
+import { expect, test } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { odehrajKolo, otevriObrazovku, potvrdDialog, sekce, snimek, zalozSoutez, zapis } from './pomoc';
+
+test('celá soutěž ve dvou oknech: zápis je na obrazovce do 1 s, vyhlášení, export', async ({ page, context }, info) => {
+  const obr = await otevriObrazovku(context);
+  await expect(obr.getByText('ČEKÁME NA SOUTĚŽ')).toBeVisible();
+
+  await zalozSoutez(page, { nazev: 'Test E2E', lidi: 8, jednotlivci: true, cas: 60 });
+  await expect(obr.locator('[data-rezim="uvod"]')).toBeVisible();
+  await snimek(obr, `${info.project.name}-1-uvod`);
+
+  // První kolo: příprava, kontrola figurín, vyvolání, start a zápis.
+  await page.getByTestId('pripravit-kolo').click();
+  await page.getByTestId('kontrola-figurin').click();
+  const prvni = page.locator('.rozjizdka').first();
+  await prvni.getByTestId('vyvolat').click();
+  await expect(obr.locator('[data-rezim="rozjizdka"]')).toBeVisible();
+  const start = prvni.getByTestId('start').or(prvni.getByTestId('start-1'));
+  await start.first().click();
+  await obr.waitForTimeout(3500);
+  await snimek(obr, `${info.project.name}-2-rozjizdka`);
+
+  const t0 = Date.now();
+  await zapis(page, prvni, 1, 91);
+  await expect(obr.getByTestId('o-skore-1')).toHaveText('91 %', { timeout: 1000 });
+  expect(Date.now() - t0).toBeLessThan(3000);
+  await snimek(page, `${info.project.name}-admin-kolo`);
+
+  // Zbytek kola a další kola.
+  await odehrajKolo(page);
+  await expect(obr.locator('[data-rezim="postupujici"], [data-rezim="vysledky"], [data-rezim="cekame"]')).toBeVisible();
+  await snimek(obr, `${info.project.name}-3-po-kole`);
+
+  // Výsledky kola ručně.
+  await sekce(page, 'obrazovka');
+  await page.getByTestId('rezim-vysledky').click();
+  await expect(obr.locator('[data-rezim="vysledky"]')).toBeVisible();
+  await expect(obr.getByTestId('o-radek').first()).toBeVisible();
+  await snimek(obr, `${info.project.name}-4-vysledky`);
+  await page.getByTestId('rezim-auto').click();
+
+  await sekce(page, 'kolo');
+  for (let i = 0; i < 6; i++) {
+    if (await page.getByText('Soutěž je dokončená').isVisible()) break;
+    await odehrajKolo(page);
+  }
+  await expect(page.getByText('Soutěž je dokončená')).toBeVisible();
+  await expect(obr.locator('[data-rezim="zpracovani"]')).toBeVisible();
+
+  // Vyhlášení od 6. místa.
+  await sekce(page, 'obrazovka');
+  for (let i = 0; i < 6; i++) await page.getByTestId('odhalit').click();
+  await expect(page.getByTestId('odhalit')).toBeDisabled();
+  await expect(obr.getByTestId('o-odhaleno')).toHaveCount(6);
+  await snimek(obr, `${info.project.name}-5-konecne`);
+
+  // Export a záloha.
+  await sekce(page, 'historie');
+  const [csv] = await Promise.all([page.waitForEvent('download'), page.getByTestId('csv-poradi').click()]);
+  const obsah = readFileSync((await csv.path())!, 'utf8');
+  expect(csv.suggestedFilename()).toMatch(/^KPR-poradi-.*\.csv$/);
+  expect(obsah).toContain(';');
+  const [json] = await Promise.all([page.waitForEvent('download'), page.getByTestId('stahnout-zalohu').click()]);
+  expect(json.suggestedFilename()).toMatch(/^KPR-zaloha-.*\.json$/);
+  await expect(page.getByTestId('historie')).toContainText('Kolo uzavřeno');
+
+  // Tisková listina.
+  const [tisk] = await Promise.all([context.waitForEvent('page'), page.getByRole('button', { name: 'Tisková výsledková listina' }).click()]);
+  await expect(tisk.getByRole('heading', { name: 'Konečné pořadí' })).toBeVisible();
+  await expect(tisk.locator('table').first().locator('tbody tr')).toHaveCount(8);
+  await snimek(tisk, `${info.project.name}-6-tisk`);
+});
+
+test('obrazovka a administrace přežijí obnovení stránky', async ({ page, context }) => {
+  const obr = await otevriObrazovku(context);
+  await zalozSoutez(page, { nazev: 'Obnova', lidi: 8, jednotlivci: true });
+  await page.getByTestId('pripravit-kolo').click();
+  await page.getByTestId('kontrola-figurin').click();
+  const karta = page.locator('.rozjizdka').first();
+  await karta.getByTestId('vyvolat').click();
+  await zapis(page, karta, 1, 77);
+  await expect(obr.getByTestId('o-skore-1')).toHaveText('77 %');
+
+  await page.reload();
+  await obr.reload();
+  await expect(page.getByTestId('pocet-zverejnenych')).toContainText('Zveřejněno 1 z');
+  await expect(obr.getByTestId('o-skore-1')).toHaveText('77 %');
+  await sekce(page, 'kolo');
+  await expect(page.locator('.rozjizdka').first().getByTestId('figurina-1')).toContainText('77 %');
+});
+
+test('chybějící výsledek blokuje uzavření, dvojklik nezdvojí zápis, oprava zveřejněného', async ({ page, context }) => {
+  const obr = await otevriObrazovku(context);
+  await zalozSoutez(page, { nazev: 'Odolnost', lidi: 8, jednotlivci: true });
+  await page.getByTestId('pripravit-kolo').click();
+  await page.getByTestId('kontrola-figurin').click();
+  const karta = page.locator('.rozjizdka').first();
+  await karta.getByTestId('vyvolat').click();
+
+  // Chybí výsledky: uzavřít nejde a aplikace řekne proč.
+  await expect(page.getByTestId('uzavrit-kolo')).toBeDisabled();
+  await expect(page.getByTestId('duvody-uzavreni')).not.toBeEmpty();
+
+  // Povinné celkové skóre.
+  await karta.getByTestId('figurina-1').click();
+  await page.getByTestId('zverejnit').click();
+  await expect(page.getByTestId('zapis-zprava')).toContainText('Celkové skóre je povinné');
+
+  // Dvojklik na zveřejnění.
+  await page.getByTestId('pole-celkem').fill('64');
+  await page.getByTestId('zverejnit').dblclick();
+  await expect(page.getByTestId('zapis-zprava')).toHaveText('VÝSLEDEK JE NA OBRAZOVCE.');
+  await expect(page.getByTestId('pocet-zverejnenych')).toContainText('Zveřejněno 1 z');
+  await sekce(page, 'historie');
+  await expect(page.getByTestId('historie').locator('tbody tr', { hasText: 'Výsledek zkontrolován a zveřejněn' })).toHaveCount(1);
+
+  // Oprava zveřejněného výsledku.
+  await sekce(page, 'kolo');
+  await page.locator('.rozjizdka').first().getByTestId('figurina-1').click();
+  await page.getByTestId('opravit').click();
+  await page.getByTestId('pole-celkem').fill('66');
+  await page.getByTestId('ulozit-opravu').click();
+  await potvrdDialog(page);
+  await expect(obr.getByTestId('o-skore-1')).toHaveText('66 %');
+  await sekce(page, 'historie');
+  await expect(page.getByTestId('historie')).toContainText('OPRAVA');
+});
+
+test('záloha jde načíst v čistém prohlížeči', async ({ page, browser }) => {
+  await zalozSoutez(page, { nazev: 'Prenos', lidi: 8, jednotlivci: true });
+  await page.getByTestId('pripravit-kolo').click();
+  await page.getByTestId('kontrola-figurin').click();
+  const karta = page.locator('.rozjizdka').first();
+  await zapis(page, karta, 1, 88);
+  await sekce(page, 'historie');
+  const [d] = await Promise.all([page.waitForEvent('download'), page.getByTestId('stahnout-zalohu').click()]);
+  const cesta = (await d.path())!;
+
+  const cisty = await browser.newContext({ viewport: { width: 720, height: 900 } });
+  const p2 = await cisty.newPage();
+  await p2.goto('./');
+  await p2.getByTestId('nacist-zalohu').setInputFiles(cesta);
+  await expect(p2.getByTestId('horni-pruh')).toBeVisible();
+  await expect(p2.getByTestId('pocet-zverejnenych')).toContainText('Zveřejněno 1 z');
+  await sekce(p2, 'kolo');
+  await expect(p2.locator('.rozjizdka').first().getByTestId('figurina-1')).toContainText('88 %');
+  await cisty.close();
+});
+
+test('aplikace běží offline po prvním načtení', async ({ page, context, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Service worker offline v Playwright spolehlivě jen v Chromiu.');
+  await page.goto('./');
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+  });
+  await page.reload();
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+  });
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.getByTestId('nova-soutez')).toBeVisible();
+  const obr = await context.newPage();
+  await obr.goto('obrazovka.html');
+  await expect(obr.getByText('ČEKÁME NA SOUTĚŽ')).toBeVisible();
+  await context.setOffline(false);
+});
+
+test('14 soutěžících: kvalifikace, los semifinále na obrazovce, finále', async ({ page, context }, info) => {
+  const obr = await otevriObrazovku(context);
+  await zalozSoutez(page, { nazev: 'Velka soutez', lidi: 14, jednotlivci: true, cas: 90 });
+  await sekce(page, 'obrazovka');
+  await page.getByTestId('rezim-plan').click();
+  await expect(obr.locator('[data-rezim="plan"]')).toBeVisible();
+  await snimek(obr, `${info.project.name}-k24-1-plan`);
+  await page.getByTestId('rezim-auto').click();
+  await sekce(page, 'kolo');
+  await page.getByTestId('pripravit-kolo').click();
+  await expect(obr.locator('[data-rezim="cekame"]')).toBeVisible();
+  await snimek(obr, `${info.project.name}-k24-2-rozpis`);
+
+  await odehrajKolo(page);
+  await expect(page.getByTestId('losovat')).toBeVisible();
+  await snimek(obr, `${info.project.name}-k24-3-postupujici`);
+  await page.getByTestId('losovat').click();
+  await expect(obr.locator('[data-rezim="los"]')).toBeVisible();
+  await snimek(obr, `${info.project.name}-k24-4-los-animace`);
+  await obr.waitForTimeout(8000);
+  await snimek(obr, `${info.project.name}-k24-5-los`);
+
+  for (let i = 0; i < 4; i++) {
+    if (await page.getByText('Soutěž je dokončená').isVisible()) break;
+    await odehrajKolo(page);
+  }
+  await expect(page.getByText('Soutěž je dokončená')).toBeVisible();
+  await sekce(page, 'poradi');
+  await expect(page.getByTestId('konecne-poradi').locator('tbody tr')).toHaveCount(14);
+});

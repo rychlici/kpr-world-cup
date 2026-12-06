@@ -1,0 +1,137 @@
+body.tisk {
+  background: var(--bila);
+  color: var(--modra);
+  font-size: 11pt;
+}
+.listina {
+  max-width: 190mm;
+  margin: 0 auto;
+  padding: 12mm 0;
+}
+.ovladani {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  margin-bottom: 16px;
+  font-size: 10pt;
+  color: var(--text-2);
+}
+.ovladani button {
+  font: inherit;
+  font-weight: 600;
+  background: var(--modra);
+  color: var(--bila);
+  border: 0;
+  border-radius: var(--radius);
+  padding: 8px 16px;
+  cursor: pointer;
+}
+.l-hlava {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 18px;
+  align-items: center;
+  border-bottom: 3px solid var(--modra);
+  padding-bottom: 10px;
+  margin-bottom: 14px;
+}
+.l-logo {
+  display: flex;
+  flex-direction: column;
+  font-family: var(--nadpis);
+  font-weight: 800;
+  line-height: 0.9;
+  background: var(--modra);
+  color: var(--bila);
+  padding: 8px 12px;
+  border-radius: var(--radius);
+}
+.l-kpr {
+  font-size: 26pt;
+  color: var(--limetka);
+}
+.l-wc {
+  font-size: 10pt;
+  letter-spacing: 0.14em;
+}
+.l-info h1 {
+  font-size: 20pt;
+}
+.l-info p {
+  margin: 2px 0;
+  font-size: 10pt;
+}
+.l-rychlici {
+  font-family: var(--nadpis);
+  font-weight: 800;
+  letter-spacing: 0.3em;
+  font-size: 10pt;
+}
+.l-varovani {
+  border: 1px solid var(--varovani);
+  background: var(--varovani-pozadi);
+  padding: 6px 10px;
+  border-radius: var(--radius);
+}
+.listina h2 {
+  font-size: 14pt;
+  margin: 16px 0 6px;
+}
+.listina h2 small {
+  font-family: var(--text);
+  font-weight: 400;
+  text-transform: none;
+  font-size: 10pt;
+}
+.listina h3 {
+  font-size: 11pt;
+  margin: 8px 0 4px;
+}
+.listina table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 10pt;
+}
+.listina th {
+  text-align: left;
+  border-bottom: 2px solid var(--modra);
+  padding: 3px 6px;
+  font-family: var(--nadpis);
+  font-weight: 700;
+  text-transform: uppercase;
+  font-size: 9pt;
+}
+.listina td {
+  border-bottom: 1px solid var(--seda-3);
+  padding: 3px 6px;
+}
+.listina .c {
+  text-align: center;
+  white-space: nowrap;
+}
+.l-kolo {
+  break-inside: avoid;
+}
+.l-kolo ul {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 10pt;
+}
+.l-pata {
+  margin-top: 18px;
+  font-size: 8pt;
+  color: var(--text-2);
+}
+@media print {
+  .ovladani {
+    display: none;
+  }
+  .listina {
+    padding: 0;
+    max-width: none;
+  }
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+}

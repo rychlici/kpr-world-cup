@@ -1,0 +1,489 @@
+import { describe, expect, it } from 'vitest';
+import { formatCasu, pokracuj, pozastav, stavCasovace, novyCasovac, stavRozjizdky } from '../../src/core/casovac';
+import * as P from '../../src/core/prikazy';
+import {
+  aktivniKola, coBlokujeUzavreni, konecnePoradi, otevreneShody, poradiKola, rozdelHadem, slozeniKola, tabulkaLigy, vyrovnaneRozjizdky,
+} from '../../src/core/poradi';
+import { cislo, hodnoty, idCisla, koloDruhu, novaSim, odehrajCelou, odehrajKolo, rozhodniShody, spust, type FunkceSkore } from './pomocnik';
+
+const ruzne: FunkceSkore = (id, kolo, sim) => hodnoty(30 + ((cislo(sim.s, id) * 7 + kolo.poradi * 13) % 61));
+
+describe('vyrovnané rozjížďky a had', () => {
+  const ids = (n: number) => Array.from({ length: n }, (_, i) => String(i + 1));
+  it('14 jednotek = 5, 5, 4', () => expect(vyrovnaneRozjizdky(ids(14)).map((g) => g.length)).toEqual([5, 5, 4]));
+  it('25 jednotek = 5 po 5', () => expect(vyrovnaneRozjizdky(ids(25)).map((g) => g.length)).toEqual([5, 5, 5, 5, 5]));
+  it('7 jednotek = 4, 3', () => expect(vyrovnaneRozjizdky(ids(7)).map((g) => g.length)).toEqual([4, 3]));
+  it('48 jednotek = 8 po 6', () => expect(vyrovnaneRozjizdky(ids(48)).every((g) => g.length === 6)).toBe(true));
+  it('rozstřely hadem podle zadání', () => {
+    const g = rozdelHadem(ids(18), 3);
+    expect(g[0]).toEqual(['1', '6', '7', '12', '13', '18']);
+    expect(g[1]).toEqual(['2', '5', '8', '11', '14', '17']);
+    expect(g[2]).toEqual(['3', '4', '9', '10', '15', '16']);
+  });
+});
+
+describe('celá simulovaná soutěž', () => {
+  it('25 lidí (6 týmů), liga od založení po konečné pořadí', () => {
+    const sim = novaSim(25, 'tymy', 60);
+    expect(sim.s.plan!.format).toBe('liga');
+    expect(sim.s.jednotky.length).toBe(6);
+    odehrajCelou(sim, ruzne);
+    expect(sim.s.ukonceno).not.toBeNull();
+    const kon = konecnePoradi(sim.s);
+    expect(kon.length).toBe(6);
+    expect(kon.map((r) => r.misto)).toEqual([1, 2, 3, 4, 5, 6]);
+    // součet bodů: 3 kola po 6 + 5 + ... + 1 = 21 bodů na kolo
+    expect(kon.reduce((a, r) => a + (r.body ?? 0), 0)).toBe(63);
+    // figuríny se mezi koly točí
+    const kola = aktivniKola(sim.s);
+    const fig = (koloId: string, id: string) =>
+      sim.s.rozjizdky.find((r) => r.koloId === koloId)!.obsazeni.find((o) => o.jednotkaId === id)!.figurina;
+    const prvni = sim.s.jednotky[0].id;
+    expect(new Set(kola.map((k) => fig(k.id, prvni))).size).toBe(3);
+  });
+
+  it('24 týmů (110 lidí): kvalifikace 4 rozjížďky, 12 do semifinále, 3 + 3 do finále', () => {
+    const sim = novaSim(110, 'tymy', 120);
+    expect(sim.s.jednotky.length).toBe(24);
+    expect(sim.s.plan!.format).toBe('k24');
+    odehrajCelou(sim, ruzne);
+    const kval = koloDruhu(sim.s, 'kval');
+    expect(sim.s.rozjizdky.filter((r) => r.koloId === kval.id).map((r) => r.obsazeni.length)).toEqual([6, 6, 6, 6]);
+    const semi = koloDruhu(sim.s, 'semi');
+    expect(semi.jednotky.length).toBe(12);
+    expect(semi.skupiny.map((g) => g.length)).toEqual([6, 6]);
+    const fin = koloDruhu(sim.s, 'finale');
+    expect(fin.jednotky.length).toBe(6);
+    const pk = poradiKola(sim.s, semi);
+    for (const g of pk.skupiny) {
+      const top3 = [...g.radky].sort((a, b) => a.pozice - b.pozice).slice(0, 3).map((r) => r.jednotkaId);
+      for (const id of top3) expect(fin.jednotky).toContain(id);
+    }
+    // 12 nejlepších z kvalifikace
+    const kvalPor = poradiKola(sim.s, kval).skupiny[0].radky.sort((a, b) => a.pozice - b.pozice);
+    expect(new Set(semi.jednotky)).toEqual(new Set(kvalPor.slice(0, 12).map((r) => r.jednotkaId)));
+    const kon = konecnePoradi(sim.s);
+    expect(kon.length).toBe(24);
+    expect(kon.slice(0, 6).every((r) => r.faze === 'FINÁLE')).toBe(true);
+    expect(kon.slice(6, 12).every((r) => r.faze === 'SEMIFINÁLE')).toBe(true);
+    expect(kon.slice(12).every((r) => r.faze === 'KVALIFIKACE')).toBe(true);
+    expect(sim.s.ukonceno).not.toBeNull();
+  });
+
+  it('30 týmů: 18 do rozstřelů hadem, 4 z každého, semifinále, finále', () => {
+    const sim = novaSim(0, 'tymy', 120, { velikosti: Array(30).fill(4) });
+    expect(sim.s.plan!.format).toBe('k48');
+    odehrajCelou(sim, ruzne);
+    const kval = koloDruhu(sim.s, 'kval');
+    const roz = koloDruhu(sim.s, 'rozstrel');
+    const kvalPor = poradiKola(sim.s, kval).skupiny[0].radky.sort((a, b) => a.pozice - b.pozice).map((r) => r.jednotkaId);
+    expect(roz.jednotky.length).toBe(18);
+    expect(roz.skupiny[0]).toEqual([0, 5, 6, 11, 12, 17].map((p) => kvalPor[p]));
+    expect(roz.skupiny[1]).toEqual([1, 4, 7, 10, 13, 16].map((p) => kvalPor[p]));
+    expect(roz.skupiny[2]).toEqual([2, 3, 8, 9, 14, 15].map((p) => kvalPor[p]));
+    const semi = koloDruhu(sim.s, 'semi');
+    expect(semi.jednotky.length).toBe(12);
+    const pkR = poradiKola(sim.s, roz);
+    for (const g of pkR.skupiny) {
+      const top4 = [...g.radky].sort((a, b) => a.pozice - b.pozice).slice(0, 4).map((r) => r.jednotkaId);
+      expect(top4.every((id) => semi.jednotky.includes(id))).toBe(true);
+    }
+    expect(koloDruhu(sim.s, 'finale').jednotky.length).toBe(6);
+    const kon = konecnePoradi(sim.s);
+    expect(kon.length).toBe(30);
+    expect(kon.filter((r) => r.faze === 'ROZSTŘEL').length).toBe(6);
+    expect(kon.filter((r) => r.faze === 'KVALIFIKACE').length).toBe(12);
+  });
+
+  it('12 týmů: finále šesti nejlepších a malé finále ostatních', () => {
+    const sim = novaSim(50, 'tymy', 120);
+    expect(sim.s.plan!.format).toBe('k12');
+    odehrajCelou(sim, ruzne);
+    expect(koloDruhu(sim.s, 'finale').jednotky.length).toBe(6);
+    expect(koloDruhu(sim.s, 'male').jednotky.length).toBe(6);
+    const kon = konecnePoradi(sim.s);
+    expect(kon.slice(6).every((r) => r.faze === 'MALÉ FINÁLE')).toBe(true);
+  });
+
+  it('druhý kvalifikační pokus: počítá se lepší výsledek', () => {
+    const sim = novaSim(0, 'tymy', 120, { velikosti: Array(8).fill(4), kval2: true });
+    const kval = koloDruhu(sim.s, 'kval');
+    const kval2 = koloDruhu(sim.s, 'kval2');
+    // jednotka 8 je v 1. pokusu nejhorší, ve 2. nejlepší
+    const sk: FunkceSkore = (id, k, s) => {
+      const c = cislo(s.s, id);
+      if (k.id === kval.id) return hodnoty(c === 8 ? 10 : 50 + c);
+      if (k.id === kval2.id) return hodnoty(c === 8 ? 99 : 20 + c);
+      return hodnoty(50 + c);
+    };
+    odehrajCelou(sim, sk);
+    expect(koloDruhu(sim.s, 'finale').jednotky).toContain(idCisla(sim.s, 8));
+  });
+});
+
+describe('shody', () => {
+  const sShodou = (poziceShody: [number, number]) => {
+    // 8 jednotek, k12; jednotky na zadaných pozicích mají stejné skóre
+    const sim = novaSim(0, 'tymy', 120, { velikosti: Array(8).fill(4), male: false });
+    const kval = koloDruhu(sim.s, 'kval');
+    const skore = [90, 85, 80, 75, 70, 65, 60, 55];
+    skore[poziceShody[1]] = skore[poziceShody[0]];
+    odehrajKolo(sim, kval, (id, _k, s) => hodnoty(skore[cislo(s.s, id) - 1], { hloubka: 50 + cislo(s.s, id) }));
+    return { sim, kval: sim.s.kola.find((k) => k.id === kval.id)! };
+  };
+
+  it('shoda na hranici postupu blokuje uzavření kola', () => {
+    const { sim, kval } = sShodou([5, 6]);
+    const o = otevreneShody(sim.s);
+    expect(o.length).toBe(1);
+    expect(o[0].jednotky.map((id) => cislo(sim.s, id)).sort()).toEqual([6, 7]);
+    expect(coBlokujeUzavreni(sim.s, kval).join(' ')).toContain('Nevyřešené shody');
+    expect(() => spust(sim, (s, c) => P.uzavriKolo(s, c, kval.id))).toThrow(P.ChybaPrikazu);
+    // lektor rozhodne podle hloubky: 7 je lepší
+    spust(sim, (s, c) => P.rozhodniShodu(s, c, o[0], [idCisla(s, 7), idCisla(s, 6)], 'hloubka', 'vyšší hloubka'));
+    expect(otevreneShody(sim.s).length).toBe(0);
+    spust(sim, (s, c) => P.uzavriKolo(s, c, kval.id));
+    const fin = koloDruhu(sim.s, 'finale');
+    expect(slozeniKola(sim.s, fin).jednotky).toContain(idCisla(sim.s, 7));
+    expect(slozeniKola(sim.s, fin).jednotky).not.toContain(idCisla(sim.s, 6));
+    // záznam rozhodnutí
+    const sh = sim.s.shody[0];
+    expect(sh.kroky[0]).toMatchObject({ typ: 'lektor', parametr: 'hloubka', kdo: 'Test', poznamka: 'vyšší hloubka' });
+    expect(Object.keys(sh.kroky[0].hodnoty).length).toBe(2);
+    expect(sim.historie.some((h) => h.akce === 'SHODA rozhodnuta lektorem')).toBe(true);
+  });
+
+  it('shoda uvnitř postupujících neblokuje (sdílené místo)', () => {
+    const { sim, kval } = sShodou([1, 2]);
+    expect(otevreneShody(sim.s).length).toBe(0);
+    const g = poradiKola(sim.s, kval).skupiny[0];
+    expect(g.shody.length).toBe(1);
+    expect(g.shody[0].relevantni).toBe(false);
+    expect(g.radky.filter((r) => r.sdilene).map((r) => r.misto)).toEqual([2, 2]);
+    expect(coBlokujeUzavreni(sim.s, kval)).toEqual([]);
+  });
+
+  it('rozhodnutí vyžaduje parametr nebo poznámku', () => {
+    const { sim } = sShodou([5, 6]);
+    const o = otevreneShody(sim.s)[0];
+    expect(() => P.rozhodniShodu(sim.s, sim.h.ctx(), o, [...o.jednotky], null, '')).toThrow(P.ChybaPrikazu);
+  });
+
+  it('shoda ve finále: rozstřel, znovu shoda, opakovaný rozstřel', () => {
+    const sim = novaSim(0, 'tymy', 120, { velikosti: Array(8).fill(4), male: false });
+    const kval = koloDruhu(sim.s, 'kval');
+    odehrajKolo(sim, kval, (id, _k, s) => hodnoty(50 + cislo(s.s, id)));
+    spust(sim, (s, c) => P.uzavriKolo(s, c, kval.id));
+    const fin = koloDruhu(sim.s, 'finale');
+    // ve finále mají jednotky 7 a 8 stejné skóre
+    odehrajKolo(sim, fin, (id, _k, s) => hodnoty(cislo(s.s, id) >= 7 ? 95 : 60 + cislo(s.s, id)));
+    let o = otevreneShody(sim.s);
+    expect(o.length).toBe(1);
+    expect(o[0].kontext).toBe('finale');
+    // lektor nerozhodne, založí rozstřel
+    spust(sim, (s, c) => P.zalozRozstrelZeShody(s, c, o[0]));
+    const r1 = sim.s.rozjizdky.find((r) => r.typ === 'shoda')!;
+    expect(r1.delka).toBe(1);
+    expect(r1.obsazeni.length).toBe(2);
+    expect(() => P.zalozRozstrelZeShody(sim.s, sim.h.ctx(), o[0])).toThrow(P.ChybaPrikazu);
+    spust(sim, (s, c) => P.spustCasovac(s, c, r1.id, null));
+    for (const p of sim.s.pokusy.filter((x) => x.rozjizdkaId === r1.id)) {
+      spust(sim, (s, c) => P.ulozAZverejni(s, c, p.id, hodnoty(80)));
+    }
+    spust(sim, (s, c) => P.potvrdRozstrel(s, c, r1.id));
+    o = otevreneShody(sim.s);
+    expect(o.length).toBe(1); // znovu shoda
+    expect(coBlokujeUzavreni(sim.s, sim.s.kola.find((k) => k.id === fin.id)!).join(' ')).toContain('shody');
+    spust(sim, (s, c) => P.zalozRozstrelZeShody(s, c, o[0]));
+    const r2 = sim.s.rozjizdky.filter((r) => r.typ === 'shoda')[1];
+    for (const p of sim.s.pokusy.filter((x) => x.rozjizdkaId === r2.id)) {
+      spust(sim, (s, c) => P.ulozAZverejni(s, c, p.id, hodnoty(cislo(s, p.jednotkaId) === 7 ? 90 : 70)));
+    }
+    spust(sim, (s, c) => P.potvrdRozstrel(s, c, r2.id));
+    expect(otevreneShody(sim.s).length).toBe(0);
+    const kon = konecnePoradi(sim.s);
+    expect(cislo(sim.s, kon[0].jednotkaId)).toBe(7);
+    expect(cislo(sim.s, kon[1].jednotkaId)).toBe(8);
+    spust(sim, (s, c) => P.uzavriKolo(s, c, fin.id));
+    const sh = sim.s.shody[0];
+    expect(sh.kroky.map((k) => k.typ)).toEqual(['rozstrel', 'rozstrel']);
+    // výsledky rozstřelu se nepočítají do výsledku kola
+    expect(poradiKola(sim.s, sim.s.kola.find((k) => k.id === fin.id)!).skupiny[0].radky.find((r) => cislo(sim.s, r.jednotkaId) === 7)!.skore).toBe(95);
+  });
+
+  it('shoda, která nemění rozdělení do rozstřelů, neblokuje', () => {
+    // 30 jednotek; pozice 6 a 7 (index 5, 6) jsou oba v rozstřelu 1
+    const sim = novaSim(0, 'tymy', 120, { velikosti: Array(30).fill(4) });
+    const kval = koloDruhu(sim.s, 'kval');
+    odehrajKolo(sim, kval, (id, _k, s) => {
+      const c = cislo(s.s, id);
+      return hodnoty(c === 7 ? 94 : 100 - c); // jednotky 6 a 7 obě 94
+    });
+    expect(otevreneShody(sim.s).length).toBe(0);
+    // shoda na pozicích 1 a 2 (index 0, 1) mění rozstřel
+    const sim2 = novaSim(0, 'tymy', 120, { velikosti: Array(30).fill(4) });
+    const kval2 = koloDruhu(sim2.s, 'kval');
+    odehrajKolo(sim2, kval2, (id, _k, s) => {
+      const c = cislo(s.s, id);
+      return hodnoty(c === 2 ? 99 : 100 - c);
+    });
+    expect(otevreneShody(sim2.s).length).toBe(1);
+  });
+});
+
+describe('liga', () => {
+  it('body za umístění a sdílené místo v průběžném kole', () => {
+    const sim = novaSim(0, 'tymy', 120, { velikosti: [4, 4, 4, 4] });
+    const k1 = koloDruhu(sim.s, 'kval');
+    odehrajKolo(sim, k1, (id, _k, s) => hodnoty([80, 80, 70, 60][cislo(s.s, id) - 1]));
+    expect(otevreneShody(sim.s).length).toBe(0);
+    spust(sim, (s, c) => P.uzavriKolo(s, c, k1.id));
+    const t = tabulkaLigy(sim.s);
+    const body = (n: number) => t.radky.find((r) => cislo(sim.s, r.jednotkaId) === n)!.body;
+    expect([body(1), body(2), body(3), body(4)]).toEqual([4, 4, 2, 1]);
+  });
+
+  it('rovnost bodů rozhodne lepší umístění ve finále', () => {
+    const sim = novaSim(0, 'tymy', 120, { velikosti: [4, 4, 4], ligaKol: 2 });
+    // kolo 1: A 3b, B 2b, C 1b; finále: B 3b, A 2b, C 1b => A i B 5 bodů, B lepší ve finále
+    const sk: FunkceSkore = (id, k, s) => {
+      const c = cislo(s.s, id);
+      if (k.druh === 'kval') return hodnoty([90, 80, 70][c - 1]);
+      return hodnoty([80, 90, 70][c - 1]);
+    };
+    odehrajCelou(sim, sk);
+    const kon = konecnePoradi(sim.s);
+    expect(kon.map((r) => cislo(sim.s, r.jednotkaId))).toEqual([2, 1, 3]);
+    expect(kon.map((r) => r.body)).toEqual([5, 5, 2]);
+  });
+
+  it('rovnost bodů i umístění ve finále: rozhodne lektor, do té doby nejde finále uzavřít', () => {
+    const sim = novaSim(0, 'tymy', 120, { velikosti: [4, 4, 4], ligaKol: 2 });
+    const k1 = koloDruhu(sim.s, 'kval');
+    odehrajKolo(sim, k1, (id, _k, s) => hodnoty([90, 90, 70][cislo(s.s, id) - 1]));
+    spust(sim, (s, c) => P.uzavriKolo(s, c, k1.id));
+    const fin = koloDruhu(sim.s, 'finale');
+    odehrajKolo(sim, fin, (id, _k, s) => hodnoty([85, 85, 70][cislo(s.s, id) - 1], { hloubka: [70, 75, 60][cislo(s.s, id) - 1] }));
+    const o = otevreneShody(sim.s);
+    expect(o.length).toBe(1);
+    expect(o[0].kontext).toBe('liga');
+    expect(() => spust(sim, (s, c) => P.uzavriKolo(s, c, fin.id))).toThrow(P.ChybaPrikazu);
+    const hod = P.hodnotyProShodu(sim.s, o[0], o[0].jednotky);
+    expect(hod[idCisla(sim.s, 2)]!.hloubka).toBe(75);
+    rozhodniShody(sim, () => [idCisla(sim.s, 2), idCisla(sim.s, 1)]);
+    spust(sim, (s, c) => P.uzavriKolo(s, c, fin.id));
+    expect(cislo(sim.s, konecnePoradi(sim.s)[0].jednotkaId)).toBe(2);
+  });
+});
+
+describe('los semifinále', () => {
+  const pripravSemi = (nahoda?: () => number) => {
+    const sim = novaSim(110, 'tymy', 120);
+    const kval = koloDruhu(sim.s, 'kval');
+    odehrajKolo(sim, kval, (id, _k, s) => hodnoty(30 + cislo(s.s, id) * 2));
+    spust(sim, (s, c) => P.uzavriKolo(s, c, kval.id));
+    const semi = koloDruhu(sim.s, 'semi');
+    if (nahoda) sim.h.ctx = ((orig) => () => ({ ...orig.call(sim.h), nahoda }))(sim.h.ctx);
+    return { sim, semi };
+  };
+
+  it('los je náhodný a nezávislý na skóre', () => {
+    const { sim, semi } = pripravSemi();
+    const vNejlepsiSkupine: Record<string, number> = {};
+    const N = 2000;
+    for (let i = 0; i < N; i++) {
+      const r = P.losujSemifinale(sim.s, sim.h.ctx(), semi.id);
+      const los = r.s.losy.find((l) => l.koloId === semi.id)!;
+      expect(los.skupiny.map((g) => g.length)).toEqual([6, 6]);
+      for (const id of los.skupiny[0]) vNejlepsiSkupine[id] = (vNejlepsiSkupine[id] ?? 0) + 1;
+    }
+    const podily = Object.values(vNejlepsiSkupine).map((n) => n / N);
+    expect(Object.keys(vNejlepsiSkupine).length).toBe(12);
+    for (const p of podily) expect(Math.abs(p - 0.5)).toBeLessThan(0.06);
+  });
+
+  it('po uzamčení nejde losovat znovu, reset jen s historií a před startem', () => {
+    const { sim, semi } = pripravSemi();
+    spust(sim, (s, c) => P.losujSemifinale(s, c, semi.id));
+    spust(sim, (s, c) => P.uzamkniLos(s, c, semi.id));
+    expect(sim.s.kola.find((k) => k.id === semi.id)!.stav).toBe('pripraveno');
+    expect(() => P.losujSemifinale(sim.s, sim.h.ctx(), semi.id)).toThrow(/uzamčený/);
+    spust(sim, (s, c) => P.resetujLos(s, c, semi.id));
+    expect(sim.historie.some((h) => h.akce === 'RESETOVAT A ZNOVU VYLOSOVAT')).toBe(true);
+    expect(sim.s.rozjizdky.filter((r) => r.koloId === semi.id).length).toBe(0);
+    spust(sim, (s, c) => P.losujSemifinale(s, c, semi.id));
+    spust(sim, (s, c) => P.uzamkniLos(s, c, semi.id));
+    const r = sim.s.rozjizdky.find((x) => x.koloId === semi.id)!;
+    spust(sim, (s, c) => P.spustCasovac(s, c, r.id, null));
+    expect(() => P.resetujLos(sim.s, sim.h.ctx(), semi.id)).toThrow(/začalo/);
+  });
+
+  it('rozdělení hadem podle kvalifikace', () => {
+    const { sim, semi } = pripravSemi();
+    spust(sim, (s, c) => P.zmenNastaveni(s, c, { semifinaleZpusob: 'had' }));
+    spust(sim, (s, c) => P.losujSemifinale(s, c, semi.id));
+    const los = sim.s.losy[0];
+    // nejlepší je jednotka 24 (nejvyšší skóre), pak 23, ...
+    expect(los.skupiny[0].map((id) => cislo(sim.s, id))).toEqual([24, 21, 20, 17, 16, 13]);
+    expect(los.skupiny[1].map((id) => cislo(sim.s, id))).toEqual([23, 22, 19, 18, 15, 14]);
+  });
+});
+
+describe('zápis výsledků', () => {
+  const start = () => {
+    const sim = novaSim(25, 'tymy', 60);
+    const k = koloDruhu(sim.s, 'kval');
+    spust(sim, (s, c) => P.pripravKolo(s, c, k.id));
+    const p = sim.s.pokusy[0];
+    return { sim, k, p };
+  };
+
+  it('celkové skóre je povinné, rozsah 0 až 100, celá čísla', () => {
+    const { sim, p } = start();
+    expect(() => P.ulozVysledek(sim.s, sim.h.ctx(), p.id, hodnoty(null as unknown as number))).toThrow(/povinné/);
+    expect(() => P.ulozVysledek(sim.s, sim.h.ctx(), p.id, hodnoty(101))).toThrow(/0 až 100/);
+    expect(() => P.ulozVysledek(sim.s, sim.h.ctx(), p.id, hodnoty(50.5))).toThrow(/celé číslo/);
+    expect(() => P.ulozVysledek(sim.s, sim.h.ctx(), p.id, hodnoty(50, { hloubka: -1 }))).toThrow(/HLOUBKA/);
+  });
+
+  it('dvojí kliknutí na uložit nic nezdvojí', () => {
+    const { sim, p } = start();
+    const r1 = spust(sim, (s, c) => P.ulozVysledek(s, c, p.id, hodnoty(77)));
+    const r2 = spust(sim, (s, c) => P.ulozVysledek(s, c, p.id, hodnoty(77)));
+    expect(r1.zmena).toBe(true);
+    expect(r2.zmena).toBe(false);
+    const z1 = spust(sim, (s, c) => P.ulozAZverejni(s, c, p.id, hodnoty(77)));
+    const z2 = spust(sim, (s, c) => P.ulozAZverejni(s, c, p.id, hodnoty(77)));
+    expect(z1.zmena).toBe(true);
+    expect(z2.zmena).toBe(false);
+    expect(sim.historie.filter((h) => h.akce === 'Výsledek zkontrolován a zveřejněn').length).toBe(1);
+  });
+
+  it('přepsání zadaného výsledku potřebuje potvrzení', () => {
+    const { sim, p } = start();
+    spust(sim, (s, c) => P.ulozVysledek(s, c, p.id, hodnoty(77)));
+    expect(() => P.ulozVysledek(sim.s, sim.h.ctx(), p.id, hodnoty(78))).toThrow(P.PotrebujePotvrzeni);
+    spust(sim, (s, c) => P.ulozVysledek(s, c, p.id, hodnoty(78), true));
+    expect(sim.s.pokusy.find((x) => x.id === p.id)!.hodnoty.celkem).toBe(78);
+  });
+
+  it('oprava zveřejněného výsledku uloží původní i novou hodnotu', () => {
+    const { sim, p } = start();
+    spust(sim, (s, c) => P.ulozAZverejni(s, c, p.id, hodnoty(77)));
+    spust(sim, (s, c) => P.opravVysledek(s, c, p.id, hodnoty(87)));
+    const h = sim.historie.find((x) => x.akce === 'OPRAVA zveřejněného výsledku')!;
+    expect((h.puvodni as { celkem: number }).celkem).toBe(77);
+    expect((h.nova as { celkem: number }).celkem).toBe(87);
+  });
+
+  it('chybějící výsledek blokuje uzavření kola', () => {
+    const { sim, k } = start();
+    for (const p of sim.s.pokusy.slice(1)) spust(sim, (s, c) => P.ulozAZverejni(s, c, p.id, hodnoty(50 + Math.floor(Math.random() * 40))));
+    expect(coBlokujeUzavreni(sim.s, sim.s.kola.find((x) => x.id === k.id)!).join(' ')).toContain('Chybí zveřejněný výsledek: 1');
+    expect(() => P.uzavriKolo(sim.s, sim.h.ctx(), k.id)).toThrow(P.ChybaPrikazu);
+  });
+
+  it('zadaný, ale nezveřejněný výsledek blokuje uzavření', () => {
+    const { sim, k } = start();
+    const ps = sim.s.pokusy;
+    ps.slice(1).forEach((p, i) => spust(sim, (s, c) => P.ulozAZverejni(s, c, p.id, hodnoty(60 + i))));
+    spust(sim, (s, c) => P.ulozVysledek(s, c, ps[0].id, hodnoty(40)));
+    expect(coBlokujeUzavreni(sim.s, sim.s.kola.find((x) => x.id === k.id)!).join(' ')).toContain('nezveřejněné');
+  });
+
+  it('neplatný pokus: jednotka jde znovu (opravná rozjížďka), zapíše se do historie', () => {
+    const { sim, k, p } = start();
+    spust(sim, (s, c) => P.oznacNeplatny(s, c, p.id, 'figurína nevyhodnotila'));
+    const oprava = sim.s.rozjizdky.find((r) => r.typ === 'opravna')!;
+    expect(oprava.koloId).toBe(k.id);
+    expect(oprava.obsazeni.map((o) => o.jednotkaId)).toEqual([p.jednotkaId]);
+    expect(sim.historie.some((h) => h.akce.includes('NEPLATNÝ'))).toBe(true);
+    expect(coBlokujeUzavreni(sim.s, sim.s.kola.find((x) => x.id === k.id)!).join(' ')).toContain('Chybí');
+  });
+
+  it('neplatný pokus v kvalifikaci jde do nejbližší rozjížďky s volnou figurínou', () => {
+    const sim = novaSim(0, 'tymy', 120, { velikosti: Array(10).fill(4) });
+    const k = koloDruhu(sim.s, 'kval');
+    spust(sim, (s, c) => P.pripravKolo(s, c, k.id));
+    const r1 = sim.s.rozjizdky.find((r) => r.koloId === k.id && r.cislo === 1)!;
+    const r2 = sim.s.rozjizdky.find((r) => r.koloId === k.id && r.cislo === 2)!;
+    expect(r2.obsazeni.length).toBe(5);
+    const p = sim.s.pokusy.find((x) => x.rozjizdkaId === r1.id)!;
+    spust(sim, (s, c) => P.oznacNeplatny(s, c, p.id, 'chyba'));
+    const r2po = sim.s.rozjizdky.find((r) => r.id === r2.id)!;
+    expect(r2po.obsazeni.length).toBe(6);
+    expect(r2po.obsazeni.some((o) => o.jednotkaId === p.jednotkaId)).toBe(true);
+  });
+});
+
+describe('časovač', () => {
+  it('odpočet, běh, pauza, pokračování a doběhnutí', () => {
+    const t0 = 1_000_000;
+    let c = novyCasovac(t0, true);
+    expect(stavCasovace(c, 4, t0 + 500).stav).toBe('odpocet');
+    expect(stavCasovace(c, 4, t0 + 500).odpocet).toBe(3);
+    expect(stavCasovace(c, 4, t0 + 3000 + 60000).zbyvaMs).toBe(180000);
+    c = pozastav(c, t0 + 3000 + 60000);
+    expect(stavCasovace(c, 4, t0 + 3000 + 600000).zbyvaMs).toBe(180000);
+    expect(stavCasovace(c, 4, t0 + 3000 + 600000).stav).toBe('pauza');
+    c = pokracuj(c, t0 + 3000 + 120000);
+    expect(stavCasovace(c, 4, t0 + 3000 + 120000 + 30000).zbyvaMs).toBe(150000);
+    expect(stavCasovace(c, 4, t0 + 3000 + 120000 + 180000).stav).toBe('dobehl');
+    expect(formatCasu(150000)).toBe('2:30');
+  });
+
+  it('po obnovení stránky (uložení a načtení) pokračuje správně', () => {
+    const sim = novaSim(25, 'tymy', 60);
+    const k = koloDruhu(sim.s, 'kval');
+    spust(sim, (s, c) => P.pripravKolo(s, c, k.id));
+    const r = sim.s.rozjizdky[0];
+    spust(sim, (s, c) => P.spustCasovac(s, c, r.id, 1));
+    const start = sim.h.t;
+    const ulozeno = JSON.parse(JSON.stringify(sim.s));
+    const r2 = ulozeno.rozjizdky[0];
+    const st = stavCasovace(r2.casovace['1'], r2.delka, start + 90000);
+    expect(st.zbyvaMs).toBe(r2.delka * 60000 - 90000);
+    expect(stavRozjizdky(r2, start + 90000)).toBe('PROBIHA');
+  });
+
+  it('společný start CPR Game: pauza, pokračování, reset', () => {
+    const sim = novaSim(25, 'tymy', 60);
+    odehrajKolo(sim, koloDruhu(sim.s, 'kval'), ruzne);
+    spust(sim, (s, c) => P.uzavriKolo(s, c, koloDruhu(s, 'kval').id));
+    const k2 = aktivniKola(sim.s)[1];
+    spust(sim, (s, c) => P.pripravKolo(s, c, k2.id));
+    const r = sim.s.rozjizdky.find((x) => x.koloId === k2.id)!;
+    spust(sim, (s, c) => P.spustCasovac(s, c, r.id, null));
+    sim.h.posun(10000);
+    spust(sim, (s, c) => P.pozastavCasovac(s, c, r.id, null));
+    expect(sim.s.rozjizdky.find((x) => x.id === r.id)!.casovac!.pauzaOd).not.toBeNull();
+    sim.h.posun(10000);
+    spust(sim, (s, c) => P.pokracujCasovac(s, c, r.id, null));
+    expect(sim.s.rozjizdky.find((x) => x.id === r.id)!.casovac!.pauzyMs).toBeGreaterThanOrEqual(10000);
+    spust(sim, (s, c) => P.resetujCasovac(s, c, r.id, null));
+    expect(sim.s.rozjizdky.find((x) => x.id === r.id)!.casovac).toBeNull();
+  });
+});
+
+describe('plán po potvrzení', () => {
+  it('formát se po startu nemění, volitelná kola jde vypustit, kvalifikaci a finále ne', () => {
+    const sim = novaSim(25, 'tymy', 60);
+    const kval = koloDruhu(sim.s, 'kval');
+    const hra = koloDruhu(sim.s, 'hra');
+    const fin = koloDruhu(sim.s, 'finale');
+    expect(() => P.vypustKolo(sim.s, sim.h.ctx(), kval.id)).toThrow();
+    expect(() => P.vypustKolo(sim.s, sim.h.ctx(), fin.id)).toThrow();
+    spust(sim, (s, c) => P.vypustKolo(s, c, hra.id));
+    expect(aktivniKola(sim.s).length).toBe(2);
+    spust(sim, (s, c) => P.pripravKolo(s, c, kval.id));
+    expect(() => P.odemkniPlan(sim.s, sim.h.ctx())).toThrow(/formát nejde změnit/);
+  });
+
+  it('zkrácení pokusu jen na povolenou délku, nejméně 2 minuty', () => {
+    const sim = novaSim(25, 'tymy', 60);
+    const fin = koloDruhu(sim.s, 'finale');
+    expect(() => P.zmenDelkuKola(sim.s, sim.h.ctx(), fin.id, 1)).toThrow();
+    spust(sim, (s, c) => P.zmenDelkuKola(s, c, fin.id, 2));
+    expect(sim.s.kola.find((k) => k.id === fin.id)!.delka).toBe(2);
+  });
+});

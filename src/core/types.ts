@@ -1,0 +1,213 @@
+// Datový model KPR World Cup.
+// Ukládá se jen to, co lektor zadal nebo rozhodl. Pořadí, body, postupy a skluz se počítají.
+
+export type Rezim = 'tymy' | 'jednotlivci';
+export type RezimQcpr = 'trenink' | 'hra';
+export type Format = 'liga' | 'k12' | 'k24' | 'k48';
+export type DruhKola = 'kval' | 'kval2' | 'hra' | 'rozstrel' | 'semi' | 'male' | 'finale';
+export type Pole = 'hloubka' | 'uvolneni' | 'frekvence' | 'poloha';
+export const POLE: Pole[] = ['hloubka', 'uvolneni', 'frekvence', 'poloha'];
+
+export interface Nastaveni {
+  delkyTrenink: number[];
+  delkyHra: number[];
+  prechod: number;
+  uvod: number;
+  vyhlaseni: number;
+  rezervaProcent: number;
+  pole: Record<RezimQcpr, Record<Pole, boolean>>;
+  semifinaleZpusob: 'los' | 'had';
+  zvuk: boolean;
+}
+
+export interface Jednotka {
+  id: string;
+  cislo: number;
+  nazev: string;
+  clenu: number;
+}
+
+export interface PlanKola {
+  druh: DruhKola;
+  nazev: string;
+  rezimQcpr: RezimQcpr;
+  delka: number;
+  rozjizdek: number;
+  volitelne: boolean;
+}
+
+export interface VolbyPlanu {
+  ligaKol: number;
+  kval2: boolean;
+  male: boolean | null; // null = automaticky (zařadit, když to jde)
+  delkaKval: number | null; // ruční délka, jinak plánovač
+  delkaHra: number | null;
+  velikosti: number[] | null; // ruční přepis týmů
+}
+
+export interface Plan {
+  format: Format;
+  kola: PlanKola[];
+  jadro: number;
+  celkem: number;
+  rezerva: number;
+  volby: VolbyPlanu;
+  potvrzeno: number | null;
+}
+
+export type StavKola = 'planovano' | 'pripraveno' | 'uzavreno';
+
+export interface Kolo {
+  id: string;
+  poradi: number;
+  druh: DruhKola;
+  nazev: string;
+  rezimQcpr: RezimQcpr;
+  delka: number;
+  volitelne: boolean;
+  vypusteno: boolean;
+  stav: StavKola;
+  jednotky: string[];
+  skupiny: string[][]; // složení skupin (rozstřely, semifinále) nebo rozjížděk
+  uzavreno: { kdy: number; kdo: string } | null;
+}
+
+export interface Casovac {
+  start: number; // čas startu (ms), u společného startu včetně odpočtu 3 s
+  pauzaOd: number | null;
+  pauzyMs: number;
+}
+
+export type TypRozjizdky = 'bezna' | 'opravna' | 'shoda';
+
+export interface Obsazeni {
+  figurina: number;
+  jednotkaId: string;
+}
+
+export interface Rozjizdka {
+  id: string;
+  koloId: string;
+  cislo: number;
+  typ: TypRozjizdky;
+  shodaId: string | null;
+  nazev: string;
+  delka: number;
+  rezimQcpr: RezimQcpr;
+  obsazeni: Obsazeni[];
+  casovac: Casovac | null; // společný (CPR Game)
+  casovace: Record<string, Casovac>; // podle figuríny (Trénink)
+  vyvolano: number | null;
+  ukonceno: number | null;
+}
+
+export type StavPokusu = 'nezadano' | 'zadano' | 'zverejneno' | 'neplatny';
+
+export interface Hodnoty {
+  celkem: number | null;
+  hloubka: number | null;
+  uvolneni: number | null;
+  frekvence: number | null;
+  poloha: number | null;
+}
+
+export interface Pokus {
+  id: string;
+  rozjizdkaId: string;
+  jednotkaId: string;
+  figurina: number;
+  hodnoty: Hodnoty;
+  stav: StavPokusu;
+  poznamka: string;
+  zverejneno: number | null;
+}
+
+export type KontextShody = 'postup' | 'nasazeni' | 'semifinale' | 'finale' | 'liga';
+
+export interface KrokShody {
+  typ: 'lektor' | 'rozstrel';
+  skupinaPred: string[];
+  vysledek: string[][];
+  parametr: Pole | 'celkem' | null;
+  hodnoty: Record<string, Hodnoty>;
+  rozjizdkaId: string | null;
+  kdo: string;
+  kdy: number;
+  poznamka: string;
+}
+
+export interface Shoda {
+  id: string;
+  koloId: string;
+  kontext: KontextShody;
+  klic: string;
+  jednotky: string[];
+  skupiny: string[][]; // částečné pořadí, nejlepší první
+  kroky: KrokShody[];
+}
+
+export interface Los {
+  koloId: string;
+  zpusob: 'los' | 'had';
+  skupiny: string[][];
+  uzamceno: number | null;
+  kdo: string;
+}
+
+export type RezimObrazovky =
+  | 'auto'
+  | 'uvod'
+  | 'plan'
+  | 'rozjizdka'
+  | 'vysledky'
+  | 'postupujici'
+  | 'los'
+  | 'konecne'
+  | 'zpracovani'
+  | 'cekame';
+
+export interface StavObrazovky {
+  rezim: RezimObrazovky;
+  odhaleno: number; // kolik míst konečného pořadí je odhaleno (od 6. místa)
+  losOd: number | null; // čas spuštění animace losu
+}
+
+export interface Soutez {
+  id: string;
+  verze: 1;
+  rev: number;
+  nazev: string;
+  vytvoreno: number;
+  zmeneno: number;
+  rezim: Rezim;
+  zkusebni: boolean;
+  lektori: [string, string];
+  aktivniLektor: 0 | 1;
+  casStartu: string | null; // HH:MM
+  lidi: number;
+  cas: number;
+  nastaveni: Nastaveni;
+  jednotky: Jednotka[];
+  plan: Plan | null;
+  kola: Kolo[];
+  rozjizdky: Rozjizdka[];
+  pokusy: Pokus[];
+  shody: Shoda[];
+  losy: Los[];
+  obrazovka: StavObrazovky;
+  kontrolaFigurin: number | null;
+  zahajeno: number | null;
+  ukonceno: number | null;
+  historieSeq: number;
+}
+
+export interface ZaznamHistorie {
+  soutezId: string;
+  seq: number;
+  kdy: number;
+  kdo: string;
+  akce: string;
+  objekt: string;
+  puvodni: unknown;
+  nova: unknown;
+}

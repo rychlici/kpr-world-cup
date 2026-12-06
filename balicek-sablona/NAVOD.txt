@@ -1,0 +1,14 @@
+KPR WORLD CUP, záložní spuštění z disku
+
+1. Celou složku "KPR World Cup" zkopírujte na MacBook (například na Plochu).
+2. Dvakrát klikněte na "Spustit KPR World Cup.command".
+   Poprvé macOS může soubor zablokovat. Pak na něj klikněte pravým tlačítkem,
+   zvolte Otevřít a potvrďte Otevřít.
+3. Otevře se Chrome s administrací. Okno Terminálu nechte otevřené.
+4. Obrazovku pro projektor otevřete v administraci: sekce Obraz., Otevřít obrazovku.
+
+Data soutěže jsou v tomto prohlížeči na adrese http://127.0.0.1:8765.
+Aplikace nainstalovaná z webu má svoje vlastní data. Mezi nimi se přenáší
+jen zálohou JSON (Historie, Stáhnout zálohu teď, a na druhé straně Načíst zálohu).
+
+Podrobný návod je v README.

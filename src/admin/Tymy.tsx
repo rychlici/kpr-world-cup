@@ -1,0 +1,89 @@
+import { useState } from 'preact/hooks';
+import { aktivniKola, konecnePoradi, vysledekVKole } from '../core/poradi';
+import * as P from '../core/prikazy';
+import type { Soutez } from '../core/types';
+import { Ikona } from '../ui/spolecne';
+import { akce } from './akce';
+import { useObchod } from './useObchod';
+
+export function stavJednotky(s: Soutez, id: string): string {
+  if (s.ukonceno) {
+    const r = konecnePoradi(s).find((x) => x.jednotkaId === id);
+    return r ? `${r.misto}. místo` : '';
+  }
+  const kola = aktivniKola(s).filter((k) => k.stav !== 'planovano');
+  if (kola.length === 0) return 'čeká na start';
+  const posledniS = [...kola].reverse().find((k) => k.jednotky.includes(id));
+  const posledni = kola[kola.length - 1];
+  if (!posledniS) return 'čeká';
+  if (posledniS.id !== posledni.id) return `vypadl v kole ${posledniS.nazev}`;
+  const v = vysledekVKole(s, posledniS.id, id);
+  return v ? `${posledniS.nazev}: ${v.hodnoty.celkem} %` : `${posledniS.nazev}: čeká na výsledek`;
+}
+
+export function TymySekce() {
+  const o = useObchod();
+  const s = o.soutez!;
+  const [hledat, setHledat] = useState('');
+  const h = hledat.trim().toLowerCase();
+  const seznam = s.jednotky.filter((j) => !h || String(j.cislo) === h || j.nazev.toLowerCase().includes(h));
+  const tymy = s.rezim === 'tymy';
+
+  return (
+    <div class="karta">
+      <div class="radek mezera">
+        <h2>{tymy ? 'Týmy' : 'Soutěžící'}</h2>
+        <span class="pozn">{tymy ? 'Jména účastníků se neukládají. Stačí název týmu a počet členů.' : 'Bez jmen, stačí číslo nebo přezdívka.'}</span>
+      </div>
+      <label class="radek" style="margin:8px 0">
+        <Ikona nazev="hledat" />
+        <input type="search" placeholder="Hledat podle čísla nebo názvu" value={hledat} onInput={(e) => setHledat((e.target as HTMLInputElement).value)} style="flex:1" data-testid="hledat-tym" />
+      </label>
+      {s.jednotky.length === 0 && <div class="zprava info">Týmy vzniknou po sestavení plánu.</div>}
+      <table class="tab">
+        <thead>
+          <tr>
+            <th class="cislo">Číslo</th>
+            <th>Název</th>
+            {tymy && <th class="cislo">Členů</th>}
+            <th>Stav v soutěži</th>
+          </tr>
+        </thead>
+        <tbody>
+          {seznam.map((j) => (
+            <tr key={j.id}>
+              <td class="cislo">
+                <b>{j.cislo}</b>
+              </td>
+              <td>
+                <input
+                  type="text"
+                  value={j.nazev}
+                  maxLength={40}
+                  disabled={o.jenCteni}
+                  style="width:100%;min-height:36px;padding:4px 8px"
+                  data-testid={`nazev-tymu-${j.cislo}`}
+                  onChange={(e) => akce((x, c) => P.upravJednotku(x, c, j.id, { nazev: (e.target as HTMLInputElement).value }))}
+                />
+              </td>
+              {tymy && (
+                <td class="cislo">
+                  <input
+                    type="number"
+                    min={1}
+                    max={6}
+                    value={j.clenu}
+                    disabled={o.jenCteni}
+                    style="width:64px;min-height:36px;padding:4px 6px"
+                    onChange={(e) => akce((x, c) => P.upravJednotku(x, c, j.id, { clenu: Math.round(Number((e.target as HTMLInputElement).value)) }))}
+                  />
+                </td>
+              )}
+              <td>{stavJednotky(s, j.id)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}

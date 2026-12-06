@@ -1,0 +1,108 @@
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { konecnePoradi } from '../core/poradi';
+import * as P from '../core/prikazy';
+import type { RezimObrazovky } from '../core/types';
+import { NAZEV_REZIMU_OBRAZOVKY, urciZobrazeni } from '../core/zobrazeni';
+import { obchod } from '../data/obchod';
+import { Ikona, potvrd, useTed } from '../ui/spolecne';
+import { akce } from './akce';
+import { stavObrazovky } from './HorniPruh';
+import { useObchod } from './useObchod';
+
+const REZIMY: RezimObrazovky[] = ['auto', 'uvod', 'plan', 'rozjizdka', 'vysledky', 'postupujici', 'los', 'konecne', 'zpracovani', 'cekame'];
+
+export function otevriObrazovku() {
+  const w = window.open('./obrazovka.html', 'kpr-obrazovka', 'popup=yes,width=1280,height=720');
+  w?.focus();
+}
+
+export function ObrazovkaSekce() {
+  const o = useObchod();
+  const s = o.soutez!;
+  const ted = useTed(1000);
+  const z = urciZobrazeni(s, ted);
+  const st = stavObrazovky(ted, s.id, s.rev);
+  const pocetOdhaleni = Math.min(6, konecnePoradi(s).length);
+  const ram = useRef<HTMLDivElement>(null);
+  const [meritko, setMeritko] = useState(0.3);
+  useEffect(() => {
+    const el = ram.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setMeritko(el.clientWidth / 1920));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  return (
+    <>
+      <div class="karta">
+        <div class="radek mezera">
+          <h2>Obrazovka na projektoru</h2>
+          <span class={`stitek ${st.ok ? 'ok' : 'chyba'}`}>Spojení: {st.text}</span>
+        </div>
+        <div class="radek" style="margin:8px 0">
+          <button class="tl hlavni velke" onClick={otevriObrazovku} data-testid="otevrit-obrazovku">
+            <Ikona nazev="obrazovka" /> Otevřít obrazovku
+          </button>
+        </div>
+        <ol class="pozn" style="margin:0;padding-left:18px">
+          <li>Projektor připojte jako rozšířenou plochu (Nastavení systému, Monitory, ne zrcadlení).</li>
+          <li>Nové okno obrazovky přetáhněte myší na projektor.</li>
+          <li>Na projektoru klikněte do okna a stiskněte klávesu F (nebo Ctrl+Cmd+F) pro celou obrazovku.</li>
+          <li>Kurzor myši vraťte na MacBook. Obrazovka se ovládá jen odsud.</li>
+        </ol>
+      </div>
+
+      <div class="karta">
+        <div class="radek mezera">
+          <h3>Co se zobrazí</h3>
+          <span class="stitek svetly">Teď: {NAZEV_REZIMU_OBRAZOVKY[z.rezim]}</span>
+        </div>
+        <div class="mrizka-rezimu" style="margin:8px 0">
+          {REZIMY.map((r) => (
+            <button
+              key={r}
+              class={`tl male ${s.obrazovka.rezim === r ? 'zvoleno' : ''}`}
+              disabled={o.jenCteni}
+              onClick={() => akce((x, c) => P.nastavObrazovku(x, c, r))}
+              data-testid={`rezim-${r}`}
+            >
+              {NAZEV_REZIMU_OBRAZOVKY[r]}
+            </button>
+          ))}
+        </div>
+        <p class="pozn">AUTOMATICKY sleduje aktuální kolo. Obrazovka ukazuje jen zveřejněné výsledky.</p>
+        <div class="nahled-obrazovky" ref={ram}>
+          <iframe src="./obrazovka.html?nahled=1" title="Náhled obrazovky" style={{ transform: `scale(${meritko})` }} tabIndex={-1} />
+        </div>
+      </div>
+
+      <div class="karta">
+        <h3>Vyhlášení: konečné pořadí</h3>
+        <p class="pozn">Odhalení od {pocetOdhaleni}. místa k 1. Každé kliknutí odhalí další místo.</p>
+        <div class="radek">
+          <button
+            class="tl hlavni velke"
+            disabled={o.jenCteni || !s.ukonceno || s.obrazovka.odhaleno >= pocetOdhaleni}
+            onClick={() => akce((x, c) => P.odhalDalsiMisto(x, c, pocetOdhaleni))}
+            data-testid="odhalit"
+          >
+            {s.obrazovka.odhaleno === 0 ? `Odhalit ${pocetOdhaleni}. místo` : s.obrazovka.odhaleno >= pocetOdhaleni ? 'Vše odhaleno' : `Odhalit ${pocetOdhaleni - s.obrazovka.odhaleno}. místo`}
+          </button>
+          <button
+            class="tl male"
+            disabled={o.jenCteni || s.obrazovka.odhaleno === 0}
+            onClick={async () => {
+              const ok = await potvrd({ nadpis: 'Začít odhalování znovu?', text: 'Obrazovka skryje odhalená místa.', ano: 'Znovu' });
+              if (ok !== null) await akce((x, c) => P.nastavOdhaleni(x, c, 0));
+            }}
+          >
+            Znovu od začátku
+          </button>
+        </div>
+        {!s.ukonceno && <p class="pozn">Odhalovat jde po uzavření finále.</p>}
+      </div>
+      {obchod.jenCteni && <div class="zprava varovani">Jen pro čtení.</div>}
+    </>
+  );
+}

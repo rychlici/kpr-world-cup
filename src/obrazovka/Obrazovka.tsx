@@ -1,0 +1,679 @@
+// Veřejná obrazovka pro projektor. Nic neovládá, jen čte uložený stav soutěže.
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { formatCasu, stavCasovace } from '../core/casovac';
+import { figurina, KRATKY_NAZEV_POLE, NAZEV_REZIMU } from '../core/konstanty';
+import { aktivniKola, konecnePoradi, poradiKola, rozjizdkyKola, slozeniKola, tabulkaLigy } from '../core/poradi';
+import { hodnotyProShodu } from '../core/prikazy';
+import { casovaOsa } from '../core/skluz';
+import type { Casovac, Kolo, Rozjizdka, Soutez } from '../core/types';
+import { POLE } from '../core/types';
+import { dalsiKolo, hranicePostupu, urciZobrazeni, type Zobrazeni } from '../core/zobrazeni';
+import * as db from '../data/db';
+import { posli, poslouchej } from '../data/sync';
+import { hodiny, pricistMinuty, useTed } from '../ui/spolecne';
+
+const NAHLED = new URLSearchParams(location.search).has('nahled');
+
+// ---------- data ----------
+
+function useSoutez(): { s: Soutez | null; nacteno: boolean } {
+  const [stav, setStav] = useState<{ s: Soutez | null; nacteno: boolean }>({ s: null, nacteno: false });
+  const ref = useRef<Soutez | null>(null);
+
+  useEffect(() => {
+    let bezi = false;
+    let znovu = false;
+    const nacti = async () => {
+      if (bezi) {
+        znovu = true;
+        return;
+      }
+      bezi = true;
+      try {
+        do {
+          znovu = false;
+          const id = await db.aktivniSoutezId();
+          const s = id ? await db.nactiSoutez(id) : null;
+          const puv = ref.current;
+          if (!puv || !s || puv.id !== s.id || puv.rev !== s.rev) {
+            ref.current = s;
+            setStav({ s, nacteno: true });
+          } else {
+            setStav((x) => (x.nacteno ? x : { ...x, nacteno: true }));
+          }
+        } while (znovu);
+      } catch (e) {
+        console.error(e);
+      } finally {
+        bezi = false;
+      }
+    };
+    void nacti();
+    const zrus = poslouchej((z) => {
+      if (z.typ === 'zmena' || z.typ === 'aktivni') void nacti();
+    });
+    const poll = setInterval(nacti, 2000);
+    const signal = () => {
+      if (NAHLED) return;
+      posli({ typ: 'obrazovka', soutezId: ref.current?.id ?? null, rev: ref.current?.rev ?? 0, t: Date.now() });
+    };
+    signal();
+    const tep = setInterval(signal, 2000);
+    const viditelnost = () => {
+      if (!document.hidden) void nacti();
+    };
+    document.addEventListener('visibilitychange', viditelnost);
+    return () => {
+      zrus();
+      clearInterval(poll);
+      clearInterval(tep);
+      document.removeEventListener('visibilitychange', viditelnost);
+    };
+  }, []);
+
+  return stav;
+}
+
+/** Plátno 1920 × 1080 zmenšené nebo zvětšené na okno. */
+function useMeritko(): number {
+  const spocti = () => Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+  const [m, setM] = useState(spocti());
+  useEffect(() => {
+    const fn = () => setM(spocti());
+    window.addEventListener('resize', fn);
+    return () => window.removeEventListener('resize', fn);
+  }, []);
+  return m;
+}
+
+function useCelaObrazovka() {
+  useEffect(() => {
+    if (NAHLED) return;
+    const klavesa = (e: KeyboardEvent) => {
+      if (e.key === 'f' || e.key === 'F') {
+        if (document.fullscreenElement) void document.exitFullscreen();
+        else void document.documentElement.requestFullscreen?.().catch(() => undefined);
+      }
+    };
+    let casovac: ReturnType<typeof setTimeout> | undefined;
+    const pohyb = () => {
+      document.body.classList.remove('bez-kurzoru');
+      clearTimeout(casovac);
+      casovac = setTimeout(() => document.body.classList.add('bez-kurzoru'), 2500);
+    };
+    window.addEventListener('keydown', klavesa);
+    window.addEventListener('mousemove', pohyb);
+    pohyb();
+    return () => {
+      window.removeEventListener('keydown', klavesa);
+      window.removeEventListener('mousemove', pohyb);
+      clearTimeout(casovac);
+    };
+  }, []);
+}
+
+// ---------- pomocné ----------
+
+const jmeno = (s: Soutez, id: string) => s.jednotky.find((j) => j.id === id)?.nazev ?? '';
+const cislo = (s: Soutez, id: string) => s.jednotky.find((j) => j.id === id)?.cislo ?? 0;
+
+function Sanitka({ cislo: c }: { cislo: number }) {
+  return (
+    <span class={`o-znak f-${c}`}>
+      <span class="sanitka" />
+      <span>{c}</span>
+    </span>
+  );
+}
+
+function Logo({ velke = false }: { velke?: boolean }) {
+  return (
+    <div class={`o-logo ${velke ? 'velke' : ''}`}>
+      <span class="o-logo-kpr">KPR</span>
+      <span class="o-logo-wc">WORLD CUP</span>
+    </div>
+  );
+}
+
+function Hlava({ s, titul, podtitul, ted }: { s: Soutez; titul: string; podtitul?: string; ted: number }) {
+  return (
+    <header class="o-hlava">
+      <Logo />
+      <div class="o-titul">
+        <h1>{titul}</h1>
+        {podtitul && <div class="o-podtitul">{podtitul}</div>}
+      </div>
+      <div class="o-hodiny">
+        {s.zkusebni && <span class="o-zkusebni">ZKUŠEBNÍ</span>}
+        {hodiny(ted)}
+      </div>
+    </header>
+  );
+}
+
+function Casomira({ c, delka, ted, velka = false }: { c: Casovac | null | undefined; delka: number; ted: number; velka?: boolean }) {
+  if (!c) {
+    return (
+      <div class={`o-cas pripraveno ${velka ? 'velka' : ''}`}>
+        <span class="o-cas-cislo">{formatCasu(delka * 60000)}</span>
+        <span class="o-cas-stav">PŘIPRAVTE SE</span>
+      </div>
+    );
+  }
+  const st = stavCasovace(c, delka, ted);
+  if (st.stav === 'odpocet') {
+    return (
+      <div class={`o-cas odpocet ${velka ? 'velka' : ''}`}>
+        <span class="o-cas-cislo" key={st.odpocet}>
+          {st.odpocet}
+        </span>
+        <span class="o-cas-stav">POZOR, START</span>
+      </div>
+    );
+  }
+  const posledni = st.stav === 'bezi' && st.zbyvaMs <= 10000;
+  return (
+    <div class={`o-cas ${st.stav} ${posledni ? 'posledni' : ''} ${velka ? 'velka' : ''}`}>
+      <span class="o-cas-cislo">{st.stav === 'dobehl' ? '0:00' : formatCasu(st.zbyvaMs)}</span>
+      <span class="o-cas-stav">{st.stav === 'pauza' ? 'PAUZA' : st.stav === 'dobehl' ? 'KONEC' : 'PROBÍHÁ'}</span>
+    </div>
+  );
+}
+
+// ---------- režimy ----------
+
+function Uvod({ s }: { s: Soutez }) {
+  const tymy = s.rezim === 'tymy';
+  return (
+    <div class="o-uvod">
+      <Logo velke />
+      <div class="o-uvod-nazev">{s.nazev}</div>
+      <div class="o-sanitky">
+        {[1, 2, 3, 4, 5, 6].map((n) => (
+          <Sanitka key={n} cislo={n} />
+        ))}
+      </div>
+      <div class="o-uvod-info">
+        {s.jednotky.length > 0 && (
+          <span>
+            {s.jednotky.length} {tymy ? (s.jednotky.length >= 5 ? 'TÝMŮ' : 'TÝMY') : 'SOUTĚŽÍCÍCH'}
+          </span>
+        )}
+        {s.casStartu && <span>ZAČÁTEK {s.casStartu}</span>}
+      </div>
+      <div class="o-rychlici">RYCHLÍCI</div>
+    </div>
+  );
+}
+
+function PlanSouteze({ s, ted }: { s: Soutez; ted: number }) {
+  const kola = aktivniKola(s);
+  const osa = casovaOsa(s);
+  const n = s.nastaveni;
+  const zacatky: Record<string, number> = {};
+  let acc = n.uvod;
+  for (const krok of osa) {
+    if (!(krok.koloId in zacatky)) zacatky[krok.koloId] = acc;
+    acc += krok.delka + n.prechod;
+  }
+  return (
+    <>
+      <Hlava s={s} titul="PLÁN SOUTĚŽE" podtitul={s.nazev} ted={ted} />
+      <div class={`o-plan ${s.casStartu ? '' : 'bez-casu'}`}>
+        {kola.map((k) => {
+          const heats = osa.filter((x) => x.koloId === k.id).length;
+          return (
+            <div key={k.id} class={`o-plan-radek ${k.stav}`}>
+              {(s.casStartu || k.stav !== 'planovano') && (
+                <span class="o-plan-cas">{k.stav === 'uzavreno' ? 'HOTOVO' : k.stav === 'pripraveno' ? 'TEĎ' : pricistMinuty(s.casStartu!, zacatky[k.id] ?? 0)}</span>
+              )}
+              {!s.casStartu && k.stav === 'planovano' && <span class="o-plan-cas" />}
+              <span class="o-plan-nazev">{k.nazev}</span>
+              <span class="o-plan-qcpr">
+                {NAZEV_REZIMU[k.rezimQcpr]}, {k.delka} MIN
+              </span>
+              <span class="o-plan-rozj">{heats === 1 ? '1 ROZJÍŽĎKA' : heats < 5 ? `${heats} ROZJÍŽĎKY` : `${heats} ROZJÍŽDĚK`}</span>
+            </div>
+          );
+        })}
+        {s.casStartu && (
+          <div class="o-plan-radek vyhlaseni">
+            <span class="o-plan-cas">{pricistMinuty(s.casStartu, acc)}</span>
+            <span class="o-plan-nazev">VYHLÁŠENÍ VÝSLEDKŮ</span>
+            <span />
+            <span />
+          </div>
+        )}
+      </div>
+    </>
+  );
+}
+
+function Dlazdice({ s, r, n, ted }: { s: Soutez; r: Rozjizdka; n: number; ted: number }) {
+  const ob = r.obsazeni.find((o) => o.figurina === n);
+  const f = figurina(n);
+  if (!ob) {
+    return (
+      <div class={`o-dlazdice volna f-${n}`}>
+        <div class="o-dl-hlava">
+          <span class="sanitka" />
+          <span class="o-dl-cislo">{n}</span>
+          <span class="o-dl-barva">{f.nazev}</span>
+        </div>
+        <div class="o-dl-jmeno">VOLNÁ</div>
+      </div>
+    );
+  }
+  const pokus = s.pokusy.find((p) => p.rozjizdkaId === r.id && p.jednotkaId === ob.jednotkaId && p.figurina === n);
+  const zverejneno = pokus?.stav === 'zverejneno' && pokus.hodnoty.celkem !== null;
+  return (
+    <div class={`o-dlazdice f-${n} ${zverejneno ? 'vysledek' : ''}`} data-testid={`o-figurina-${n}`}>
+      <div class="o-dl-hlava">
+        <span class="sanitka" />
+        <span class="o-dl-cislo">{n}</span>
+        <span class="o-dl-barva">{f.nazev}</span>
+      </div>
+      <div class="o-dl-jmeno">{jmeno(s, ob.jednotkaId)}</div>
+      <div class="o-dl-pata">
+        {zverejneno ? (
+          <span class="o-dl-skore" data-testid={`o-skore-${n}`}>
+            {pokus!.hodnoty.celkem} %
+          </span>
+        ) : pokus?.stav === 'neplatny' ? (
+          <span class="o-dl-neplatny">POKUS SE OPAKUJE</span>
+        ) : r.rezimQcpr === 'trenink' ? (
+          <Casomira c={r.casovace[String(n)]} delka={r.delka} ted={ted} />
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+function RozjizdkaPohled({ s, z, ted }: { s: Soutez; z: Zobrazeni; ted: number }) {
+  const r = z.rozjizdka;
+  if (!r) return <Cekame s={s} z={z} ted={ted} />;
+  const kolo = s.kola.find((k) => k.id === r.koloId);
+  const podtitul = `${NAZEV_REZIMU[r.rezimQcpr]}, ${r.delka} ${r.delka === 1 ? 'MINUTA' : r.delka <= 4 ? 'MINUTY' : 'MINUT'}`;
+  const titul = r.typ === 'shoda' ? `${kolo?.nazev ?? ''}: ${r.nazev}` : r.nazev;
+  return (
+    <>
+      <Hlava s={s} titul={titul} podtitul={podtitul} ted={ted} />
+      <div class={`o-rozjizdka ${r.rezimQcpr}`}>
+        {r.rezimQcpr === 'hra' && (
+          <div class="o-spolecny-cas">
+            <Casomira c={r.casovac} delka={r.delka} ted={ted} velka />
+          </div>
+        )}
+        <div class="o-dlazdice-mrizka">
+          {[1, 2, 3, 4, 5, 6].map((n) => (
+            <Dlazdice key={n} s={s} r={r} n={n} ted={ted} />
+          ))}
+        </div>
+      </div>
+      {z.naRade && (
+        <div class="o-na-rade">
+          <span class="o-na-rade-titul">NA ŘADĚ</span>
+          <span class="o-na-rade-nazev">{z.naRade.nazev}</span>
+          <span class="o-na-rade-jmena">
+            {[...z.naRade.obsazeni]
+              .sort((a, b) => a.figurina - b.figurina)
+              .map((o) => (
+                <span key={o.figurina} class={`o-na-rade-jm f-${o.figurina}`}>
+                  <span class="o-tecka" />
+                  {jmeno(s, o.jednotkaId)}
+                </span>
+              ))}
+          </span>
+        </div>
+      )}
+    </>
+  );
+}
+
+function rozmerTabulky(pocet: number): { sloupcu: number; radku: number; vel: string } {
+  if (pocet <= 6) return { sloupcu: 1, radku: Math.max(pocet, 1), vel: 'xl' };
+  if (pocet <= 9) return { sloupcu: 1, radku: pocet, vel: 'l' };
+  if (pocet <= 12) return { sloupcu: 1, radku: pocet, vel: 'm' };
+  if (pocet <= 24) return { sloupcu: 2, radku: Math.ceil(pocet / 2), vel: 'm' };
+  return { sloupcu: 3, radku: Math.ceil(pocet / 3), vel: 's' };
+}
+
+function VysledkyPohled({ s, z, ted }: { s: Soutez; z: Zobrazeni; ted: number }) {
+  const kolo = z.kolo;
+  if (!kolo) return <Cekame s={s} z={z} ted={ted} />;
+  const pk = poradiKola(s, kolo);
+  const hranice = hranicePostupu(s, kolo);
+  const liga = s.plan?.format === 'liga';
+  const t = liga && kolo.stav === 'uzavreno' ? tabulkaLigy(s) : null;
+  const vice = pk.skupiny.length > 1;
+  const relevantni = pk.skupiny.flatMap((g) => g.shody.filter((o) => o.relevantni));
+  return (
+    <>
+      <Hlava s={s} titul={`VÝSLEDKY: ${kolo.nazev}`} podtitul={kolo.stav === 'uzavreno' ? 'KONEČNÉ VÝSLEDKY KOLA' : 'PRŮBĚŽNÉ VÝSLEDKY'} ted={ted} />
+      <div class={`o-vysledky ${vice || t ? 'vedle' : ''}`}>
+        {pk.skupiny.map((g, gi) => {
+          const radky = [...g.radky].sort((a, b) => a.pozice - b.pozice);
+          const pocet = radky.length + g.bezVysledku.length;
+          const rm = vice || t ? { sloupcu: 1, radku: Math.max(pocet, 1), vel: pocet > 9 ? 's' : pocet > 6 ? 'm' : 'l' } : rozmerTabulky(pocet);
+          return (
+            <section key={gi} class="o-skupina">
+              {vice && <h2>{g.nazev}</h2>}
+              <div class={`o-tabulka vel-${rm.vel}`} style={{ gridTemplateRows: `repeat(${rm.radku}, auto)`, gridTemplateColumns: `repeat(${rm.sloupcu}, 1fr)` }}>
+                {radky.map((r) => {
+                  const shoda = g.shody.find((o) => o.jednotky.includes(r.jednotkaId) && o.relevantni);
+                  return (
+                    <div key={r.jednotkaId} class={`o-radek ${hranice !== null && r.pozice === hranice - 1 ? 'hranice' : ''} ${hranice !== null && r.pozice < hranice ? 'postup' : ''}`} data-testid="o-radek">
+                      <span class="o-misto">{r.misto}.</span>
+                      <span class="o-jmeno">{jmeno(s, r.jednotkaId)}</span>
+                      {shoda && <span class="o-shoda-znak">SHODA</span>}
+                      <span class="o-skore">{r.skore} %</span>
+                    </div>
+                  );
+                })}
+                {g.bezVysledku.map((id) => (
+                  <div key={id} class="o-radek ceka">
+                    <span class="o-misto" />
+                    <span class="o-jmeno">{jmeno(s, id)}</span>
+                    <span class="o-skore">ČEKÁ</span>
+                  </div>
+                ))}
+              </div>
+            </section>
+          );
+        })}
+        {t && (
+          <section class="o-skupina">
+            <h2>CELKOVÉ POŘADÍ LIGY</h2>
+            <div class={`o-tabulka vel-${t.radky.length > 10 ? 'm' : 'l'}`} style={{ gridTemplateRows: `repeat(${t.radky.length}, auto)` }}>
+              {t.radky.map((r) => (
+                <div key={r.jednotkaId} class="o-radek">
+                  <span class="o-misto">{r.misto}.</span>
+                  <span class="o-jmeno">{jmeno(s, r.jednotkaId)}</span>
+                  <span class="o-skore">{r.body} B</span>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+      </div>
+      {relevantni.length > 0 && (
+        <div class="o-shody">
+          {relevantni.map((o) => {
+            const h = hodnotyProShodu(s, o, o.jednotky);
+            return (
+              <div key={o.klic + o.jednotky.join()} class="o-shoda">
+                <div class="o-shoda-titul">SHODA, ROZHODNE LEKTOR</div>
+                <table>
+                  <thead>
+                    <tr>
+                      <th />
+                      {POLE.map((p) => (
+                        <th key={p}>{KRATKY_NAZEV_POLE[p]}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {o.jednotky.map((id) => (
+                      <tr key={id}>
+                        <td class="o-shoda-jm">{jmeno(s, id)}</td>
+                        {POLE.map((p) => (
+                          <td key={p}>{h[id]?.[p] ?? ''}</td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </>
+  );
+}
+
+function nazevSkupiny(k: Kolo, i: number): string {
+  if (k.druh === 'rozstrel') return `ROZSTŘEL ${i + 1}`;
+  if (k.druh === 'semi') return `SEMIFINÁLE ${i + 1}`;
+  if (k.druh === 'finale' || k.druh === 'male') return k.nazev;
+  return `ROZJÍŽĎKA ${i + 1}`;
+}
+
+function PostupujiciPohled({ s, z, ted }: { s: Soutez; z: Zobrazeni; ted: number }) {
+  const dalsi = dalsiKolo(s);
+  if (!dalsi) return <Cekame s={s} z={z} ted={ted} />;
+  const sl = slozeniKola(s, dalsi);
+  const skupiny = sl.potrebujeLos ? [sl.kandidatiLosu] : sl.skupiny.length > 0 ? sl.skupiny : [sl.jednotky];
+  return (
+    <>
+      <Hlava s={s} titul={`POSTUPUJÍ: ${dalsi.nazev}`} podtitul={sl.potrebujeLos ? 'SEMIFINÁLE SE BUDE LOSOVAT' : z.postupKolo ? `PO KOLE ${z.postupKolo.nazev}` : undefined} ted={ted} />
+      <div class={`o-postup sloupcu-${Math.min(skupiny.length, 4)}`}>
+        {skupiny.map((g, i) => (
+          <section key={i} class="o-postup-skupina" style={{ animationDelay: `${i * 0.25}s` }}>
+            {skupiny.length > 1 && <h2>{nazevSkupiny(dalsi, i)}</h2>}
+            <ul>
+              {g.map((id, j) => (
+                <li key={id} style={{ animationDelay: `${i * 0.25 + j * 0.08}s` }}>
+                  {sl.ok && !sl.potrebujeLos && dalsi.druh !== 'kval2' ? <Sanitka cislo={(j % 6) + 1} /> : <span class="o-cislo">{cislo(s, id)}</span>}
+                  <span>{jmeno(s, id)}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
+      {!sl.ok && !sl.potrebujeLos && <div class="o-poznamka">ČEKÁME NA ROZHODNUTÍ LEKTORA</div>}
+    </>
+  );
+}
+
+const ANIMACE_LOSU_MS = 5000;
+
+function michej<T>(pole: T[], semeno: number): T[] {
+  const a = [...pole];
+  let x = semeno || 1;
+  for (let i = a.length - 1; i > 0; i--) {
+    x = (x * 1103515245 + 12345) & 0x7fffffff;
+    const j = x % (i + 1);
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function LosPohled({ s, ted }: { s: Soutez; ted: number }) {
+  const semi = aktivniKola(s).find((k) => k.druh === 'semi') ?? null;
+  const los = semi ? s.losy.find((l) => l.koloId === semi.id) : null;
+  if (!semi || !los) {
+    const kand = semi ? slozeniKola(s, semi).kandidatiLosu : [];
+    return (
+      <>
+        <Hlava s={s} titul="LOSOVÁNÍ SEMIFINÁLE" ted={ted} />
+        <div class="o-postup sloupcu-1">
+          <section class="o-postup-skupina">
+            <h2>DO LOSOVÁNÍ JDOU</h2>
+            <ul>
+              {kand.map((id) => (
+                <li key={id}>
+                  <span class="o-cislo">{cislo(s, id)}</span>
+                  <span>{jmeno(s, id)}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </div>
+      </>
+    );
+  }
+  const od = s.obrazovka.losOd ?? 0;
+  const uplynulo = ted - od;
+  const animace = uplynulo >= 0 && uplynulo < ANIMACE_LOSU_MS && los.zpusob === 'los';
+  const vsichni = los.skupiny.flat();
+  const zamichane = animace ? michej(vsichni, Math.floor(uplynulo / 120) + 7) : null;
+  let idx = 0;
+  return (
+    <>
+      <Hlava s={s} titul={los.zpusob === 'los' ? 'LOSOVÁNÍ SEMIFINÁLE' : 'ROZDĚLENÍ DO SEMIFINÁLE'} podtitul={los.uzamceno ? 'LOS JE UZAMČEN' : los.zpusob === 'had' ? 'PODLE POŘADÍ V KVALIFIKACI' : undefined} ted={ted} />
+      <div class={`o-postup sloupcu-${los.skupiny.length} ${animace ? 'losuje' : 'odhaleno'}`}>
+        {los.skupiny.map((g, i) => (
+          <section key={i} class="o-postup-skupina">
+            <h2>SEMIFINÁLE {i + 1}</h2>
+            <ul>
+              {g.map((id, j) => {
+                const zobraz = zamichane ? zamichane[idx++ % zamichane.length] : id;
+                return (
+                  <li key={j} class={animace ? 'tocime' : ''} style={animace ? undefined : { animationDelay: `${(j * los.skupiny.length + i) * 0.18}s` }}>
+                    {!animace && <Sanitka cislo={j + 1} />}
+                    <span>{jmeno(s, zobraz)}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ))}
+      </div>
+    </>
+  );
+}
+
+function KonecnePohled({ s, ted }: { s: Soutez; ted: number }) {
+  const kon = konecnePoradi(s);
+  const n = Math.min(6, kon.length);
+  const top = kon.slice(0, n);
+  const odhaleno = Math.min(s.obrazovka.odhaleno, n);
+  const liga = s.plan?.format === 'liga';
+  return (
+    <>
+      <Hlava s={s} titul="KONEČNÉ POŘADÍ" podtitul={s.nazev} ted={ted} />
+      <div class="o-konecne">
+        {top.map((r, i) => {
+          const videt = i >= n - odhaleno;
+          const posledni = videt && i === n - odhaleno;
+          return (
+            <div key={r.jednotkaId} class={`o-konecne-radek misto-${i + 1} ${videt ? 'videt' : 'skryto'} ${posledni ? 'nove' : ''}`} data-testid={videt ? 'o-odhaleno' : undefined}>
+              <span class="o-konecne-misto">{r.misto}.</span>
+              <span class="o-konecne-jmeno">{videt ? jmeno(s, r.jednotkaId) : ''}</span>
+              <span class="o-konecne-skore">{videt ? (liga ? `${r.body} B` : r.skore !== null ? `${r.skore} %` : '') : ''}</span>
+            </div>
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
+function Zpracovani({ s, ted }: { s: Soutez; ted: number }) {
+  return (
+    <div class="o-stred">
+      <Logo velke />
+      <div class="o-velky-text">VÝSLEDKY SE ZPRACOVÁVAJÍ</div>
+      <div class="o-tecky">
+        <span />
+        <span />
+        <span />
+      </div>
+      <div class="o-mensi-text">{s.nazev}</div>
+      <div class="o-roh-hodiny">{hodiny(ted)}</div>
+    </div>
+  );
+}
+
+function Cekame({ s, z, ted }: { s: Soutez; z: Zobrazeni; ted: number }) {
+  const kolo = z.kolo && z.kolo.stav === 'pripraveno' ? z.kolo : dalsiKolo(s);
+  const heats = kolo && kolo.stav === 'pripraveno' ? rozjizdkyKola(s, kolo.id).sort((a, b) => a.cislo - b.cislo) : [];
+  if (heats.length === 0) {
+    return (
+      <div class="o-stred">
+        <Logo velke />
+        <div class="o-velky-text">{kolo ? 'ČEKÁME NA DALŠÍ KOLO' : 'ČEKÁME NA SOUTĚŽ'}</div>
+        {kolo && <div class="o-mensi-text">DALŠÍ: {kolo.nazev}</div>}
+        <div class="o-roh-hodiny">{hodiny(ted)}</div>
+      </div>
+    );
+  }
+  return (
+    <>
+      <Hlava s={s} titul={kolo!.nazev} podtitul={`ROZPIS ROZJÍŽDĚK, ${NAZEV_REZIMU[kolo!.rezimQcpr]}, ${kolo!.delka} MIN`} ted={ted} />
+      <div class={`o-rozpis pocet-${Math.min(heats.length, 8)}`}>
+        {heats.map((r) => (
+          <section key={r.id} class="o-rozpis-karta">
+            <h2>{r.nazev}</h2>
+            <ul>
+              {[...r.obsazeni]
+                .sort((a, b) => a.figurina - b.figurina)
+                .map((o) => (
+                  <li key={o.figurina} class={`f-${o.figurina}`}>
+                    <span class="o-tecka" />
+                    {jmeno(s, o.jednotkaId)}
+                  </li>
+                ))}
+            </ul>
+          </section>
+        ))}
+      </div>
+    </>
+  );
+}
+
+// ---------- hlavní ----------
+
+export function Obrazovka() {
+  const { s, nacteno } = useSoutez();
+  const ted = useTed(200);
+  const meritko = useMeritko();
+  useCelaObrazovka();
+
+  let obsah;
+  if (!nacteno) obsah = <div class="o-stred" />;
+  else if (!s) {
+    obsah = (
+      <div class="o-stred">
+        <Logo velke />
+        <div class="o-velky-text">ČEKÁME NA SOUTĚŽ</div>
+        <div class="o-roh-hodiny">{hodiny(ted)}</div>
+      </div>
+    );
+  } else {
+    const z = urciZobrazeni(s, ted);
+    switch (z.rezim) {
+      case 'uvod':
+        obsah = <Uvod s={s} />;
+        break;
+      case 'plan':
+        obsah = <PlanSouteze s={s} ted={ted} />;
+        break;
+      case 'rozjizdka':
+        obsah = <RozjizdkaPohled s={s} z={z} ted={ted} />;
+        break;
+      case 'vysledky':
+        obsah = <VysledkyPohled s={s} z={z} ted={ted} />;
+        break;
+      case 'postupujici':
+        obsah = <PostupujiciPohled s={s} z={z} ted={ted} />;
+        break;
+      case 'los':
+        obsah = <LosPohled s={s} ted={ted} />;
+        break;
+      case 'konecne':
+        obsah = <KonecnePohled s={s} ted={ted} />;
+        break;
+      case 'zpracovani':
+        obsah = <Zpracovani s={s} ted={ted} />;
+        break;
+      default:
+        obsah = <Cekame s={s} z={z} ted={ted} />;
+    }
+    obsah = (
+      <div class={`o-rezim o-rezim-${z.rezim}`} data-rezim={z.rezim} key={z.rezim}>
+        {obsah}
+      </div>
+    );
+  }
+
+  return (
+    <div class="o-okno">
+      <div class="o-jeviste" style={{ transform: `translate(-50%, -50%) scale(${meritko})` }} data-testid="jeviste">
+        {obsah}
+      </div>
+    </div>
+  );
+}
