@@ -216,8 +216,9 @@ describe('ruční přepis a volby', () => {
     expect(p.format).toBe('liga');
   });
   it('ruční délka mimo seznam QCPR se odmítne', () => {
-    const p = naplanuj(vstup(25, 60, 'tymy', { delkaHra: 10 }));
+    const p = naplanuj(vstup(25, 60, 'tymy', { delkaHra: 7 }));
     expect(p.ok).toBe(false);
+    for (const d of [1, 2, 3, 4, 5, 10]) expect(naplanuj(vstup(25, 120, 'tymy', { delkaHra: d, delkaKval: d })).ok).toBe(true);
   });
   it('liga s více koly', () => {
     const p = naplanuj(vstup(25, 120, 'tymy', { ligaKol: 5 }));

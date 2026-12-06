@@ -19,13 +19,13 @@ function naCislo(t: string): number | null | 'chyba' {
   return n >= 0 && n <= 100 ? n : 'chyba';
 }
 
-export function Zapis({ s, pokus, rozjizdka, kolo, onDalsi, onZavrit }: {
+export function Zapis({ s, pokus, rozjizdka, kolo, onDalsi, onZverejneno }: {
   s: Soutez;
   pokus: Pokus;
   rozjizdka: Rozjizdka;
   kolo: Kolo;
   onDalsi: (smer: 1 | -1 | number) => void;
-  onZavrit: () => void;
+  onZverejneno: (pokusId: string) => void;
 }) {
   const jednotka = s.jednotky.find((j) => j.id === pokus.jednotkaId)!;
   const f = figurina(pokus.figurina);
@@ -114,7 +114,10 @@ export function Zapis({ s, pokus, rozjizdka, kolo, onDalsi, onZavrit }: {
         if (ok === null) return;
         r = await obchod.proved((x, c) => fn(x, c, pokus.id, h, true), { zaloha: zverejnit });
       }
-      if (r.ok) setZprava({ text: zverejnit ? 'VÝSLEDEK JE NA OBRAZOVCE.' : 'VÝSLEDEK ULOŽEN.', typ: 'ok' });
+      if (r.ok && zverejnit) {
+        oznam(`${jednotka.nazev}: ${h.celkem} % je na obrazovce.`, 'ok');
+        onZverejneno(pokus.id);
+      } else if (r.ok) setZprava({ text: 'VÝSLEDEK ULOŽEN.', typ: 'ok' });
       else setZprava({ text: r.chyba ?? 'VÝSLEDEK SE NEPODAŘILO ULOŽIT. ZKUSTE TO ZNOVU.', typ: 'chyba' });
     } finally {
       setBezi(false);
@@ -154,9 +157,6 @@ export function Zapis({ s, pokus, rozjizdka, kolo, onDalsi, onZavrit }: {
             FIGURÍNA {pokus.figurina} {f?.nazev} · {rozjizdka.typ === 'shoda' ? `${kolo.nazev}, ${rozjizdka.nazev}` : rozjizdka.nazev}
           </div>
         </div>
-        <button class="tl male" style="background:transparent;color:#fff;border-color:#fff" onClick={onZavrit} title="Zavřít zápis">
-          Zavřít
-        </button>
       </div>
       <div class="zapis-telo">
         {neplatny && <div class="zprava chyba">Pokus je NEPLATNÝ. {pokus.poznamka}</div>}
@@ -194,7 +194,7 @@ export function Zapis({ s, pokus, rozjizdka, kolo, onDalsi, onZavrit }: {
                       return;
                     }
                     if (idx < klice.length - 1) vstupy.current[klice[idx + 1]]?.focus();
-                    else void uloz(false);
+                    else void uloz(true);
                   }}
                   tabIndex={aktivni ? 0 : -1}
                   aria-label={NAZEV_POLE[k]}
@@ -213,11 +213,8 @@ export function Zapis({ s, pokus, rozjizdka, kolo, onDalsi, onZavrit }: {
         <div class="radek" style="margin-top:10px">
           {!zverejneno && !neplatny && (
             <>
-              <button class="tl" disabled={bezi || obchod.jenCteni} onClick={() => uloz(false)} data-testid="ulozit">
-                Uložit
-              </button>
               <button class="tl hlavni velke" disabled={bezi || obchod.jenCteni} onClick={() => uloz(true)} data-testid="zverejnit">
-                Zkontrolovat a zveřejnit
+                Zveřejnit
               </button>
             </>
           )}
@@ -247,7 +244,7 @@ export function Zapis({ s, pokus, rozjizdka, kolo, onDalsi, onZavrit }: {
           </button>
         </div>
         <p class="pozn" style="margin-bottom:0">
-          Enter: další pole, po posledním uloží. Ctrl+Enter: zkontrolovat a zveřejnit. Alt+šipka dolů: další figurína. Alt+1 až 6: figurína podle čísla.
+          Enter: další pole, na posledním poli zveřejní. Ctrl+Enter: zveřejnit hned. Po zveřejnění se otevře další tým. Alt+šipka dolů: další figurína. Alt+1 až 6: figurína podle čísla.
         </p>
       </div>
     </section>

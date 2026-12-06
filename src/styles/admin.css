@@ -252,9 +252,11 @@ h3 {
   height: 18px;
 }
 
-label.pole {
+label.pole,
+div.pole {
   display: grid;
   gap: 3px;
+  align-content: start;
   font-weight: 500;
   font-size: 14px;
 }
@@ -284,6 +286,10 @@ input.chybne {
   background: var(--chyba-pozadi);
 }
 
+.pole .prepinac {
+  justify-self: start;
+  margin-top: 4px;
+}
 .prepinac {
   display: inline-flex;
   border: 2px solid var(--modra);

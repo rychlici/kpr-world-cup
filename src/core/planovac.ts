@@ -68,7 +68,12 @@ export function celkemSRezervou(jadro: number, rezervaProcent: number): number {
   return Math.ceil((jadro * 100) / (100 - rezervaProcent));
 }
 
-/** Povolené délky pro daný druh pokusu, sestupně. */
+/** Délky, které lektor může vybrat ručně: všechny povolené v nastavení (1, 2, 3, 4, 5, 10 min), sestupně. */
+export function rucneDelky(povolene: number[]): number[] {
+  return [...new Set(povolene)].sort((a, b) => b - a);
+}
+
+/** Délky, ze kterých plánovač vybírá sám (doporučený rozsah), sestupně. */
 export function moznostiDelky(druh: 'kval' | 'hra', rezim: Rezim, povolene: number[]): number[] {
   const r = ROZSAH[druh];
   const max = rezim === 'jednotlivci' ? Math.min(r.max, ROZSAH.jednotlivciMax) : r.max;
@@ -205,8 +210,8 @@ export function naplanuj(v: VstupPlanu): VystupPlanu {
   if (moznK.length === 0) return prazdnyVystup('V nastavení není povolená žádná délka pokusu pro Trénink v rozsahu 2 až 5 min.');
   if (moznH.length === 0) return prazdnyVystup('V nastavení není povolená žádná délka pokusu pro CPR Game v rozsahu 2 až 4 min.');
   for (const [d, mozn, co] of [
-    [v.volby.delkaKval, moznK, 'kvalifikace'],
-    [v.volby.delkaHra, moznH, 'dalších kol'],
+    [v.volby.delkaKval, rucneDelky(v.delkyTrenink), 'kvalifikace'],
+    [v.volby.delkaHra, rucneDelky(v.delkyHra), 'dalších kol'],
   ] as const) {
     if (d !== null && !mozn.includes(d)) {
       return prazdnyVystup(`Délka pokusu ${co} ${d} min není povolená (${[...mozn].reverse().join(', ')} min).`);

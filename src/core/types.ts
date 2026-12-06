@@ -170,6 +170,7 @@ export interface StavObrazovky {
   rezim: RezimObrazovky;
   odhaleno: number; // kolik míst konečného pořadí je odhaleno (od 6. místa)
   losOd: number | null; // čas spuštění animace losu
+  vyvolana?: { rozjizdkaId: string; kdy: number } | null; // naposledy ručně vyvolaná rozjížďka
 }
 
 export interface Soutez {

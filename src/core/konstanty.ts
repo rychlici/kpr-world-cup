@@ -1,11 +1,11 @@
 import type { DruhKola, Format, Nastaveni, Pole, RezimQcpr } from './types';
 
 export const FIGURINY = [
-  { cislo: 1, nazev: 'ČERVENÁ', barva: '#e40813' },
-  { cislo: 2, nazev: 'FIALOVÁ', barva: '#7413a5' },
-  { cislo: 3, nazev: 'MODRÁ', barva: '#1356c4' },
-  { cislo: 4, nazev: 'ORANŽOVÁ', barva: '#ff7900' },
-  { cislo: 5, nazev: 'RŮŽOVÁ', barva: '#e81685' },
+  { cislo: 1, nazev: 'RŮŽOVÁ', barva: '#e81685' },
+  { cislo: 2, nazev: 'MODRÁ', barva: '#1356c4' },
+  { cislo: 3, nazev: 'ORANŽOVÁ', barva: '#ff7900' },
+  { cislo: 4, nazev: 'FIALOVÁ', barva: '#7413a5' },
+  { cislo: 5, nazev: 'ČERVENÁ', barva: '#e40813' },
   { cislo: 6, nazev: 'ZELENÁ', barva: '#079a38' },
 ] as const;
 

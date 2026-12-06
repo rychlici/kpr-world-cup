@@ -10,11 +10,11 @@ Aplikace pro soutěž v resuscitaci na figurínách s QCPR. Lektor v **administr
 
 | Figurína | Barva |
 |---|---|
-| 1 | ČERVENÁ |
-| 2 | FIALOVÁ |
-| 3 | MODRÁ |
-| 4 | ORANŽOVÁ |
-| 5 | RŮŽOVÁ |
+| 1 | RŮŽOVÁ |
+| 2 | MODRÁ |
+| 3 | ORANŽOVÁ |
+| 4 | FIALOVÁ |
+| 5 | ČERVENÁ |
 | 6 | ZELENÁ |
 
 ## Instalace
@@ -67,15 +67,15 @@ Na začátku úvodu klikněte na **Zahájit soutěž**. Od té chvíle aplikace 
 V sekci **Kolo**:
 
 1. **Připravit kolo.** Aplikace rozdělí soutěžící do rozjížděk. Nahoře je pokyn, co nastavit v QCPR (režim a délka).
-2. **Vyvolat na obrazovku.** Obrazovka ukáže rozjížďku s barvami figurín a jmény.
-3. **Start.** U CPR Game je společný start s odpočtem 3, 2, 1. U Tréninku startuje každá figurína zvlášť. Na konci časovač pípne.
-4. **Zápis výsledku.** Klikněte na figurínu, zapište **celkové skóre** (povinné) a podle chuti dílčí hodnoty. **Zkontrolovat a zveřejnit** pošle výsledek na obrazovku.
+2. **Vyvolat na obrazovku.** Obrazovka ukáže rozjížďku s barvami figurín a jmény. Vyvolání vždy přepne obrazovku zpět na AUTOMATICKY, i když byla předtím ručně přepnutá jinam. Hotovou rozjížďku jde vyvolat znovu tlačítkem **Znovu na obrazovku**.
+3. **Start.** Jedno tlačítko spustí všechny figuríny najednou s odpočtem 3, 2, 1 (CPR Game i Trénink). Stejně tak **Pauza všem** a **Pokračovat všem**. Na konci časovač pípne.
+4. **Zápis výsledku.** Klikněte na figurínu, zapište **celkové skóre** (povinné) a podle chuti dílčí hodnoty. **Zveřejnit** pošle výsledek na obrazovku a zápis se sám přesune na další tým v rozjížďce.
 5. **Uzavřít kolo.** Jde to, až jsou všechny výsledky zveřejněné a shody vyřešené. Když něco chybí, aplikace napíše co.
 
 Klávesy při zápisu:
 
-* **Enter**: další pole, na posledním poli uloží.
-* **Ctrl+Enter**: zkontrolovat a zveřejnit.
+* **Enter**: další pole, na posledním poli zveřejní.
+* **Ctrl+Enter**: zveřejnit hned.
 * **Alt+šipka dolů / nahoru**: další nebo předchozí figurína.
 * **Alt+1 až 6**: figurína podle čísla.
 
@@ -91,11 +91,11 @@ Aplikace shodu nikdy nerozhodne sama. Když stejné celkové skóre ovlivní pos
 
 ### Losování semifinále
 
-Při 13 a více jednotkách se semifinále losuje. Los se ukáže na obrazovce s animací a po potvrzení se uzamkne. V Nastavení lze zvolit rozdělení hadem podle kvalifikace.
+Při 13 a více jednotkách se semifinále losuje. Los se ukáže na obrazovce s animací a po potvrzení se uzamkne. V plánu lze místo losu zvolit rozdělení **hadem podle pořadí z kvalifikace**: 1. do SF1, 2. do SF2, 3. do SF2, 4. do SF1 a tak dál, aby obě semifinále byla stejně silná.
 
 ## Obrazovka
 
-Obrazovka se ovládá jen z administrace, sekce **Obraz.** Režim **AUTOMATICKY** sleduje soutěž sám: úvod, aktuální rozjížďka s časy a s tím, kdo je na řadě, výsledky kola, postupující, los. Ručně lze přepnout třeba na plán soutěže. Obrazovka ukazuje **jen zveřejněné výsledky**.
+Obrazovka se ovládá jen z administrace, sekce **Obraz.** Režim **AUTOMATICKY** sleduje soutěž sám: úvod, aktuální rozjížďka s časy a s tím, kdo je na řadě, výsledky kola, postupující, los. Ručně lze přepnout třeba na plán soutěže. Horní lišta pak ukazuje **Obrazovka: RUČNĚ** a obrazovka se sama nemění, dokud nevyvoláte rozjížďku nebo nezvolíte AUTOMATICKY. Obrazovka ukazuje **jen zveřejněné výsledky**.
 
 **Vyhlášení:** po uzavření finále klikejte na **Odhalit místo**. Odhaluje se od 6. místa k vítězi.
 

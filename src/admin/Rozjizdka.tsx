@@ -31,6 +31,12 @@ export function KartaRozjizdky({ s, r, ted, vybrany, onVyber, blokovatStart }: {
   const ro = obchod.jenCteni;
   const jmeno = (p: Pokus) => s.jednotky.find((j) => j.id === p.jednotkaId);
 
+  const neplatneFig = new Set(pokusy.filter((p) => p.stav === 'neplatny').map((p) => p.figurina));
+  const stavyFig = r.obsazeni.map((o) => (r.casovace[String(o.figurina)] ? stavCasovace(r.casovace[String(o.figurina)], r.delka, ted).stav : null));
+  const nespustene = r.obsazeni.filter((o) => !r.casovace[String(o.figurina)] && !neplatneFig.has(o.figurina)).length;
+  const bezi = stavyFig.filter((x) => x === 'bezi').length;
+  const pauz = stavyFig.filter((x) => x === 'pauza').length;
+
   const reset = async (fig: number | null) => {
     const ok = await potvrd({ nadpis: 'Resetovat časovač?', text: 'Časovač se vynuluje a pokus půjde spustit znovu.', ano: 'Resetovat', nebezpeci: true });
     if (ok !== null) await akce((x, c) => P.resetujCasovac(x, c, r.id, fig));
@@ -45,14 +51,27 @@ export function KartaRozjizdky({ s, r, ted, vybrany, onVyber, blokovatStart }: {
         {spolecny && <TextCasovace c={r.casovac} delka={r.delka} ted={ted} />}
       </div>
       <div class="radek" style="padding:8px 10px;border-bottom:1px solid var(--seda-2)">
-        {!r.vyvolano && (
-          <button class="tl" disabled={ro} onClick={() => akce((x, c) => P.vyvolejRozjizdku(x, c, r.id), { hotovo: 'Rozjížďka je na obrazovce.' })} data-testid="vyvolat">
-            <Ikona nazev="vyvolat" /> Vyvolat na obrazovku
-          </button>
-        )}
+        <button class={r.vyvolano ? 'tl male' : 'tl'} disabled={ro} onClick={() => akce((x, c) => P.vyvolejRozjizdku(x, c, r.id), { hotovo: 'Rozjížďka je na obrazovce.' })} data-testid="vyvolat">
+          <Ikona nazev="vyvolat" /> {r.vyvolano ? 'Znovu na obrazovku' : 'Vyvolat na obrazovku'}
+        </button>
         {spolecny && !r.casovac && stav !== 'DOKONCENO' && (
           <button class="tl hlavni" disabled={ro || blokovatStart} onClick={() => akce((x, c) => P.spustCasovac(x, c, r.id, null))} data-testid="start">
             <Ikona nazev="start" /> Start 3, 2, 1
+          </button>
+        )}
+        {!spolecny && nespustene > 0 && stav !== 'DOKONCENO' && (
+          <button class="tl hlavni" disabled={ro || blokovatStart} onClick={() => akce((x, c) => P.spustVsechnyFiguriny(x, c, r.id))} data-testid="start">
+            <Ikona nazev="start" /> {nespustene === r.obsazeni.length ? 'Start všem 3, 2, 1' : `Start zbývajícím (${nespustene})`}
+          </button>
+        )}
+        {!spolecny && bezi > 0 && (
+          <button class="tl" disabled={ro} onClick={() => akce((x, c) => P.pauzaVsech(x, c, r.id, true))}>
+            <Ikona nazev="pauza" /> Pauza všem
+          </button>
+        )}
+        {!spolecny && pauz > 0 && (
+          <button class="tl hlavni" disabled={ro} onClick={() => akce((x, c) => P.pauzaVsech(x, c, r.id, false))}>
+            <Ikona nazev="start" /> Pokračovat všem
           </button>
         )}
         {spolecny && st && (st.stav === 'bezi' || st.stav === 'odpocet') && (
@@ -83,7 +102,7 @@ export function KartaRozjizdky({ s, r, ted, vybrany, onVyber, blokovatStart }: {
           </button>
         )}
         <span class="pozn">
-          {spolecny ? 'CPR Game, společný start' : 'Trénink, každý tým startuje sám'} · {r.delka} min
+          {spolecny ? 'CPR Game, společný start' : 'Trénink, start všem najednou'} · {r.delka} min
         </span>
       </div>
       {blokovatStart && stav === 'PRIPRAVENO' && <div class="zprava varovani" style="margin:8px 10px">Nejdřív potvrďte kontrolu připojení figurín výše.</div>}
@@ -122,8 +141,8 @@ export function KartaRozjizdky({ s, r, ted, vybrany, onVyber, blokovatStart }: {
                 {!spolecny && p.stav !== 'neplatny' && (
                   <div class="radek" onClick={(e) => e.stopPropagation()}>
                     <TextCasovace c={c} delka={r.delka} ted={ted} />
-                    {!c && stav !== 'DOKONCENO' && (
-                      <button class="tl male hlavni" disabled={ro || blokovatStart} onClick={() => akce((x, cx) => P.spustCasovac(x, cx, r.id, p.figurina))} data-testid={`start-${p.figurina}`}>
+                    {!c && stav !== 'DOKONCENO' && nespustene < r.obsazeni.length && (
+                      <button class="tl male" disabled={ro || blokovatStart} onClick={() => akce((x, cx) => P.spustCasovac(x, cx, r.id, p.figurina))} data-testid={`start-${p.figurina}`}>
                         Start
                       </button>
                     )}

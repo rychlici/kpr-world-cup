@@ -1,5 +1,5 @@
 import { DELKY_QCPR, KRATKY_NAZEV_POLE, NAZEV_FORMATU, NAZEV_REZIMU } from '../core/konstanty';
-import { celkemSRezervou, kolikKolNavic, moznostiDelky, naplanuj, vychoziVolby } from '../core/planovac';
+import { celkemSRezervou, kolikKolNavic, naplanuj, rucneDelky, vychoziVolby } from '../core/planovac';
 import { aktivniKola, rozjizdkyKola } from '../core/poradi';
 import * as P from '../core/prikazy';
 import { spocitejSkluz } from '../core/skluz';
@@ -88,8 +88,8 @@ function NavrhPlanu({ s, onSekce }: { s: Soutez; onSekce: (x: Sekce) => void }) 
   const vstup = P.vstupPlanu(s, volby ?? vychoziVolby());
   const p = naplanuj(vstup);
   const nastav = (v: Partial<VolbyPlanu>) => akce((x, c) => P.nastavPlan(x, c, v));
-  const moznK = moznostiDelky('kval', s.rezim, s.nastaveni.delkyTrenink);
-  const moznH = moznostiDelky('hra', s.rezim, s.nastaveni.delkyHra);
+  const moznK = rucneDelky(s.nastaveni.delkyTrenink);
+  const moznH = rucneDelky(s.nastaveni.delkyHra);
 
   return (
     <>
@@ -168,7 +168,7 @@ function NavrhPlanu({ s, onSekce }: { s: Soutez; onSekce: (x: Sekce) => void }) 
                 Délka pokusu v kvalifikaci (Trénink)
                 <select value={volby?.delkaKval ?? ''} onChange={(e) => nastav({ delkaKval: (e.target as HTMLSelectElement).value ? cislo((e.target as HTMLSelectElement).value) : null })}>
                   <option value="">Automaticky ({p.delkaKval} min)</option>
-                  {moznK.map((d) => (
+                  {[...moznK].reverse().map((d) => (
                     <option key={d} value={d}>
                       {d} min
                     </option>
@@ -179,7 +179,7 @@ function NavrhPlanu({ s, onSekce }: { s: Soutez; onSekce: (x: Sekce) => void }) 
                 Délka pokusu v dalších kolech (CPR Game)
                 <select value={volby?.delkaHra ?? ''} onChange={(e) => nastav({ delkaHra: (e.target as HTMLSelectElement).value ? cislo((e.target as HTMLSelectElement).value) : null })}>
                   <option value="">Automaticky ({p.delkaHra} min)</option>
-                  {moznH.map((d) => (
+                  {[...moznH].reverse().map((d) => (
                     <option key={d} value={d}>
                       {d} min
                     </option>
@@ -415,7 +415,7 @@ function PotvrzenyPlan({ s, onSekce }: { s: Soutez; onSekce: (x: Sekce) => void 
     if (k.stav === 'uzavreno') return <span class="stav DOKONCENO">uzavřeno</span>;
     const bezi = rozjizdkyKola(s, k.id).some((x) => x.casovac || Object.keys(x.casovace).length > 0);
     if (bezi) return <span class="stav PROBIHA">probíhá</span>;
-    const mozne = moznostiDelky(k.rezimQcpr === 'trenink' ? 'kval' : 'hra', s.rezim, k.rezimQcpr === 'trenink' ? s.nastaveni.delkyTrenink : s.nastaveni.delkyHra);
+    const mozne = rucneDelky(k.rezimQcpr === 'trenink' ? s.nastaveni.delkyTrenink : s.nastaveni.delkyHra);
     return (
       <div class="radek" style="gap:4px;flex-wrap:nowrap">
         <select
@@ -581,9 +581,14 @@ function Nastaveni({ s }: { s: Soutez }) {
           Rozdělení do semifinále
           <select value={s.nastaveni.semifinaleZpusob} onChange={(e) => zmen({ semifinaleZpusob: (e.target as HTMLSelectElement).value as 'los' | 'had' })}>
             <option value="los">Náhodný los (výchozí)</option>
-            <option value="had">Hadem podle kvalifikace</option>
+            <option value="had">Podle pořadí z kvalifikace (hadem)</option>
           </select>
         </label>
+        <p class="pozn" style="margin:0;max-width:640px">
+          Týká se jen soutěže s 13 a více týmy, kde jsou dvě semifinále.
+          <b> Náhodný los:</b> postupující se do dvou semifinále rozlosují náhodně, bez ohledu na skóre.
+          <b> Podle pořadí (hadem):</b> nejlepší z kvalifikace se rozdělí rovnoměrně: 1. do prvního semifinále, 2. do druhého, 3. do druhého, 4. do prvního a tak dál. Silní se tak nepotkají hned v jednom semifinále.
+        </p>
         <label class="radek">
           <input type="checkbox" checked={s.nastaveni.zvuk} onChange={() => zmen({ zvuk: !s.nastaveni.zvuk })} />
           Zvuk na konci pokusu (jen v administraci)

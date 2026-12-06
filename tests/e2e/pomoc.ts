@@ -57,7 +57,7 @@ export async function zapis(p: Page, karta: Locator, figurina: number, celkem: n
   await expect(z).toBeVisible();
   await z.getByTestId('pole-celkem').fill(String(celkem));
   await z.getByTestId('zverejnit').click();
-  await expect(z.getByTestId('zapis-zprava')).toHaveText('VÝSLEDEK JE NA OBRAZOVCE.');
+  await expect(karta.getByTestId(`figurina-${figurina}`).locator('.stav')).toHaveClass(/zverejneno/);
 }
 
 /** Odehraje aktuální kolo v administraci: příprava, los, vyvolání, zápis všech výsledků, uzavření. */

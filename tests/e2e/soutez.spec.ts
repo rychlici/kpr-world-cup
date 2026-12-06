@@ -96,7 +96,16 @@ test('chybějící výsledek blokuje uzavření, dvojklik nezdvojí zápis, opra
   await page.getByTestId('pripravit-kolo').click();
   await page.getByTestId('kontrola-figurin').click();
   const karta = page.locator('.rozjizdka').first();
+
+  // Obrazovka ručně přepnutá jinam: vyvolání ji vrátí na AUTOMATICKY a rozjížďku ukáže.
+  await sekce(page, 'obrazovka');
+  await page.getByTestId('rezim-plan').click();
+  await expect(obr.locator('[data-rezim="plan"]')).toBeVisible();
+  await expect(page.getByTestId('stav-obrazovky')).toContainText('RUČNĚ');
+  await sekce(page, 'kolo');
   await karta.getByTestId('vyvolat').click();
+  await expect(obr.locator('[data-rezim="rozjizdka"]')).toBeVisible();
+  await expect(page.getByTestId('stav-obrazovky')).toContainText('AUTO');
 
   // Chybí výsledky: uzavřít nejde a aplikace řekne proč.
   await expect(page.getByTestId('uzavrit-kolo')).toBeDisabled();
@@ -110,7 +119,9 @@ test('chybějící výsledek blokuje uzavření, dvojklik nezdvojí zápis, opra
   // Dvojklik na zveřejnění.
   await page.getByTestId('pole-celkem').fill('64');
   await page.getByTestId('zverejnit').dblclick();
-  await expect(page.getByTestId('zapis-zprava')).toHaveText('VÝSLEDEK JE NA OBRAZOVCE.');
+  await expect(karta.getByTestId('figurina-1').locator('.stav')).toHaveClass(/zverejneno/);
+  // Po zveřejnění se zápis sám přesune na další figurínu.
+  await expect(page.getByTestId('zapis')).toContainText('FIGURÍNA 2');
   await expect(page.getByTestId('pocet-zverejnenych')).toContainText('Zveřejněno 1 z');
   await sekce(page, 'historie');
   await expect(page.getByTestId('historie').locator('tbody tr', { hasText: 'Výsledek zkontrolován a zveřejněn' })).toHaveCount(1);

@@ -4,6 +4,7 @@ import * as P from '../../src/core/prikazy';
 import {
   aktivniKola, coBlokujeUzavreni, konecnePoradi, otevreneShody, poradiKola, rozdelHadem, slozeniKola, tabulkaLigy, vyrovnaneRozjizdky,
 } from '../../src/core/poradi';
+import { urciZobrazeni } from '../../src/core/zobrazeni';
 import { cislo, hodnoty, idCisla, koloDruhu, novaSim, odehrajCelou, odehrajKolo, rozhodniShody, spust, type FunkceSkore } from './pomocnik';
 
 const ruzne: FunkceSkore = (id, kolo, sim) => hodnoty(30 + ((cislo(sim.s, id) * 7 + kolo.poradi * 13) % 61));
@@ -479,10 +480,12 @@ describe('plán po potvrzení', () => {
     expect(() => P.odemkniPlan(sim.s, sim.h.ctx())).toThrow(/formát nejde změnit/);
   });
 
-  it('zkrácení pokusu jen na povolenou délku, nejméně 2 minuty', () => {
+  it('změna délky pokusu jen na povolenou délku (1, 2, 3, 4, 5, 10 minut)', () => {
     const sim = novaSim(25, 'tymy', 60);
     const fin = koloDruhu(sim.s, 'finale');
-    expect(() => P.zmenDelkuKola(sim.s, sim.h.ctx(), fin.id, 1)).toThrow();
+    expect(() => P.zmenDelkuKola(sim.s, sim.h.ctx(), fin.id, 7)).toThrow();
+    spust(sim, (s, c) => P.zmenDelkuKola(s, c, fin.id, 1));
+    expect(sim.s.kola.find((k) => k.id === fin.id)!.delka).toBe(1);
     spust(sim, (s, c) => P.zmenDelkuKola(s, c, fin.id, 2));
     expect(sim.s.kola.find((k) => k.id === fin.id)!.delka).toBe(2);
   });
@@ -502,5 +505,58 @@ describe('úprava založení', () => {
     s = P.upravZalozeni(s, ctx, { cas: 5 }).s;
     s = P.upravZalozeni(s, ctx, { cas: 120 }).s;
     expect(s.plan).not.toBeNull();
+  });
+});
+
+describe('obrazovka a start všech', () => {
+  const priprav = () => {
+    const sim = novaSim(40, 'tymy', 120);
+    const kval = koloDruhu(sim.s, 'kval');
+    spust(sim, (s, c) => P.zahajSoutez(s, c));
+    spust(sim, (s, c) => P.pripravKolo(s, c, kval.id));
+    const rozj = sim.s.rozjizdky.filter((r) => r.koloId === kval.id);
+    return { sim, rozj };
+  };
+
+  it('vyvolání vrátí ručně přepnutou obrazovku na AUTOMATICKY a ukáže rozjížďku', () => {
+    const { sim, rozj } = priprav();
+    spust(sim, (s, c) => P.nastavObrazovku(s, c, 'postupujici'));
+    expect(urciZobrazeni(sim.s, sim.h.t).rezim).toBe('postupujici');
+    spust(sim, (s, c) => P.vyvolejRozjizdku(s, c, rozj[1].id));
+    expect(sim.s.obrazovka.rezim).toBe('auto');
+    const z = urciZobrazeni(sim.s, sim.h.t);
+    expect(z.rezim).toBe('rozjizdka');
+    expect(z.rozjizdka!.id).toBe(rozj[1].id);
+  });
+
+  it('hotovou rozjížďku jde vyvolat znovu', () => {
+    const { sim, rozj } = priprav();
+    const r = rozj[0];
+    spust(sim, (s, c) => P.vyvolejRozjizdku(s, c, r.id));
+    for (const p of sim.s.pokusy.filter((x) => x.rozjizdkaId === r.id)) spust(sim, (s, c) => P.ulozAZverejni(s, c, p.id, hodnoty(70)));
+    expect(urciZobrazeni(sim.s, sim.h.t).rozjizdka?.id ?? null).not.toBe(r.id);
+    spust(sim, (s, c) => P.vyvolejRozjizdku(s, c, r.id));
+    const z = urciZobrazeni(sim.s, sim.h.t);
+    expect(z.rezim).toBe('rozjizdka');
+    expect(z.rozjizdka!.id).toBe(r.id);
+  });
+
+  it('start všem v tréninku spustí všechny figuríny naráz, pauza a pokračování všem', () => {
+    const { sim, rozj } = priprav();
+    const r = rozj[0];
+    expect(r.rezimQcpr).toBe('trenink');
+    spust(sim, (s, c) => P.spustVsechnyFiguriny(s, c, r.id));
+    const x = sim.s.rozjizdky.find((y) => y.id === r.id)!;
+    expect(Object.keys(x.casovace).length).toBe(r.obsazeni.length);
+    const starty = new Set(Object.values(x.casovace).map((c) => JSON.stringify(c)));
+    expect(starty.size).toBe(1); // stejný čas pro všechny
+    sim.h.posun(10_000);
+    spust(sim, (s, c) => P.pauzaVsech(s, c, r.id, true));
+    const t = sim.h.t;
+    for (const c of Object.values(sim.s.rozjizdky.find((y) => y.id === r.id)!.casovace)) expect(stavCasovace(c, r.delka, t).stav).toBe('pauza');
+    spust(sim, (s, c) => P.pauzaVsech(s, c, r.id, false));
+    for (const c of Object.values(sim.s.rozjizdky.find((y) => y.id === r.id)!.casovace)) expect(stavCasovace(c, r.delka, sim.h.t).stav).toBe('bezi');
+    // druhé stisknutí nic nezmění
+    expect(P.spustVsechnyFiguriny(sim.s, sim.h.ctx(), r.id).historie.length).toBe(0);
   });
 });

@@ -56,8 +56,13 @@ export function HorniPruh({ onSekce }: { onSekce: (s: Sekce) => void }) {
         )}
       </div>
       <div class="pruh-radek">
-        <button class={`stitek ${obr.ok ? '' : 'chyba'}`} onClick={() => onSekce('obrazovka')} title="Co ukazuje obrazovka">
-          Obrazovka: {s.obrazovka.rezim === 'auto' ? 'AUTO, ' : ''}
+        <button
+          class={`stitek ${!obr.ok ? 'chyba' : s.obrazovka.rezim !== 'auto' ? 'limetka' : ''}`}
+          onClick={() => onSekce('obrazovka')}
+          title={s.obrazovka.rezim === 'auto' ? 'Obrazovka sleduje soutěž sama' : 'Obrazovka je přepnutá ručně. Vyvolání rozjížďky ji vrátí na AUTOMATICKY.'}
+          data-testid="stav-obrazovky"
+        >
+          Obrazovka: {s.obrazovka.rezim === 'auto' ? 'AUTO, ' : 'RUČNĚ, '}
           {NAZEV_REZIMU_OBRAZOVKY[zobr.rezim]} {obr.ok ? '' : `(${obr.text})`}
         </button>
         <span class={`stitek ${o.chybaUlozeni ? 'chyba' : ''}`} data-testid="stav-ulozeni">

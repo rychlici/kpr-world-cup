@@ -8,7 +8,7 @@ import type { Kolo, Soutez } from '../core/types';
 import { aktualniKolo, dalsiKolo, posledniUzavreneKolo } from '../core/zobrazeni';
 import { obchod } from '../data/obchod';
 import { potvrd, useTed } from '../ui/spolecne';
-import { akce } from './akce';
+import { akce, oznam } from './akce';
 import type { Sekce } from './App';
 import { KartaRozjizdky } from './Rozjizdka';
 import { KartaShody } from './Shody';
@@ -26,7 +26,7 @@ export function PokynQcpr({ kolo }: { kolo: Kolo }) {
       <span>V QCPR NASTAVTE:</span>
       <span class="co">{NAZEV_REZIMU[kolo.rezimQcpr]}</span>
       <span class="delka">{kolo.delka} MIN</span>
-      <span>{kolo.rezimQcpr === 'trenink' ? 'Bez společného startu.' : 'Společný start 3, 2, 1.'}</span>
+      <span>{kolo.rezimQcpr === 'trenink' ? 'Start všem figurínám najednou, 3, 2, 1. V QCPR spusťte trénink na všech figurínách současně.' : 'Společný start 3, 2, 1.'}</span>
     </div>
   );
 }
@@ -75,6 +75,24 @@ export function KoloSekce({ onSekce }: { onSekce: (s: Sekce) => void }) {
     },
     [pokus, s.rev],
   );
+
+  /** Po zveřejnění otevři další tým téže rozjížďky, který ještě nemá výsledek. */
+  const poZverejneni = (id: string) => {
+    const sx = obchod.soutez;
+    const p0 = sx?.pokusy.find((p) => p.id === id);
+    if (!sx || !p0) {
+      setPokusId(null);
+      return;
+    }
+    const otevreny = (p: { stav: string }) => p.stav === 'nezadano' || p.stav === 'zadano';
+    const vRozj = sx.pokusy.filter((p) => p.rozjizdkaId === p0.rozjizdkaId).sort((a, b) => a.figurina - b.figurina);
+    const dalsiPokus = vRozj.find((p) => p.figurina > p0.figurina && otevreny(p)) ?? vRozj.find(otevreny);
+    if (dalsiPokus) setPokusId(dalsiPokus.id);
+    else {
+      setPokusId(null);
+      oznam('Všechny výsledky rozjížďky jsou na obrazovce.', 'ok');
+    }
+  };
 
   if (!s.plan?.potvrzeno) {
     return (
@@ -127,7 +145,7 @@ export function KoloSekce({ onSekce }: { onSekce: (s: Sekce) => void }) {
       <PokynQcpr kolo={kolo} />
 
       {pokus && rozjPokusu && koloPokusu && (
-        <Zapis key={pokus.id} s={s} pokus={pokus} rozjizdka={rozjPokusu} kolo={koloPokusu} onDalsi={dalsi} onZavrit={() => setPokusId(null)} />
+        <Zapis key={pokus.id} s={s} pokus={pokus} rozjizdka={rozjPokusu} kolo={koloPokusu} onDalsi={dalsi} onZverejneno={poZverejneni} />
       )}
 
       {kolo.stav === 'planovano' && <PripravaKola s={s} kolo={kolo} />}
