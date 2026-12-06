@@ -20,6 +20,7 @@ import type {
   Hodnoty, Kolo, KontextShody, Los, Nastaveni, Pokus, Pole, Rezim, RezimObrazovky, Rozjizdka, Shoda, Soutez, VolbyPlanu, ZaznamHistorie,
 } from './types';
 import { POLE } from './types';
+import { oznaceni, oznaceniId } from './jmena';
 
 export class ChybaPrikazu extends Error {}
 /** Akce potřebuje výslovné potvrzení lektora (například přepsání výsledku). */
@@ -64,10 +65,7 @@ function zmen(s: Soutez, ctx: Ctx, fn: (k: Soutez, h: ZapisHistorie[]) => void):
   return { s: k, historie: h, zmena: true };
 }
 
-const jmeno = (s: Soutez, id: string) => {
-  const j = s.jednotky.find((x) => x.id === id);
-  return j ? `${j.cislo}. ${j.nazev}` : id;
-};
+const jmeno = (s: Soutez, id: string) => oznaceniId(s, id);
 
 function najdi<T extends { id: string }>(pole: T[], id: string, co: string): T {
   const x = pole.find((p) => p.id === id);
@@ -242,7 +240,7 @@ export function upravJednotku(s: Soutez, ctx: Ctx, id: string, zmena: { nazev?: 
       if (!Number.isInteger(zmena.clenu) || zmena.clenu < 1 || zmena.clenu > 6) throw new ChybaPrikazu('Počet členů musí být 1 až 6.');
       j.clenu = zmena.clenu;
     }
-    h.push({ akce: 'Úprava týmu', objekt: `${j.cislo}. ${j.nazev}`, puvodni: pred, nova: { nazev: j.nazev, clenu: j.clenu } });
+    h.push({ akce: 'Úprava týmu', objekt: oznaceni(j), puvodni: pred, nova: { nazev: j.nazev, clenu: j.clenu } });
   });
 }
 

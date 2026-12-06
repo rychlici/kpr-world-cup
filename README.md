@@ -44,7 +44,7 @@ Data soutěže se ukládají v prohlížeči, a to zvlášť pro každou variant
 1. **Vyzkoušejte si to.** Na úvodní obrazovce zvolte **Zkušební soutěž**. Je oddělená od ostré, po vyzkoušení ji v sekci Historie smažete jedním tlačítkem.
 2. **Založte soutěž.** Název, počet lidí, týmy nebo jednotlivci, čas na soutěž, lektoři, případně čas startu. Aplikace hned ukáže, jestli se soutěž do času vejde.
 3. **Zkontrolujte plán** v sekci **Plán**. Aplikace navrhne formát, počet a velikost týmů a délky pokusů v QCPR. Když se soutěž nevejde, nabídne zkrácení. Plán potvrďte.
-4. **Pojmenujte týmy** v sekci **Týmy** (nepovinné).
+4. **Pojmenujte týmy** v sekci **Týmy** (nepovinné). Všude, i na obrazovce a v listině, se pak ukazuje číslo i jméno, například „5. Záchranáři“.
 5. **Vyberte složku pro zálohy** v sekci **Historie** (jen Chrome). Aplikace pak po každém zveřejnění a uzavření kola uloží zálohu do této složky sama. Bez složky horní lišta připomene, že je čas stáhnout zálohu.
 6. **Otevřete obrazovku** v sekci **Obraz.** tlačítkem **Otevřít obrazovku**. Okno přetáhněte na projektor, klikněte do něj a stiskněte klávesu **F** pro celou obrazovku. Kurzor vraťte na MacBook.
 7. **Připojte figuríny v QCPR v pořadí 1 až 6**, aby čísla v QCPR seděla s cedulemi a s obrazovkou. Před první rozjížďkou to aplikace chce potvrdit.

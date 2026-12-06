@@ -2,11 +2,9 @@ import { aktivniKola, konecnePoradi, poradiKola, tabulkaLigy } from '../core/por
 import type { Kolo, Soutez } from '../core/types';
 import { hranicePostupu } from '../core/zobrazeni';
 import { useObchod } from './useObchod';
+import { oznaceniId } from '../core/jmena';
 
-const jm = (s: Soutez, id: string) => {
-  const j = s.jednotky.find((x) => x.id === id);
-  return j ? `${j.cislo}. ${j.nazev}` : id;
-};
+const jm = (s: Soutez, id: string) => oznaceniId(s, id);
 
 function TabulkaKola({ s, k }: { s: Soutez; k: Kolo }) {
   const pk = poradiKola(s, k);

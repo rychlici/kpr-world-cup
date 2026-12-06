@@ -8,11 +8,9 @@ import { aktivniKola, konecnePoradi, poradiKola, rozjizdkyKola, tabulkaLigy } fr
 import type { Kolo, Soutez } from '../core/types';
 import { POLE } from '../core/types';
 import * as db from '../data/db';
+import { oznaceniId } from '../core/jmena';
 
-const jm = (s: Soutez, id: string) => {
-  const j = s.jednotky.find((x) => x.id === id);
-  return j ? j.nazev : id;
-};
+const jm = (s: Soutez, id: string) => oznaceniId(s, id);
 
 function hodnotyPokusu(s: Soutez, k: Kolo, id: string) {
   const rozj = new Set(rozjizdkyKola(s, k.id).map((r) => r.id));

@@ -11,6 +11,7 @@ import { dalsiKolo, hranicePostupu, urciZobrazeni, type Zobrazeni } from '../cor
 import * as db from '../data/db';
 import { posli, poslouchej } from '../data/sync';
 import { hodiny, pricistMinuty, useTed } from '../ui/spolecne';
+import { oznaceniId } from '../core/jmena';
 
 const NAHLED = new URLSearchParams(location.search).has('nahled');
 
@@ -114,7 +115,7 @@ function useCelaObrazovka() {
 
 // ---------- pomocné ----------
 
-const jmeno = (s: Soutez, id: string) => s.jednotky.find((j) => j.id === id)?.nazev ?? '';
+const jmeno = (s: Soutez, id: string) => (s.jednotky.some((j) => j.id === id) ? oznaceniId(s, id) : '');
 const cislo = (s: Soutez, id: string) => s.jednotky.find((j) => j.id === id)?.cislo ?? 0;
 
 function Sanitka({ cislo: c }: { cislo: number }) {

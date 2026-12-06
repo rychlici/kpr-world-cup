@@ -14,11 +14,9 @@ import { KartaRozjizdky } from './Rozjizdka';
 import { KartaShody } from './Shody';
 import { useObchod } from './useObchod';
 import { Zapis } from './Zapis';
+import { oznaceniId } from '../core/jmena';
 
-const jm = (s: Soutez, id: string) => {
-  const j = s.jednotky.find((x) => x.id === id);
-  return j ? `${j.cislo}. ${j.nazev}` : id;
-};
+const jm = (s: Soutez, id: string) => oznaceniId(s, id);
 
 export function PokynQcpr({ kolo }: { kolo: Kolo }) {
   return (

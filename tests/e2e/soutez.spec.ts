@@ -16,6 +16,13 @@ test('celá soutěž ve dvou oknech: zápis je na obrazovce do 1 s, vyhlášení
   const prvni = page.locator('.rozjizdka').first();
   await prvni.getByTestId('vyvolat').click();
   await expect(obr.locator('[data-rezim="rozjizdka"]')).toBeVisible();
+  // Přejmenovaný soutěžící: na obrazovce i v administraci číslo i jméno.
+  await sekce(page, 'tymy');
+  await page.getByTestId('nazev-tymu-1').fill('Jana');
+  await page.getByTestId('nazev-tymu-1').blur();
+  await sekce(page, 'kolo');
+  await expect(obr.getByTestId('o-figurina-1')).toContainText('1. Jana');
+  await expect(prvni.getByTestId('figurina-1')).toContainText('1. Jana');
   const start = prvni.getByTestId('start').or(prvni.getByTestId('start-1'));
   await start.first().click();
   await obr.waitForTimeout(3500);

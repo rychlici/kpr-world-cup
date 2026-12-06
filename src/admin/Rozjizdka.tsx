@@ -5,6 +5,7 @@ import type { Casovac, Pokus, Rozjizdka, Soutez } from '../core/types';
 import { obchod } from '../data/obchod';
 import { Ikona, potvrd } from '../ui/spolecne';
 import { akce } from './akce';
+import { oznaceni } from '../core/jmena';
 
 const NAZEV_STAVU = { PRIPRAVENO: 'PŘIPRAVENO', PROBIHA: 'PROBÍHÁ', DOKONCENO: 'DOKONČENO' } as const;
 const NAZEV_VYSLEDKU = { nezadano: 'NEZADÁNO', zadano: 'ZADÁNO', zverejneno: 'ZVEŘEJNĚNO', neplatny: 'NEPLATNÝ' } as const;
@@ -132,7 +133,7 @@ export function KartaRozjizdky({ s, r, ted, vybrany, onVyber, blokovatStart }: {
               {dobehl && <div class="dobehl-upozorneni">Čas doběhl, zapište výsledek</div>}
               <div class="fkarta-telo">
                 <div class="tym">
-                  {j?.cislo}. {j?.nazev}
+                  {j ? oznaceni(j) : ''}
                 </div>
                 <div class="radek">
                   <span class={`stav ${p.stav}`}>{NAZEV_VYSLEDKU[p.stav]}</span>

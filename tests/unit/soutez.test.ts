@@ -560,3 +560,12 @@ describe('obrazovka a start všech', () => {
     expect(P.spustVsechnyFiguriny(sim.s, sim.h.ctx(), r.id).historie.length).toBe(0);
   });
 });
+
+describe('jména týmů', () => {
+  it('všude číslo i jméno, výchozí jméno beze změny', async () => {
+    const { oznaceni } = await import('../../src/core/jmena');
+    expect(oznaceni({ id: 'a', cislo: 5, nazev: 'Tým 5', clenu: 4 })).toBe('Tým 5');
+    expect(oznaceni({ id: 'a', cislo: 5, nazev: 'Záchranáři', clenu: 4 })).toBe('5. Záchranáři');
+    expect(oznaceni({ id: 'a', cislo: 5, nazev: 'Tým 3', clenu: 4 })).toBe('5. Tým 3');
+  });
+});

@@ -8,6 +8,7 @@ import { obchod } from '../data/obchod';
 import { potvrd } from '../ui/spolecne';
 import { akce } from './akce';
 import { KartaRozjizdky } from './Rozjizdka';
+import { oznaceniId } from '../core/jmena';
 
 const DUVOD: Record<string, string> = {
   postup: 'Shoda ovlivní postup nebo rozdělení do dalšího kola.',
@@ -38,10 +39,7 @@ export function KartaShody({ s, o, ted, vybrany, onVyber }: {
     o.jednotky.every((id) =>
       s.pokusy.some((p) => p.jednotkaId === id && p.stav === 'zverejneno' && (p.rozjizdkaId === rozstrel.id || opakovani.some((r) => r.id === p.rozjizdkaId))),
     );
-  const jm = (id: string) => {
-    const j = s.jednotky.find((x) => x.id === id);
-    return j ? `${j.cislo}. ${j.nazev}` : id;
-  };
+  const jm = (id: string) => oznaceniId(s, id);
   const lisi = (p: Pole) => new Set(o.jednotky.map((id) => hodnoty[id]?.[p] ?? null)).size > 1;
   const pocitano = o.kontext === 'liga' ? 'Body a umístění ve finále jsou stejné. Porovnávají se hodnoty z finále.' : null;
   const ro = obchod.jenCteni;

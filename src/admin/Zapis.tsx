@@ -6,6 +6,7 @@ import { POLE } from '../core/types';
 import { obchod } from '../data/obchod';
 import { potvrd } from '../ui/spolecne';
 import { oznam } from './akce';
+import { oznaceni } from '../core/jmena';
 
 type Klic = 'celkem' | Pole;
 
@@ -90,7 +91,7 @@ export function Zapis({ s, pokus, rozjizdka, kolo, onDalsi, onZverejneno }: {
       if (zverejneno) {
         const ok = await potvrd({
           nadpis: 'Opravit zveřejněný výsledek?',
-          text: `${jednotka.nazev}, figurína ${pokus.figurina}: celkové skóre ${pokus.hodnoty.celkem} % se změní na ${h.celkem} %. Původní i nová hodnota se uloží do historie.`,
+          text: `${oznaceni(jednotka)}, figurína ${pokus.figurina}: celkové skóre ${pokus.hodnoty.celkem} % se změní na ${h.celkem} %. Původní i nová hodnota se uloží do historie.`,
           ano: 'Opravit',
           nebezpeci: true,
         });
@@ -107,7 +108,7 @@ export function Zapis({ s, pokus, rozjizdka, kolo, onDalsi, onZverejneno }: {
       if (r.potvrzeni) {
         const ok = await potvrd({
           nadpis: 'Přepsat zadaný výsledek?',
-          text: `${jednotka.nazev} už má zadané celkové skóre ${pokus.hodnoty.celkem} %. Opravdu ho přepsat na ${h.celkem} %?`,
+          text: `${oznaceni(jednotka)} už má zadané celkové skóre ${pokus.hodnoty.celkem} %. Opravdu ho přepsat na ${h.celkem} %?`,
           ano: 'Přepsat',
           nebezpeci: true,
         });
@@ -115,7 +116,7 @@ export function Zapis({ s, pokus, rozjizdka, kolo, onDalsi, onZverejneno }: {
         r = await obchod.proved((x, c) => fn(x, c, pokus.id, h, true), { zaloha: zverejnit });
       }
       if (r.ok && zverejnit) {
-        oznam(`${jednotka.nazev}: ${h.celkem} % je na obrazovce.`, 'ok');
+        oznam(`${oznaceni(jednotka)}: ${h.celkem} % je na obrazovce.`, 'ok');
         onZverejneno(pokus.id);
       } else if (r.ok) setZprava({ text: 'VÝSLEDEK ULOŽEN.', typ: 'ok' });
       else setZprava({ text: r.chyba ?? 'VÝSLEDEK SE NEPODAŘILO ULOŽIT. ZKUSTE TO ZNOVU.', typ: 'chyba' });
@@ -127,7 +128,7 @@ export function Zapis({ s, pokus, rozjizdka, kolo, onDalsi, onZverejneno }: {
   const neplatnyPokus = async () => {
     const pozn = await potvrd({
       nadpis: 'Označit pokus jako NEPLATNÝ?',
-      text: `${jednotka.nazev} půjde znovu v nejbližší rozjížďce tohoto kola. Použijte jen při technické chybě figuríny nebo QCPR.`,
+      text: `${oznaceni(jednotka)} půjde znovu v nejbližší rozjížďce tohoto kola. Použijte jen při technické chybě figuríny nebo QCPR.`,
       ano: 'Pokus je neplatný',
       nebezpeci: true,
       vstup: { popis: 'Co se stalo (zapíše se do historie)', povinny: true },
@@ -151,7 +152,7 @@ export function Zapis({ s, pokus, rozjizdka, kolo, onDalsi, onZverejneno }: {
         <span class="cara" />
         <div style="flex:1;min-width:0">
           <div class="tym" data-testid="zapis-tym">
-            {jednotka.cislo}. {jednotka.nazev}
+            {oznaceni(jednotka)}
           </div>
           <div class="kolo">
             FIGURÍNA {pokus.figurina} {f?.nazev} · {rozjizdka.typ === 'shoda' ? `${kolo.nazev}, ${rozjizdka.nazev}` : rozjizdka.nazev}
