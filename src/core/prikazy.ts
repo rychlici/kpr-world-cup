@@ -156,7 +156,8 @@ export function upravZalozeni(s: Soutez, ctx: Ctx, z: ZmenaZalozeni): Vysledek {
     if (z.vyhlaseni !== undefined) k.nastaveni.vyhlaseni = z.vyhlaseni;
     if (z.prechod !== undefined) k.nastaveni.prechod = z.prechod;
     h.push({ akce: 'Úprava založení soutěže', objekt: 'soutěž', puvodni: pred, nova: z });
-    if (meniPlan && k.plan) prepocitejPlan(k, k.plan.volby);
+    // Plán se přepočítá vždy, i když předchozí hodnoty plán sestavit nešlo (třeba při přepisování čísla).
+    if (meniPlan) prepocitejPlan(k, k.plan?.volby ?? vychoziVolby());
   });
 }
 

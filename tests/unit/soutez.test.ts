@@ -487,3 +487,20 @@ describe('plán po potvrzení', () => {
     expect(sim.s.kola.find((k) => k.id === fin.id)!.delka).toBe(2);
   });
 });
+
+describe('úprava založení', () => {
+  it('plán se znovu sestaví po dočasně neplatné hodnotě (přepisování počtu lidí)', () => {
+    const ctx = { kdo: 'L', ted: 1_000 };
+    let s = P.zalozSoutez({ nazev: 'X', lidi: 40, rezim: 'tymy', cas: 120, lektori: ['A', 'B'], casStartu: '14:00', zkusebni: true }, 1_000);
+    s = P.nastavPlan(s, ctx, {}).s;
+    expect(s.plan).not.toBeNull();
+    s = P.upravZalozeni(s, ctx, { lidi: 1 }).s; // lektor smazal číslo a píše nové
+    expect(s.plan).toBeNull();
+    s = P.upravZalozeni(s, ctx, { lidi: 100 }).s;
+    expect(s.plan).not.toBeNull();
+    expect(s.plan!.format).toBe('k24');
+    s = P.upravZalozeni(s, ctx, { cas: 5 }).s;
+    s = P.upravZalozeni(s, ctx, { cas: 120 }).s;
+    expect(s.plan).not.toBeNull();
+  });
+});

@@ -1,5 +1,5 @@
 import { DELKY_QCPR, KRATKY_NAZEV_POLE, NAZEV_FORMATU, NAZEV_REZIMU } from '../core/konstanty';
-import { celkemSRezervou, kolikKolNavic, moznostiDelky, naplanuj } from '../core/planovac';
+import { celkemSRezervou, kolikKolNavic, moznostiDelky, naplanuj, vychoziVolby } from '../core/planovac';
 import { aktivniKola, rozjizdkyKola } from '../core/poradi';
 import * as P from '../core/prikazy';
 import { spocitejSkluz } from '../core/skluz';
@@ -85,8 +85,8 @@ function Zalozeni({ s }: { s: Soutez }) {
 
 function NavrhPlanu({ s, onSekce }: { s: Soutez; onSekce: (x: Sekce) => void }) {
   const volby = s.plan?.volby;
-  const vstup = volby ? P.vstupPlanu(s, volby) : null;
-  const p = vstup ? naplanuj(vstup) : null;
+  const vstup = P.vstupPlanu(s, volby ?? vychoziVolby());
+  const p = naplanuj(vstup);
   const nastav = (v: Partial<VolbyPlanu>) => akce((x, c) => P.nastavPlan(x, c, v));
   const moznK = moznostiDelky('kval', s.rezim, s.nastaveni.delkyTrenink);
   const moznH = moznostiDelky('hra', s.rezim, s.nastaveni.delkyHra);
@@ -94,8 +94,15 @@ function NavrhPlanu({ s, onSekce }: { s: Soutez; onSekce: (x: Sekce) => void }) 
   return (
     <>
       <Zalozeni s={s} />
-      {!p || !p.ok ? (
-        <div class="zprava chyba">{p?.chyba ?? 'Plán zatím nejde sestavit. Zkontrolujte počet lidí a čas.'}</div>
+      {!p.ok || !s.plan ? (
+        <div class="zprava chyba radek mezera">
+          {p.ok ? 'Plán ještě není sestavený.' : p.chyba ?? 'Plán zatím nejde sestavit. Zkontrolujte počet lidí a čas.'}
+          {p.ok && (
+            <button class="tl hlavni" onClick={() => nastav({})} data-testid="sestavit-plan">
+              Sestavit plán
+            </button>
+          )}
+        </div>
       ) : (
         <>
           <div class="karta">
