@@ -3,7 +3,7 @@ import { otevreneShody } from '../core/poradi';
 import { trvaleUloziste } from '../data/db';
 import { obchod } from '../data/obchod';
 import { ziskejZamekAdministrace } from '../data/sync';
-import { DialogHost, Ikona } from '../ui/spolecne';
+import { DialogHost, Ikona, potvrd } from '../ui/spolecne';
 import { Oznameni } from './akce';
 import { HistorieSekce } from './Historie';
 import { HorniPruh } from './HorniPruh';
@@ -16,6 +16,8 @@ import { TymySekce } from './Tymy';
 import { useObchod } from './useObchod';
 import { uklidUcastniky } from '../data/ucastnici';
 import { Zvuk } from './Zvuk';
+
+const KLIC_PREVZIT = 'kpr-prevzit-zapis';
 
 export type Sekce = 'plan' | 'tymy' | 'kolo' | 'poradi' | 'obrazovka' | 'historie';
 
@@ -35,30 +37,51 @@ function sekceZAdresy(): Sekce | null {
 
 export function App() {
   const o = useObchod();
-  const [stav, setStav] = useState<'nacitam' | 'zamceno' | 'ok' | 'chyba'>('nacitam');
+  const [stav, setStav] = useState<'nacitam' | 'zamceno' | 'prevzato' | 'ok' | 'chyba'>('nacitam');
   const [sekce, setSekceStav] = useState<Sekce | null>(sekceZAdresy());
   const [zakladam, setZakladam] = useState<'nova' | 'zkusebni' | 'prevzit' | null>(null);
 
-  useEffect(() => {
-    (async () => {
-      try {
-        const zamek = await ziskejZamekAdministrace();
-        if (!zamek) {
-          setStav('zamceno');
-          return;
-        }
-        await obchod.nactiAktivni();
-        obchod.sleduj();
-        void trvaleUloziste();
-        // Jména účastníků: smazat po konci soutěže, i když aplikace zůstane otevřená.
-        void uklidUcastniky().catch(console.error);
-        setInterval(() => void uklidUcastniky().catch(console.error), 5 * 60 * 1000);
-        setStav('ok');
-      } catch (e) {
-        console.error(e);
-        setStav('chyba');
+  const spust = async (prevzit: boolean) => {
+    try {
+      const zamek = await ziskejZamekAdministrace({ prevzit, priZtrate: () => setStav('prevzato') });
+      if (!zamek) {
+        setStav('zamceno');
+        return;
       }
-    })();
+      await obchod.nactiAktivni();
+      obchod.sleduj();
+      void trvaleUloziste();
+      // Jména účastníků: smazat po konci soutěže, i když aplikace zůstane otevřená.
+      void uklidUcastniky().catch(console.error);
+      setInterval(() => void uklidUcastniky().catch(console.error), 5 * 60 * 1000);
+      setStav('ok');
+    } catch (e) {
+      console.error(e);
+      setStav('chyba');
+    }
+  };
+
+  const prevzitZapis = async (poNacteni: boolean) => {
+    const ok = await potvrd({
+      nadpis: 'Převzít zápis do tohoto okna?',
+      text: 'Pokud je administrace otevřená v jiném okně, to okno se zamkne a přestane zapisovat. Nic se neztratí, vše je uložené.',
+      ano: 'Převzít zápis',
+    });
+    if (ok === null) return;
+    if (poNacteni) {
+      // Okno, kterému zápis vzali: načíst znovu, ať má čerstvá data.
+      sessionStorage.setItem(KLIC_PREVZIT, '1');
+      location.reload();
+      return;
+    }
+    setStav('nacitam');
+    await spust(true);
+  };
+
+  useEffect(() => {
+    const prevzit = sessionStorage.getItem(KLIC_PREVZIT) === '1';
+    sessionStorage.removeItem(KLIC_PREVZIT);
+    void spust(prevzit);
     const naHash = () => setSekceStav(sekceZAdresy());
     window.addEventListener('hashchange', naHash);
     return () => window.removeEventListener('hashchange', naHash);
@@ -78,18 +101,29 @@ export function App() {
       </div>
     );
   }
-  if (stav === 'zamceno') {
+  if (stav === 'zamceno' || stav === 'prevzato') {
+    const prevzato = stav === 'prevzato';
     return (
       <div class="uvod-stranka">
         <div class="logo">
           <h1>KPR WORLD CUP</h1>
         </div>
-        <div class="zprava varovani">
-          Administrace je už otevřená v jiném okně nebo záložce. Pracujte v tom okně. Zapisovat smí vždy jen jedno okno administrace.
+        <div class="zprava varovani" data-testid={prevzato ? 'zapis-prevzat' : 'admin-zamcena'}>
+          {prevzato
+            ? 'Zápis převzalo jiné okno. Toto okno je zamčené, aby dvě okna nepřepisovala výsledky jedno druhému.'
+            : 'Administrace je už otevřená v jiném okně nebo záložce. Zapisovat smí vždy jen jedno okno administrace. Když to okno nemůžete najít, převezměte zápis sem.'}
         </div>
-        <button class="tl" onClick={() => location.reload()}>
-          Zkusit znovu
-        </button>
+        <div class="radek">
+          <button class="tl hlavni" onClick={() => void prevzitZapis(prevzato)} data-testid="prevzit-zapis">
+            {prevzato ? 'Převzít zpět' : 'Převzít zápis do tohoto okna'}
+          </button>
+          {!prevzato && (
+            <button class="tl" onClick={() => location.reload()}>
+              Zkusit znovu
+            </button>
+          )}
+        </div>
+        <DialogHost />
       </div>
     );
   }

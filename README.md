@@ -239,7 +239,7 @@ Starší soutěže zůstávají v seznamu a jdou otevřít jen pro čtení. Post
 | Kurzor nejde na projektor | Nastavení systému, Monitory, Uspořádat…: posuňte projektor na správnou stranu MacBooku, obdélníky se musí dotýkat. |
 | Displej MacBooku zčernal, když je obrazovka přes celou plochu | Plocha a Dock, Mission Control: zapněte Monitory mají oddělené prostory. |
 | Okno obrazovky se zavřelo | Sekce Obraz., Otevřít obrazovku. Nic se neztratí. |
-| „Administrace je už otevřená v jiném okně“ | Zapisovat smí jen jedno okno administrace. Pracujte v tom původním, nebo ho zavřete a klikněte na Zkusit znovu. |
+| „Administrace je už otevřená v jiném okně“ | Zapisovat smí jen jedno okno administrace. Pracujte v tom původním. Když ho nemůžete najít, klikněte na **Převzít zápis do tohoto okna**. Nic se neztratí, staré okno se zamkne a ukáže „Zápis převzalo jiné okno“, tlačítkem Převzít zpět ho jde zase použít. |
 | Prohlížeč spadl nebo se restartoval MacBook | Otevřete aplikaci znovu. Soutěž pokračuje tam, kde skončila. |
 | Je potřeba jiný počítač | Na starém stáhněte zálohu (nebo vezměte soubor POSLEDNI ze složky záloh), na novém ji načtěte na úvodní obrazovce. |
 | Varianta B hlásí chybějící Python | Potvrďte instalaci nástrojů pro vývojáře, nebo použijte aplikaci z webu. |

@@ -67,22 +67,32 @@ export function posledniSignalObrazovky(): { soutezId: string | null; rev: numbe
   }
 }
 
-/** Jen jedno okno administrace smí zapisovat. Vrací true, když tohle okno zámek získalo. */
-export function ziskejZamekAdministrace(): Promise<boolean> {
+/**
+ * Jen jedno okno administrace smí zapisovat. Vrací true, když tohle okno zámek získalo.
+ * prevzit: vzít zámek i jinému oknu (to se zamkne). priZtrate: zavolá se, když zámek převezme jiné okno.
+ */
+export function ziskejZamekAdministrace(moznosti: { prevzit?: boolean; priZtrate?: () => void } = {}): Promise<boolean> {
   const locks = (navigator as Navigator & { locks?: LockManager }).locks;
   if (!locks) return Promise.resolve(true);
   return new Promise((resolve) => {
+    let drzim = false;
+    const volby: LockOptions = moznosti.prevzit ? { steal: true } : { ifAvailable: true };
     locks
-      .request('kpr-administrace', { ifAvailable: true }, (lock) => {
+      .request('kpr-administrace', volby, (lock) => {
         if (!lock) {
           resolve(false);
           return undefined;
         }
+        drzim = true;
         resolve(true);
         return new Promise<void>(() => {
           /* zámek se drží, dokud je okno otevřené */
         });
       })
-      .catch(() => resolve(true));
+      .catch(() => {
+        // Zámek převzalo jiné okno (steal), nebo prohlížeč zámky nepodporuje.
+        if (drzim) moznosti.priZtrate?.();
+        else resolve(true);
+      });
   });
 }
