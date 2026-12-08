@@ -461,6 +461,12 @@ export interface Slozeni {
 const chybaSlozeni = (chyba: string): Slozeni => ({ ok: false, chyba, jednotky: [], skupiny: [], potrebujeLos: false, kandidatiLosu: [] });
 
 /** Spočítá, kdo nastoupí do kola a v jakých skupinách. Nic nemění. */
+/** Los obsahuje právě ty, kdo mají do semifinále postoupit. */
+export function losSedi(los: { skupiny: string[][] }, kandidati: string[]): boolean {
+  const v = los.skupiny.flat();
+  return v.length === kandidati.length && kandidati.every((id) => v.includes(id));
+}
+
 export function slozeniKola(s: Soutez, kolo: Kolo): Slozeni {
   const kola = aktivniKola(s);
   const idx = kola.findIndex((k) => k.id === kolo.id);
@@ -505,6 +511,9 @@ export function slozeniKola(s: Soutez, kolo: Kolo): Slozeni {
         kandidati = z;
       }
       const los = s.losy.find((l) => l.koloId === kolo.id);
+      if (los && !losSedi(los, kandidati)) {
+        return { ok: false, chyba: 'Po opravě výsledku se změnili postupující do semifinále. Vylosujte semifinále znovu.', jednotky: kandidati, skupiny: [], potrebujeLos: true, kandidatiLosu: kandidati };
+      }
       if (!los || los.uzamceno === null) {
         return { ok: false, chyba: null, jednotky: kandidati, skupiny: [], potrebujeLos: true, kandidatiLosu: kandidati };
       }

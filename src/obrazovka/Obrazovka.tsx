@@ -54,6 +54,8 @@ function useSoutez(): { s: Soutez | null; nacteno: boolean } {
     void nacti();
     const zrus = poslouchej((z) => {
       if (z.typ === 'zmena' || z.typ === 'aktivni') void nacti();
+      // Administrace načítá novou verzi aplikace: obrazovka ji načte po ní.
+      if (z.typ === 'obnovit' && !NAHLED) setTimeout(() => location.reload(), 2500);
     });
     const poll = setInterval(nacti, 2000);
     const signal = () => {

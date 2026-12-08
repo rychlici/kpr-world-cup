@@ -123,6 +123,42 @@ describe('načtení seznamu', () => {
     ]);
   });
 
+  it('xlsx: řádky skryté filtrem vynechá a spočítá', async () => {
+    const data = await zip({
+      'xl/workbook.xml': '<workbook><sheets><sheet name="Odpovede" sheetId="1" r:id="rId1"/></sheets></workbook>',
+      'xl/_rels/workbook.xml.rels': '<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml" Type="x"/></Relationships>',
+      'xl/worksheets/sheet1.xml':
+        '<worksheet><sheetData>' +
+        '<row r="1"><c r="A1" t="inlineStr"><is><t>Meno a priezvisko</t></is></c><c r="B1" t="inlineStr"><is><t>Krajina</t></is></c><c r="C1" t="inlineStr"><is><t>Zúčastním sa</t></is></c></row>' +
+        '<row r="2"><c r="A2" t="inlineStr"><is><t>Adam Schneider</t></is></c><c r="B2" t="inlineStr"><is><t>CZ</t></is></c><c r="C2" t="inlineStr"><is><t>Áno</t></is></c></row>' +
+        '<row r="3" hidden="1"><c r="A3" t="inlineStr"><is><t>Lucia Popovcová</t></is></c><c r="B3" t="inlineStr"><is><t>CZ</t></is></c><c r="C3" t="inlineStr"><is><t>Nie</t></is></c></row>' +
+        '<row r="4"><c r="A4" t="inlineStr"><is><t>Andrej Sláma</t></is></c><c r="B4" t="inlineStr"><is><t>SK</t></is></c><c r="C4" t="inlineStr"><is><t>Áno</t></is></c></row>' +
+        '</sheetData></worksheet>',
+    });
+    const info = { skryteRadky: 0 };
+    const r = await radkyZXlsx(data, info);
+    expect(info.skryteRadky).toBe(1);
+    const n = navrhniSloupce(r);
+    expect(n.zahlavi).toBe(0);
+    expect(n.role).toEqual(['jmeno', 'pobocka', 'nic']);
+    expect(ucastniciZRadku(r, n.zahlavi, n.role)).toEqual([
+      { jmeno: 'Adam Schneider', pobocka: 'CZ', pozice: '' },
+      { jmeno: 'Andrej Sláma', pobocka: 'SK', pozice: '' },
+    ]);
+  });
+
+  it('slovenské záhlaví: priezvisko a meno, pozícia', () => {
+    const r = rozdelText('Priezvisko\tMeno\tStredisko\tPozícia\nNovák\tJán\tŽilina\tvodič');
+    const n = navrhniSloupce(r);
+    expect(n.zahlavi).toBe(0);
+    expect(n.role).toEqual(['prijmeni', 'jmeno', 'pobocka', 'pozice']);
+  });
+
+  it('bez záhlaví: sloupec ano/ne není pozice', () => {
+    const r = rozdelText('Jan Novák\tBrno\tano\nEva Malá\tPraha\tne\nPetr Sýkora\tBrno\tano');
+    expect(navrhniSloupce(r).role).toEqual(['jmeno', 'pobocka', 'nic']);
+  });
+
   it('PDF: kousky textu se složí do řádků a buněk podle polohy', () => {
     const p = (str: string, x: number, y: number, width: number) => ({ str, transform: [10, 0, 0, 10, x, y], width, height: 10 });
     expect(

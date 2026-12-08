@@ -81,6 +81,15 @@ button.stitek {
   font-size: 13px;
   padding: 2px 4px;
 }
+.verze-pruh {
+  background: #f8f9f9;
+  color: var(--modra);
+  justify-content: center;
+  gap: 12px;
+  padding: 6px 12px;
+  font-size: 14px;
+  border-bottom: 3px solid var(--limetka);
+}
 .zkusebni-pruh {
   background: var(--limetka);
   color: var(--modra);

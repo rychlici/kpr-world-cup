@@ -26,6 +26,8 @@ Aplikace pro soutěž v resuscitaci na figurínách s QCPR. Lektor v **administr
 2. V adresním řádku klikněte na ikonu instalace a zvolte **Instalovat**. Aplikace se objeví mezi aplikacemi v Docku.
 3. Jednou ji otevřete s internetem. Od té chvíle funguje **úplně offline**.
 
+**Nové verze:** když je MacBook online a vyjde nová verze, aplikace se sama neobnoví. Nahoře v administraci se objeví lišta **Je připravená nová verze aplikace**. Klikněte na **Načíst novou verzi** mezi koly nebo po soutěži, obnoví se administrace i obrazovka a data zůstanou. Když lištu necháte být, nová verze se načte při dalším otevření aplikace.
+
 ### Varianta B: záloha z disku
 
 Když web nejde, použijte složku **KPR World Cup** (balíček od správce).
@@ -64,7 +66,9 @@ Aplikace umí z prezenční listiny sama namíchat týmy, třeba tak, aby se pro
 | Fotka nebo naskenované PDF | Otevřete ji na Macu v Náhledu, označte text myší, zkopírujte (Cmd+C) a vložte do pole (Cmd+V). Mac text přečte sám a bez internetu. Ručně psaná jména po načtení projděte. |
 | Cokoliv jiného | Vložte do pole: jedno jméno na řádek, pobočku a pozici za středník. Z Excelu stačí označit sloupce a zkopírovat. |
 
-Aplikace pak ukáže náhled a sama odhadne, kde je jméno, příjmení, pobočka a pozice. Když se splete, sloupec v náhledu přepnete. Starý formát .xls a soubory z Numbers uložte jako .xlsx nebo tabulku zkopírujte.
+Aplikace pak ukáže náhled a sama odhadne, kde je jméno, příjmení, pobočka a pozice. Rozumí českému i slovenskému záhlaví (Meno a priezvisko, Krajina, Pozícia). Když se splete, sloupec v náhledu přepnete. Starý formát .xls a soubory z Numbers uložte jako .xlsx nebo tabulku zkopírujte.
+
+**Filtr v Excelu:** řádky skryté filtrem nebo ručně aplikace nenačte, stejně jako je v Excelu nevidíte. V náhledu napíše, kolik jich vynechala. Když chcete načíst všechny, zrušte v Excelu filtr a soubor uložte.
 
 **2. Odškrtejte prezenci.** Kdo nepřišel, tomu zrušte zaškrtnutí. Kdo chybí na seznamu, toho dopište dole. Stejná jména aplikace hlásí.
 

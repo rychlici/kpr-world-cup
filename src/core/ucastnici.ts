@@ -80,13 +80,21 @@ const bezDiakritiky = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').
 function roleZahlavi(bunka: string): RoleSloupce | null {
   const t = bezDiakritiky(bunka);
   if (!t) return null;
-  if (/^(c\.?|cislo|por\.? ?c\.?|poradi|#|podpis|datum|e-?mail|telefon|tel\.?|os\.? ?c(islo)?\.?|osobni cislo|poznamka)$/.test(t)) return 'nic';
-  if (/jmeno a prijmeni|prijmeni a jmeno|cele jmeno|^ucastnik|^zamestnan|^name$|^full name/.test(t)) return 'jmeno';
-  if (/prijmeni|surname|last name/.test(t)) return 'prijmeni';
-  if (/^(krestni )?jmeno|first name|^jm\.?$/.test(t)) return 'jmeno';
-  if (/pobock|stredisk|oddeleni|utvar|provoz|zavod|lokalit|divize|^firma|spolecnost|^misto|pracoviste|branch|department|^tym$/.test(t)) return 'pobocka';
-  if (/pozic|funkc|profes|zarazeni|^role$|position|job|pracovni misto/.test(t)) return 'pozice';
+  if (/^(c\.?|cislo|por\.? ?c\.?|poradi|#|podpis|datum|e-?mail|telefon|tel\.?|os\.? ?c(islo)?\.?|osobni cislo|poznamka|poznamky)$/.test(t)) return 'nic';
+  // Čeština i slovenština: jméno/meno, příjmení/priezvisko.
+  if (/(jmeno|meno) a (prijmeni|priezvisko)|(prijmeni|priezvisko) a (jmeno|meno)|cele (jmeno|meno)|^ucastnik|^zamestnan|^name$|^full name/.test(t)) return 'jmeno';
+  if (/prijmeni|priezvisk|surname|last name/.test(t)) return 'prijmeni';
+  if (/^(krestni |krstne )?(jmeno|meno)$|first name|^jm\.?$/.test(t)) return 'jmeno';
+  if (/pobock|stredisk|oddeleni|oddelenie|utvar|provoz|zavod|lokalit|divize|divizia|^firma|spolecnost|spolocnost|^misto$|^mesto$|pracoviste|pracovisko|branch|department|^tym$|^krajina$|^zeme$|^stat$|^country$|^region$|^kraj$/.test(t)) return 'pobocka';
+  if (/pozic|funkc|profes|zarazeni|zaradenie|^role$|position|job|pracovni misto|pracovne miesto/.test(t)) return 'pozice';
   return null;
+}
+
+/** Sloupec s odpověďmi ano/ne (třeba „Zúčastním sa“) není pobočka ani pozice. */
+const ANO_NE = /^(ano|ne|nie|yes|no|x|✓|✔|1|0|true|false|pravda|nepravda)$/;
+export function jeAnoNe(hodnoty: string[]): boolean {
+  const h = hodnoty.map(bezDiakritiky).filter(Boolean);
+  return h.length > 0 && h.every((x) => ANO_NE.test(x));
 }
 
 const jeCislo = (t: string) => /^\s*\d+[.)]?\s*$/.test(t);
@@ -111,6 +119,7 @@ export function navrhniSloupce(radky: string[][]): { zahlavi: number | null; rol
   for (let c = 0, k = 0; c < sirka && k < poradi.length; c++) {
     if (radky.every((r) => !r[c] || jeCislo(r[c]))) continue;
     if (!textovy(c)) continue;
+    if (k > 0 && jeAnoNe(radky.slice(1).map((r) => r[c] ?? ''))) continue;
     role[c] = poradi[k++];
   }
   return { zahlavi: null, role };

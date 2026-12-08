@@ -24,7 +24,7 @@ import {
   type Ucastnik,
 } from '../core/ucastnici';
 import { obchod } from '../data/obchod';
-import { ChybaSouboru, nactiSoubor } from '../data/soubory';
+import { ChybaSouboru, nactiSoubor, type InfoSouboru } from '../data/soubory';
 import { kdySmazat, prazdnySeznam, smazSeznam, ulozSeznam, useUcastnici } from '../data/ucastnici';
 import { hodiny, Ikona, potvrd } from '../ui/spolecne';
 import { akce, oznam } from './akce';
@@ -43,6 +43,7 @@ interface Nacitani {
   zahlavi: number | null;
   role: RoleSloupce[];
   zdroj: string;
+  skryte: number;
 }
 
 /** Přidá nové lidi. Když už jsou týmy rozdělené, každého hned zařadí jako opozdilce. */
@@ -105,13 +106,13 @@ export function UcastniciSekce() {
   const ro = o.jenCteni;
   const ukazImport = import_ || lidi.length === 0;
 
-  const pripravRadky = (radky: string[][], zdroj: string) => {
+  const pripravRadky = (radky: string[][], zdroj: string, skryte = 0) => {
     if (!radky.length) {
       setChyba('V seznamu nejsou žádné řádky.');
       return;
     }
     const n = navrhniSloupce(radky);
-    setNacitani({ radky, zahlavi: n.zahlavi, role: n.role, zdroj });
+    setNacitani({ radky, zahlavi: n.zahlavi, role: n.role, zdroj, skryte });
     setChyba(null);
   };
 
@@ -120,7 +121,9 @@ export function UcastniciSekce() {
     setCte(true);
     setChyba(null);
     try {
-      pripravRadky(await nactiSoubor(f), f.name);
+      const info: InfoSouboru = { skryteRadky: 0 };
+      const radky = await nactiSoubor(f, info);
+      pripravRadky(radky, f.name, info.skryteRadky);
     } catch (e) {
       console.error(e);
       setChyba(e instanceof ChybaSouboru ? e.message : 'Soubor se nepodařilo přečíst. Zkuste tabulku zkopírovat a vložit do pole.');
@@ -643,6 +646,11 @@ function NahledSloupcu({
       <p style="margin:8px 0" data-testid="nahled-pocet">
         Načte se <b>{novi.length}</b> lidí{novi.length ? `, například ${novi.slice(0, 3).map((x) => x.jmeno).join(', ')}` : ''}.
       </p>
+      {n.skryte > 0 && (
+        <div class="zprava info" data-testid="nahled-skryte">
+          V Excelu je skrytých {n.skryte} řádků (například filtrem). Aplikace je vynechala, načte jen ty, které v Excelu vidíte.
+        </div>
+      )}
       <div class="radek">
         <button class="tl hlavni" disabled={!novi.length} onClick={() => onHotovo(true)} data-testid="nacist-ucastniky">
           {maSeznam ? 'Nahradit seznam' : `Načíst ${novi.length} lidí`}

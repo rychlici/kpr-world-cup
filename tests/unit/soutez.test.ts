@@ -646,3 +646,74 @@ describe('jména týmů', () => {
     expect(oznaceni({ id: 'a', cislo: 5, nazev: 'Tým 3', clenu: 4 })).toBe('5. Tým 3');
   });
 });
+
+describe('oprava výsledku po dalších krocích', () => {
+  const pokusVKole = (sim: { s: import('../../src/core/types').Soutez }, koloId: string, n: number) => {
+    const rozj = new Set(sim.s.rozjizdky.filter((r) => r.koloId === koloId && r.typ !== 'shoda').map((r) => r.id));
+    return sim.s.pokusy.find((p) => rozj.has(p.rozjizdkaId) && p.jednotkaId === idCisla(sim.s, n) && p.stav === 'zverejneno')!;
+  };
+
+  it('oprava po neuzamčeném losu semifinále los zruší, nový los už sedí', () => {
+    const sim = novaSim(0, 'tymy', 120, { velikosti: Array(18).fill(4) });
+    const kval = koloDruhu(sim.s, 'kval');
+    odehrajKolo(sim, kval, (id, _k, s) => hodnoty(30 + cislo(s.s, id) * 2));
+    spust(sim, (s, c) => P.uzavriKolo(s, c, kval.id));
+    const semi = koloDruhu(sim.s, 'semi');
+    spust(sim, (s, c) => P.losujSemifinale(s, c, semi.id));
+    expect(sim.s.losy[0].skupiny.flat()).not.toContain(idCisla(sim.s, 1));
+    // Jednotka 1 měla nejhorší výsledek, po opravě je nejlepší a do semifinále postupuje místo jednotky 7.
+    spust(sim, (s, c) => P.opravVysledek(s, c, pokusVKole(sim, kval.id, 1).id, hodnoty(100)));
+    expect(sim.s.losy.length).toBe(0);
+    expect(sim.historie.some((h) => h.akce === 'Los zrušen po opravě výsledku')).toBe(true);
+    spust(sim, (s, c) => P.losujSemifinale(s, c, semi.id));
+    spust(sim, (s, c) => P.uzamkniLos(s, c, semi.id));
+    const ko = sim.s.kola.find((k) => k.id === semi.id)!;
+    expect(ko.jednotky).toContain(idCisla(sim.s, 1));
+    expect(ko.jednotky).not.toContain(idCisla(sim.s, 7));
+    const vRozjizdkach = sim.s.rozjizdky.filter((r) => r.koloId === semi.id).flatMap((r) => r.obsazeni.map((o) => o.jednotkaId));
+    expect(vRozjizdkach.sort()).toEqual([...ko.jednotky].sort());
+  });
+
+  it('oprava výsledku rozstřelu ze shody přepočítá postup, po přípravě dalšího kola ji nejde udělat', () => {
+    const sim = novaSim(0, 'tymy', 120, { velikosti: Array(8).fill(4), male: false });
+    const kval = koloDruhu(sim.s, 'kval');
+    const skore = [90, 85, 80, 75, 70, 65, 65, 55];
+    odehrajKolo(sim, kval, (id, _k, s) => hodnoty(skore[cislo(s.s, id) - 1]));
+    const o = otevreneShody(sim.s)[0];
+    spust(sim, (s, c) => P.zalozRozstrelZeShody(s, c, o));
+    const r = sim.s.rozjizdky.find((x) => x.typ === 'shoda')!;
+    for (const p of sim.s.pokusy.filter((x) => x.rozjizdkaId === r.id)) {
+      spust(sim, (s, c) => P.ulozAZverejni(s, c, p.id, hodnoty(cislo(s, p.jednotkaId) === 6 ? 80 : 70)));
+    }
+    spust(sim, (s, c) => P.potvrdRozstrel(s, c, r.id));
+    spust(sim, (s, c) => P.uzavriKolo(s, c, kval.id));
+    const fin = koloDruhu(sim.s, 'finale');
+    expect(slozeniKola(sim.s, fin).jednotky).toContain(idCisla(sim.s, 6));
+
+    const p7 = sim.s.pokusy.find((x) => x.rozjizdkaId === r.id && x.jednotkaId === idCisla(sim.s, 7))!;
+    spust(sim, (s, c) => P.opravVysledek(s, c, p7.id, hodnoty(90)));
+    expect(sim.historie.some((h) => h.akce === 'Rozstřel ze shody přepočítán po opravě')).toBe(true);
+    expect(slozeniKola(sim.s, fin).jednotky).toContain(idCisla(sim.s, 7));
+    expect(slozeniKola(sim.s, fin).jednotky).not.toContain(idCisla(sim.s, 6));
+
+    spust(sim, (s, c) => P.pripravKolo(s, c, fin.id));
+    expect(() => P.opravVysledek(sim.s, sim.h.ctx(), p7.id, hodnoty(60))).toThrow(/rozstřelu ze shody/);
+    // Oprava, která pořadí nezmění, projde.
+    spust(sim, (s, c) => P.opravVysledek(s, c, p7.id, hodnoty(95)));
+  });
+
+  it('oprava finále, která vytvoří shodu o 1. místo, znovu otevře soutěž a vyhlášení počká', () => {
+    const sim = novaSim(0, 'tymy', 120, { velikosti: Array(8).fill(4), male: false });
+    odehrajCelou(sim, (id, _k, s) => hodnoty(50 + cislo(s.s, id)));
+    expect(sim.s.ukonceno).not.toBeNull();
+    spust(sim, (s, c) => P.odhalDalsiMisto(s, c, 6));
+    const fin = koloDruhu(sim.s, 'finale');
+    const p7 = pokusVKole(sim, fin.id, 7);
+    const p8 = pokusVKole(sim, fin.id, 8);
+    spust(sim, (s, c) => P.opravVysledek(s, c, p7.id, hodnoty(p8.hodnoty.celkem!)));
+    expect(sim.s.ukonceno).toBeNull();
+    expect(sim.s.obrazovka.odhaleno).toBe(0);
+    expect(sim.s.kola.find((k) => k.id === fin.id)!.stav).toBe('pripraveno');
+    expect(sim.historie.some((h) => h.akce === 'Soutěž znovu otevřena po opravě')).toBe(true);
+  });
+});

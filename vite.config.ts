@@ -7,7 +7,7 @@ export default defineConfig({
   plugins: [
     preact(),
     VitePWA({
-      registerType: 'autoUpdate',
+      registerType: 'prompt', // nikdy neobnovovat samo uprostřed soutěže, viz src/data/verze.ts
       injectRegister: null,
       includeAssets: ['ikona.svg', 'ikona-192.png', 'ikona-512.png'],
       manifest: {

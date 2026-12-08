@@ -5,7 +5,8 @@ import { spocitejSkluz } from '../core/skluz';
 import { NAZEV_REZIMU_OBRAZOVKY, urciZobrazeni } from '../core/zobrazeni';
 import { obchod } from '../data/obchod';
 import { posledniSignalObrazovky } from '../data/sync';
-import { hodiny, hodinySek, useTed } from '../ui/spolecne';
+import { nactiNovouVerzi, useNovaVerze } from '../data/verze';
+import { hodiny, hodinySek, potvrd, useTed } from '../ui/spolecne';
 import { akce } from './akce';
 import type { Sekce } from './App';
 import { useObchod } from './useObchod';
@@ -30,10 +31,27 @@ export function HorniPruh({ onSekce }: { onSekce: (s: Sekce) => void }) {
   const zobr = urciZobrazeni(s, ted);
   const obr = stavObrazovky(ted, s.id, s.rev);
   const z = o.zaloha;
+  const novaVerze = useNovaVerze();
+  const obnov = async () => {
+    const ok = await potvrd({
+      nadpis: 'Načíst novou verzi aplikace?',
+      text: 'Administrace i obrazovka se na pár sekund obnoví. Výsledky a stav soutěže zůstanou. Nedělejte to během běžící rozjížďky.',
+      ano: 'Načíst novou verzi',
+    });
+    if (ok !== null) await nactiNovouVerzi();
+  };
 
   return (
     <header class="pruh" data-testid="horni-pruh">
       {s.zkusebni && <div class="zkusebni-pruh">ZKUŠEBNÍ SOUTĚŽ</div>}
+      {novaVerze && (
+        <div class="verze-pruh radek" data-testid="nova-verze">
+          <span>Je připravená nová verze aplikace. Načtěte ji mezi koly nebo po soutěži, sama se během soutěže nenačte.</span>
+          <button class="tl male" onClick={() => void obnov()}>
+            Načíst novou verzi
+          </button>
+        </div>
+      )}
       <div class="pruh-radek">
         <div class="krok">
           <b>{pr.cast}</b>

@@ -4,7 +4,12 @@ import { rozdelText } from '../core/ucastnici';
 
 export class ChybaSouboru extends Error {}
 
-export async function nactiSoubor(f: File): Promise<string[][]> {
+/** Co se při čtení souboru vynechalo, aby to lektor viděl v náhledu. */
+export interface InfoSouboru {
+  skryteRadky: number;
+}
+
+export async function nactiSoubor(f: File, info?: InfoSouboru): Promise<string[][]> {
   const nazev = f.name.toLowerCase();
   const data = await f.arrayBuffer();
   const b = new Uint8Array(data);
@@ -15,7 +20,7 @@ export async function nactiSoubor(f: File): Promise<string[][]> {
     throw new ChybaSouboru('Fotku aplikace nepřečte sama. Otevřete ji na Macu v Náhledu, označte text myší, zkopírujte ho a vložte do pole níže.');
   }
   if (b[0] === 0x25 && b[1] === 0x50 && b[2] === 0x44 && b[3] === 0x46) return radkyZPdf(data);
-  if (b[0] === 0x50 && b[1] === 0x4b) return radkyZXlsx(data);
+  if (b[0] === 0x50 && b[1] === 0x4b) return radkyZXlsx(data, info);
   return rozdelText(dekodujText(b), true);
 }
 
@@ -88,7 +93,8 @@ function sloupecZOdkazu(r: string): number {
   return c - 1;
 }
 
-export async function radkyZXlsx(data: ArrayBuffer): Promise<string[][]> {
+/** Řádky prvního viditelného listu. Řádky skryté v Excelu (třeba filtrem) vynechá, stejně jako je nevidí lektor. */
+export async function radkyZXlsx(data: ArrayBuffer, info?: InfoSouboru): Promise<string[][]> {
   const soubory = await rozbalZip(data, (n) => /^xl\/(workbook\.xml|_rels\/workbook\.xml\.rels|sharedStrings\.xml|worksheets\/[^/]+\.xml)$/.test(n));
   const wb = soubory.get('xl/workbook.xml');
   if (!wb) throw new ChybaSouboru('Soubor není Excel (.xlsx).');
@@ -108,10 +114,15 @@ export async function radkyZXlsx(data: ArrayBuffer): Promise<string[][]> {
   const sdilene = [...(soubory.get('xl/sharedStrings.xml') ?? '').matchAll(/<si\b[^>]*>([\s\S]*?)<\/si>|<si\b[^>]*\/>/g)].map((m) => textT(m[1] ?? ''));
 
   const radky: string[][] = [];
-  for (const r of xml.matchAll(/<row\b[^>]*>([\s\S]*?)<\/row>/g)) {
+  let skryte = 0;
+  for (const r of xml.matchAll(/<row\b([^>]*)>([\s\S]*?)<\/row>/g)) {
+    if (/\bhidden="(1|true)"/.test(r[1])) {
+      if (/<v\b|<is\b/.test(r[2])) skryte++;
+      continue;
+    }
     const radek: string[] = [];
     let dalsi = 0;
-    for (const c of r[1].matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
+    for (const c of r[2].matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
       const atr = c[1];
       const obsah = c[2] ?? '';
       const ref = /\br="([A-Z]+\d+)"/.exec(atr)?.[1];
@@ -128,7 +139,8 @@ export async function radkyZXlsx(data: ArrayBuffer): Promise<string[][]> {
     for (let i = 0; i < radek.length; i++) radek[i] ??= '';
     if (radek.some((b) => b)) radky.push(radek);
   }
-  if (!radky.length) throw new ChybaSouboru('První list v souboru je prázdný.');
+  if (info) info.skryteRadky = skryte;
+  if (!radky.length) throw new ChybaSouboru(skryte ? 'Všechny řádky v listu jsou v Excelu skryté. Zrušte filtr a uložte soubor znovu.' : 'První list v souboru je prázdný.');
   return radky;
 }
 
