@@ -12,9 +12,12 @@ import { useObchod } from './useObchod';
 
 const REZIMY: RezimObrazovky[] = ['auto', 'uvod', 'plan', 'rozjizdka', 'vysledky', 'postupujici', 'los', 'konecne', 'zpracovani', 'cekame', 'tymy', 'abeceda'];
 
-export function otevriObrazovku() {
+/** Otevře okno obrazovky. Vrátí false, když ho prohlížeč zablokoval. */
+export function otevriObrazovku(): boolean {
   const w = window.open('./obrazovka.html', 'kpr-obrazovka', 'popup=yes,width=1280,height=720');
-  w?.focus();
+  if (!w) return false;
+  w.focus();
+  return true;
 }
 
 export function ObrazovkaSekce() {
@@ -26,6 +29,7 @@ export function ObrazovkaSekce() {
   const vyhl = stavVyhlaseni(Math.min(6, konecnePoradi(s).length), s.obrazovka.odhaleno);
   const ram = useRef<HTMLDivElement>(null);
   const [meritko, setMeritko] = useState(0.3);
+  const [zablokovano, setZablokovano] = useState(false);
   useEffect(() => {
     const el = ram.current;
     if (!el) return;
@@ -39,13 +43,22 @@ export function ObrazovkaSekce() {
       <div class="karta">
         <div class="radek mezera">
           <h2>Obrazovka na projektoru</h2>
-          <span class={`stitek ${st.ok ? 'ok' : 'chyba'}`}>Spojení: {st.text}</span>
+          <span class={`stitek ${st.ok ? 'ok' : 'chyba'}`}>Obrazovka: {st.text}</span>
         </div>
         <div class="radek" style="margin:8px 0">
-          <button class="tl hlavni velke" onClick={otevriObrazovku} data-testid="otevrit-obrazovku">
+          <button class="tl hlavni velke" onClick={() => setZablokovano(!otevriObrazovku())} data-testid="otevrit-obrazovku">
             <Ikona nazev="obrazovka" /> Otevřít obrazovku
           </button>
         </div>
+        {zablokovano && (
+          <div class="zprava varovani" data-testid="obrazovka-zablokovana">
+            Prohlížeč okno obrazovky zablokoval. Povolte pro tuto stránku vyskakovací okna (ikona v adresním řádku vpravo) a klikněte znovu na Otevřít obrazovku. Nebo otevřete obrazovku ručně:{' '}
+            <a href="./obrazovka.html" target="_blank" rel="noopener" onClick={() => setZablokovano(false)}>
+              otevřít obrazovku v nové kartě
+            </a>
+            . Kartu pak myší vytáhněte z okna ven a přesuňte na projektor.
+          </div>
+        )}
         <ol class="pozn" style="margin:0;padding-left:18px">
           <li>Projektor připojte jako rozšířenou plochu (Nastavení systému, Monitory, ne zrcadlení).</li>
           <li>Nové okno obrazovky přetáhněte myší na projektor.</li>

@@ -11,10 +11,14 @@ import { akce } from './akce';
 import type { Sekce } from './App';
 import { useObchod } from './useObchod';
 
-export function stavObrazovky(ted: number, soutezId: string, rev: number): { text: string; ok: boolean } {
+/** Výpadek spojení delší než tohle už znamená, že okno obrazovky je zavřené. */
+const OBRAZOVKA_ZAVRENA_MS = 60_000;
+
+export function stavObrazovky(ted: number, soutezId: string, rev: number): { text: string; ok: boolean; zavrena?: boolean } {
   const sig = posledniSignalObrazovky();
-  if (!sig) return { text: 'neotevřená', ok: false };
+  if (!sig) return { text: 'není otevřená', ok: false, zavrena: true };
   const stari = ted - sig.t;
+  if (stari > OBRAZOVKA_ZAVRENA_MS) return { text: 'není otevřená', ok: false, zavrena: true };
   if (stari > 10000) return { text: `bez spojení ${Math.round(stari / 1000)} s`, ok: false };
   if (sig.soutezId !== soutezId) return { text: 'jiná soutěž', ok: false };
   if (sig.rev < rev && stari > 4000) return { text: 'nedorovnaná', ok: false };
@@ -85,8 +89,14 @@ export function HorniPruh({ onSekce }: { onSekce: (s: Sekce) => void }) {
           title={s.obrazovka.rezim === 'auto' ? 'Obrazovka sleduje soutěž sama' : 'Obrazovka je přepnutá ručně. Vyvolání rozjížďky ji vrátí na AUTOMATICKY.'}
           data-testid="stav-obrazovky"
         >
-          Obrazovka: {s.obrazovka.rezim === 'auto' ? 'AUTO, ' : 'RUČNĚ, '}
-          {NAZEV_REZIMU_OBRAZOVKY[zobr.rezim]} {obr.ok ? '' : `(${obr.text})`}
+          {obr.zavrena ? (
+            'Obrazovka není otevřená'
+          ) : (
+            <>
+              Obrazovka: {s.obrazovka.rezim === 'auto' ? 'AUTO, ' : 'RUČNĚ, '}
+              {NAZEV_REZIMU_OBRAZOVKY[zobr.rezim]} {obr.ok ? '' : `(${obr.text})`}
+            </>
+          )}
         </button>
         <span class={`stitek ${o.chybaUlozeni ? 'chyba' : ''}`} data-testid="stav-ulozeni">
           {o.zapisuje ? 'Ukládám…' : o.chybaUlozeni ? 'Uložení selhalo' : o.ulozeno ? `Uloženo ${hodinySek(o.ulozeno)}` : 'Uloženo'}
