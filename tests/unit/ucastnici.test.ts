@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   duplicity,
   kamOpozdilce,
+  kontrolaRozdeleniZeSouboru,
+  rovnomerneVelikosti,
+  tabulkyRozdeleni,
   navrhniSloupce,
   rozdelDoTymu,
   rozdelText,
@@ -10,6 +13,7 @@ import {
 } from '../../src/core/ucastnici';
 import { navrhTymu } from '../../src/core/tymy';
 import { dekodujText, radkyZPolozek, radkyZXlsx } from '../../src/data/soubory';
+import { vytvorXlsx } from '../../src/data/xlsx';
 
 function semenna(seed: number) {
   let x = seed >>> 0;
@@ -241,5 +245,50 @@ describe('míchání do týmů', () => {
     expect(kamOpozdilce(c('y', 'Plzeň'), tymy, ['pobocka'], semenna(1))).toBe(3);
     const plne = tymy.map((t) => ({ ...t, clenove: [...t.clenove, ...Array.from({ length: 6 - t.clenove.length }, (_, i) => c(`z${t.cislo}${i}`, ''))] }));
     expect(kamOpozdilce(c('w', 'Brno'), plne, ['pobocka'], semenna(1))).toBeNull();
+  });
+});
+
+describe('rozdělení do Excelu a zpět', () => {
+  it('export se načte zpátky se stejnými týmy', async () => {
+    const jednotky = [
+      { cislo: 1, nazev: 'Tým 1' },
+      { cislo: 2, nazev: 'Záchranáři' },
+    ];
+    const u = (jmeno: string, tym: number | null, pritomen = true) => ({ id: jmeno, jmeno, pobocka: 'Brno', pozice: 'řidič', pritomen, tym });
+    const lidi = [u('Novák Jan', 1), u('Malá Eva', 2), u('Šťastný Petr', 1), u('Řehoř Ivo', 2), u('Nepřišel Karel', null, false)];
+    const t = tabulkyRozdeleni(jednotky, lidi);
+    expect(t.poTymech).toEqual([
+      ['Tým', 'Název týmu', 'Jméno', 'Pobočka', 'Pozice'],
+      [1, '', 'Novák Jan', 'Brno', 'řidič'],
+      [1, '', 'Šťastný Petr', 'Brno', 'řidič'],
+      [2, 'Záchranáři', 'Malá Eva', 'Brno', 'řidič'],
+      [2, 'Záchranáři', 'Řehoř Ivo', 'Brno', 'řidič'],
+    ]);
+    const data = vytvorXlsx([{ nazev: 'Rozdělení', radky: t.poTymech }, { nazev: 'Podle abecedy', radky: t.podleAbecedy }]);
+    const radky = await radkyZXlsx(data.buffer);
+    const n = navrhniSloupce(radky);
+    expect(n.role).toEqual(['tym', 'nic', 'jmeno', 'pobocka', 'pozice']);
+    const novi = ucastniciZRadku(radky, n.zahlavi, n.role);
+    expect(novi.map((x) => [x.jmeno, x.tym])).toEqual([
+      ['Novák Jan', 1],
+      ['Šťastný Petr', 1],
+      ['Malá Eva', 2],
+      ['Řehoř Ivo', 2],
+    ]);
+    expect(kontrolaRozdeleniZeSouboru(novi)).toEqual({ tymu: 2, pocty: [2, 2], bezTymu: 0, chyba: null });
+  });
+
+  it('sloupec Tým s texty je pobočka, ne číslo týmu', () => {
+    const r = rozdelText('Jméno\tTým\nJan Novák\tsklad\nEva Malá\tobchod');
+    expect(navrhniSloupce(r).role).toEqual(['jmeno', 'pobocka']);
+  });
+
+  it('kontrola rozdělení ze souboru', () => {
+    const z = (...t: (number | null)[]) => t.map((tym) => ({ tym }));
+    expect(kontrolaRozdeleniZeSouboru(z(1, 1, 3, 3)).chyba).toMatch(/chybí tým 2/);
+    expect(kontrolaRozdeleniZeSouboru(z(1, 1, 1, 1, 1, 1, 1, 2)).chyba).toMatch(/Tým 1 má víc než 6/);
+    expect(kontrolaRozdeleniZeSouboru(z(1, 2, null)).bezTymu).toBe(1);
+    expect(rovnomerneVelikosti(107, 24).reduce((a, b) => a + b, 0)).toBe(107);
+    expect(Math.max(...rovnomerneVelikosti(107, 24)) - Math.min(...rovnomerneVelikosti(107, 24))).toBeLessThanOrEqual(1);
   });
 });

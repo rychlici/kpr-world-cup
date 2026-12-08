@@ -82,7 +82,9 @@ Aplikace pak ukáže náhled a sama odhadne, kde je jméno, příjmení, pobočk
 
 **Opozdilec.** Dopište ho dole nebo mu zaškrtněte prezenci. Aplikace ho dá do nejmenšího týmu, kde je nejméně lidí z jeho pobočky, a řekne kam. Ručně jde kohokoliv přesunout v seznamu ve sloupci Tým. Po zahájení soutěže se týmy už znovu nemíchají.
 
-**Jména a soukromí.** Jména zůstávají jen v prohlížeči na tomto MacBooku. Nejsou v soutěži, takže se nedostanou do zálohy, exportu výsledků ani historie, ukládají se tam jen počty členů. Aplikace je sama smaže 2 hodiny po konci soutěže (seznam, ze kterého soutěž nikdy nebyla, po 30 dnech). Smazat je jde i hned tlačítkem **Smazat jména teď**. Když soutěž obnovujete ze zálohy na jiném počítači, jména tam nebudou. Vytištěné karty a seznam proto ponechte u sebe.
+**Rozdělení ke schválení a přenos.** Tlačítko **Rozdělení do Excelu** stáhne soubor se dvěma listy: týmy se jmény a seznam podle abecedy. Pošlete ho klientovi. Chce někoho přehodit? Ať v listu „Rozdělení do týmů“ přepíše číslo ve sloupci Tým, nic jiného měnit nemusí. Na akci založte novou soutěž (sekce Soutěže, tlačítko Nová soutěž) a v Účastnících načtěte tento soubor jako seznam. Aplikace pozná sloupec Tým, ukáže kolik týmů a lidí v souboru je, a po potvrzení převezme rozdělení přesně podle souboru, včetně počtu týmů. Nic se znovu nemíchá. Takhle přenesete rozdělení i na jiný počítač nebo do jiné soutěže. Načíst rozdělení jde jen před zahájením soutěže. V jednom týmu může být nejvýš 6 lidí a týmy musí být číslované od 1 bez mezer.
+
+**Jména a soukromí.** Jména zůstávají jen v prohlížeči na tomto MacBooku. Nejsou v soutěži, takže se nedostanou do zálohy, exportu výsledků ani historie, ukládají se tam jen počty členů. Jediná výjimka je soubor Rozdělení do Excelu, který stáhnete sami, ten posílejte jen klientovi. Aplikace je sama smaže 2 hodiny po konci soutěže (seznam, ze kterého soutěž nikdy nebyla, po 30 dnech). Smazat je jde i hned tlačítkem **Smazat jména teď**. Když soutěž obnovujete ze zálohy na jiném počítači, jména tam nebudou. Vytištěné karty a seznam proto ponechte u sebe.
 
 ## Zapojení MacBooku a projektoru
 

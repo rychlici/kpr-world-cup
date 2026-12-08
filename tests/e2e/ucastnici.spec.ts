@@ -118,3 +118,35 @@ test('prezenční listina z Excelu a z PDF', async ({ page }) => {
   await page.getByTestId('rozdelit').click();
   await expect(page.getByTestId('tymy-mrizka').locator('.tym-box')).toHaveCount(4); // 12 lidí: 4 týmy po 3
 });
+
+test('rozdělení do Excelu a zpět do jiné soutěže se stejnými týmy', async ({ page }, info) => {
+  await novaSoutez(page, 20);
+  await page.getByTestId('ucastnici-text').fill(seznam(22));
+  await page.getByTestId('ucastnici-nacist-text').click();
+  await page.getByTestId('nacist-ucastniky').click();
+  await page.getByTestId('rozdelit').click();
+  const mrizka = page.getByTestId('tymy-mrizka');
+  await expect(mrizka).toBeVisible();
+  const puvodni = await mrizka.locator('.tym-box').evaluateAll((b) => b.map((x) => [...x.querySelectorAll('.tym-clen')].map((c) => c.textContent?.trim()).sort().join('|')));
+
+  const [stazeni] = await Promise.all([page.waitForEvent('download'), page.getByTestId('stahnout-rozdeleni').click()]);
+  expect(stazeni.suggestedFilename().normalize('NFC')).toBe('Rozdělení do týmů Účastníci E2E.xlsx'.normalize('NFC'));
+  const soubor = info.outputPath('rozdeleni.xlsx');
+  await stazeni.saveAs(soubor);
+
+  // Jiná soutěž, třeba na jiném počítači: načíst soubor i s rozdělením.
+  await sekce(page, 'historie');
+  await page.getByTestId('nova-soutez-dalsi').click();
+  await page.getByTestId('nazev').fill('Převzaté rozdělení');
+  await page.getByTestId('lidi').fill('30');
+  await page.getByTestId('pokracovat-plan').click();
+  await sekce(page, 'tymy');
+  await page.getByTestId('ucastnici-soubor').setInputFiles(soubor);
+  await expect(page.getByTestId('nahled-rozdeleni')).toContainText(`${puvodni.length} týmů`);
+  await page.getByTestId('nacist-ucastniky').click();
+  await potvrdDialog(page);
+  await expect(page.getByTestId('ucastnici-pocet')).toHaveText('Přítomno 22 z 22');
+  const nove = await page.getByTestId('tymy-mrizka').locator('.tym-box').evaluateAll((b) => b.map((x) => [...x.querySelectorAll('.tym-clen')].map((c) => c.textContent?.trim()).sort().join('|')));
+  expect(nove).toEqual(puvodni);
+  await snimek(page, `${info.project.name}-prevzate-rozdeleni`);
+});

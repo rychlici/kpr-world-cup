@@ -66,12 +66,13 @@ function rozdelRadek(r: string, odd: string): string[] {
   return out;
 }
 
-export type RoleSloupce = 'jmeno' | 'prijmeni' | 'pobocka' | 'pozice' | 'nic';
+export type RoleSloupce = 'jmeno' | 'prijmeni' | 'pobocka' | 'pozice' | 'tym' | 'nic';
 export const NAZEV_ROLE: Record<RoleSloupce, string> = {
   jmeno: 'Jméno',
   prijmeni: 'Příjmení',
   pobocka: 'Pobočka',
   pozice: 'Pozice',
+  tym: 'Číslo týmu',
   nic: 'Nepoužít',
 };
 
@@ -81,11 +82,13 @@ function roleZahlavi(bunka: string): RoleSloupce | null {
   const t = bezDiakritiky(bunka);
   if (!t) return null;
   if (/^(c\.?|cislo|por\.? ?c\.?|poradi|#|podpis|datum|e-?mail|telefon|tel\.?|os\.? ?c(islo)?\.?|osobni cislo|poznamka|poznamky)$/.test(t)) return 'nic';
+  if (/^(nazev tymu|jmeno tymu|team name)$/.test(t)) return 'nic';
+  if (/^(tym|team|druzstvo|cislo tymu|c\.? tymu|tym c\.?|team number)$/.test(t)) return 'tym';
   // Čeština i slovenština: jméno/meno, příjmení/priezvisko.
   if (/(jmeno|meno) a (prijmeni|priezvisko)|(prijmeni|priezvisko) a (jmeno|meno)|cele (jmeno|meno)|^ucastnik|^zamestnan|^name$|^full name/.test(t)) return 'jmeno';
   if (/prijmeni|priezvisk|surname|last name/.test(t)) return 'prijmeni';
   if (/^(krestni |krstne )?(jmeno|meno)$|first name|^jm\.?$/.test(t)) return 'jmeno';
-  if (/pobock|stredisk|oddeleni|oddelenie|utvar|provoz|zavod|lokalit|divize|divizia|^firma|spolecnost|spolocnost|^misto$|^mesto$|pracoviste|pracovisko|branch|department|^tym$|^krajina$|^zeme$|^stat$|^country$|^region$|^kraj$/.test(t)) return 'pobocka';
+  if (/pobock|stredisk|oddeleni|oddelenie|utvar|provoz|zavod|lokalit|divize|divizia|^firma|spolecnost|spolocnost|^misto$|^mesto$|pracoviste|pracovisko|branch|department|^krajina$|^zeme$|^stat$|^country$|^region$|^kraj$/.test(t)) return 'pobocka';
   if (/pozic|funkc|profes|zarazeni|zaradenie|^role$|position|job|pracovni misto|pracovne miesto/.test(t)) return 'pozice';
   return null;
 }
@@ -107,6 +110,12 @@ export function navrhniSloupce(radky: string[][]): { zahlavi: number | null; rol
     const role = radky[i].map(roleZahlavi);
     if (role.some((r) => r === 'jmeno' || r === 'prijmeni')) {
       const plna: RoleSloupce[] = Array.from({ length: sirka }, (_, c) => role[c] ?? 'nic');
+      // Sloupec „Tým“ s texty je pracovní tým, tedy pobočka. Číslo týmu je jen s čísly.
+      plna.forEach((r, c) => {
+        if (r !== 'tym') return;
+        const hodnoty = radky.slice(i + 1).map((x) => (x[c] ?? '').trim()).filter(Boolean);
+        if (!hodnoty.every((h) => /^\d{1,2}$/.test(h))) plna[c] = plna.includes('pobocka') ? 'nic' : 'pobocka';
+      });
       // Jméno i příjmení ve stejném sloupci nejde, druhý výskyt stejné role se nepoužije.
       const videno = new Set<RoleSloupce>();
       return { zahlavi: i, role: plna.map((r) => (r !== 'nic' && videno.has(r) ? 'nic' : (videno.add(r), r))) };
@@ -129,6 +138,8 @@ export interface NovyUcastnik {
   jmeno: string;
   pobocka: string;
   pozice: string;
+  /** Číslo týmu ze souboru s hotovým rozdělením, null když ho člověk nemá. */
+  tym?: number | null;
 }
 
 const SLOVA_MIMO = /^(prezencni listina|podpis|celkem|jmeno|prijmeni|ucastnici|seznam)/;
@@ -136,7 +147,7 @@ const SLOVA_MIMO = /^(prezencni listina|podpis|celkem|jmeno|prijmeni|ucastnici|s
 /** Z řádků a rozdělení sloupců udělá seznam lidí. Prázdné řádky a zjevné nadpisy vynechá. */
 export function ucastniciZRadku(radky: string[][], zahlavi: number | null, role: RoleSloupce[]): NovyUcastnik[] {
   const sl = (r: RoleSloupce) => role.indexOf(r);
-  const [cj, cp, cb, cz] = [sl('jmeno'), sl('prijmeni'), sl('pobocka'), sl('pozice')];
+  const [cj, cp, cb, cz, ct] = [sl('jmeno'), sl('prijmeni'), sl('pobocka'), sl('pozice'), sl('tym')];
   const out: NovyUcastnik[] = [];
   radky.forEach((r, i) => {
     if (zahlavi !== null && i <= zahlavi) return;
@@ -148,6 +159,7 @@ export function ucastniciZRadku(radky: string[][], zahlavi: number | null, role:
       jmeno,
       pobocka: cb >= 0 ? (r[cb] ?? '').trim() : '',
       pozice: cz >= 0 ? (r[cz] ?? '').trim() : '',
+      ...(ct >= 0 ? { tym: /^\d{1,2}$/.test((r[ct] ?? '').trim()) ? Number((r[ct] ?? '').trim()) : null } : {}),
     });
   });
   return out;
@@ -343,4 +355,39 @@ export function poctyVTymech(ucastnici: Ucastnik[]): Map<number, number> {
   const m = new Map<number, number>();
   for (const u of ucastnici) if (u.pritomen && u.tym !== null) m.set(u.tym, (m.get(u.tym) ?? 0) + 1);
   return m;
+}
+
+/** Kontrola rozdělení načteného ze souboru: týmy 1 až N po sobě, nejvýš 6 lidí v týmu. */
+export function kontrolaRozdeleniZeSouboru(lidi: { tym?: number | null }[]): { tymu: number; pocty: number[]; bezTymu: number; chyba: string | null } {
+  const sTymem = lidi.filter((u) => typeof u.tym === 'number' && u.tym > 0) as { tym: number }[];
+  const bezTymu = lidi.length - sTymem.length;
+  const tymu = Math.max(0, ...sTymem.map((u) => u.tym));
+  const pocty = Array.from({ length: tymu }, (_, i) => sTymem.filter((u) => u.tym === i + 1).length);
+  let chyba: string | null = null;
+  const prazdne = pocty.map((n, i) => (n === 0 ? i + 1 : 0)).filter(Boolean);
+  const plne = pocty.map((n, i) => (n > MAX_V_TYMU ? i + 1 : 0)).filter(Boolean);
+  if (tymu < 2) chyba = 'V souboru jsou méně než 2 týmy.';
+  else if (prazdne.length) chyba = `V souboru chybí ${prazdne.length > 1 ? 'týmy' : 'tým'} ${prazdne.join(', ')}. Čísla týmů musí jít po sobě od 1.`;
+  else if (plne.length) chyba = `${plne.length > 1 ? 'Týmy' : 'Tým'} ${plne.join(', ')} ${plne.length > 1 ? 'mají' : 'má'} víc než ${MAX_V_TYMU} lidí.`;
+  return { tymu, pocty, bezTymu, chyba };
+}
+
+/** Velikosti týmů co nejrovnoměrněji (plán chce rozdíl nejvýš 1, skutečné počty se pak nastaví zvlášť). */
+export function rovnomerneVelikosti(lidi: number, tymu: number): number[] {
+  return Array.from({ length: tymu }, (_, i) => Math.floor(lidi / tymu) + (i < lidi % tymu ? 1 : 0));
+}
+
+/** Tabulka rozdělení pro Excel: po týmech a podle abecedy. Nepřítomní v ní nejsou. */
+export function tabulkyRozdeleni(jednotky: { cislo: number; nazev: string }[], ucastnici: Ucastnik[]): { poTymech: (string | number | null)[][]; podleAbecedy: (string | number | null)[][] } {
+  const pritomni = ucastnici.filter((u) => u.pritomen);
+  const vlastni = (n: string, c: number) => (new RegExp(`^(tým|soutěžící)\\s+${c}$`, 'i').test(n.trim()) ? '' : n);
+  const nazev = new Map(jednotky.map((j) => [j.cislo, vlastni(j.nazev, j.cislo)]));
+  const poTymech: (string | number | null)[][] = [['Tým', 'Název týmu', 'Jméno', 'Pobočka', 'Pozice']];
+  for (const j of [...jednotky].sort((a, b) => a.cislo - b.cislo)) {
+    for (const u of seradJmena(pritomni.filter((x) => x.tym === j.cislo))) poTymech.push([j.cislo, nazev.get(j.cislo) ?? '', u.jmeno, u.pobocka, u.pozice]);
+  }
+  for (const u of seradJmena(pritomni.filter((x) => x.tym === null || !nazev.has(x.tym)))) poTymech.push([null, '', u.jmeno, u.pobocka, u.pozice]);
+  const podleAbecedy: (string | number | null)[][] = [['Jméno', 'Tým']];
+  for (const u of seradJmena(pritomni)) podleAbecedy.push([u.jmeno, u.tym !== null && nazev.has(u.tym) ? u.tym : null]);
+  return { poTymech, podleAbecedy };
 }

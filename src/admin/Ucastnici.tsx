@@ -6,6 +6,7 @@ import type { Soutez } from '../core/types';
 import {
   duplicity,
   kamOpozdilce,
+  kontrolaRozdeleniZeSouboru,
   KRITERIA,
   MAX_V_TYMU,
   NAZEV_KRITERIA,
@@ -14,8 +15,10 @@ import {
   poctyVTymech,
   rozdelDoTymu,
   rozdelText,
+  rovnomerneVelikosti,
   seradJmena,
   statistikaRozdeleni,
+  tabulkyRozdeleni,
   ucastniciZRadku,
   type Kriterium,
   type NovyUcastnik,
@@ -24,6 +27,7 @@ import {
   type Ucastnik,
 } from '../core/ucastnici';
 import { obchod } from '../data/obchod';
+import { vytvorXlsx } from '../data/xlsx';
 import { ChybaSouboru, nactiSoubor, type InfoSouboru } from '../data/soubory';
 import { kdySmazat, prazdnySeznam, smazSeznam, ulozSeznam, useUcastnici } from '../data/ucastnici';
 import { hodiny, Ikona, potvrd } from '../ui/spolecne';
@@ -52,7 +56,11 @@ function pridejDoSeznamu(seznam: SeznamUcastniku, novi: NovyUcastnik[], s: Soute
   const zarazeni: string[] = [];
   for (const n of novi) {
     const u: Ucastnik = { id: P.noveId(), jmeno: n.jmeno, pobocka: n.pobocka, pozice: n.pozice, pritomen: true, tym: null };
-    if (seznam.rozdeleno) {
+    const zeSouboru = typeof n.tym === 'number' && s.jednotky.some((j) => j.cislo === n.tym) ? n.tym : null;
+    if (seznam.rozdeleno && zeSouboru !== null && ucastnici.filter((x) => x.pritomen && x.tym === zeSouboru).length < MAX_V_TYMU) {
+      u.tym = zeSouboru;
+      zarazeni.push(`${u.jmeno} → tým ${u.tym}`);
+    } else if (seznam.rozdeleno) {
       const tymy = s.jednotky.map((j) => ({ cislo: j.cislo, clenove: ucastnici.filter((x) => x.pritomen && x.tym === j.cislo) }));
       u.tym = kamOpozdilce(u, tymy, seznam.podle, nahoda);
       zarazeni.push(u.tym === null ? `${u.jmeno}: všechny týmy jsou plné` : `${u.jmeno} → tým ${u.tym}`);
@@ -139,6 +147,11 @@ export function UcastniciSekce() {
       setChyba('Nenašel jsem žádná jména. Zkontrolujte, který sloupec je Jméno.');
       return;
     }
+    const sRozdelenim = nacitani.role.includes('tym') && (nahradit || lidi.length === 0);
+    if (sRozdelenim) {
+      await nactiSRozdelenim(novi);
+      return;
+    }
     let zaklad = seznam;
     if (nahradit && lidi.length) {
       const ok = await potvrd({ nadpis: 'Nahradit seznam?', text: `Současných ${lidi.length} účastníků i jejich rozdělení se zahodí.`, ano: 'Nahradit', nebezpeci: true });
@@ -153,6 +166,72 @@ export function UcastniciSekce() {
     setImport(false);
     setText('');
     oznam(`Načteno ${novi.length} účastníků.${r.zarazeni.length ? ` ${r.zarazeni.join(', ')}.` : ''}`, 'ok');
+  };
+
+  /** Soubor s hotovým rozdělením (třeba export schválený klientkou): týmy se převezmou, nic se nemíchá. */
+  const nactiSRozdelenim = async (novi: NovyUcastnik[]) => {
+    const k = kontrolaRozdeleniZeSouboru(novi);
+    if (k.chyba) {
+      setChyba(`${k.chyba} Opravte soubor, nebo ve sloupci s čísly týmů zvolte Nepoužít a týmy rozdělte znovu.`);
+      return;
+    }
+    if (bezi) {
+      setChyba('Soutěž už běží, rozdělení ze souboru už nejde načíst. Lidi přidejte jako opozdilce.');
+      return;
+    }
+    const ok = await potvrd({
+      nadpis: 'Načíst i rozdělení do týmů?',
+      text: `Soubor obsahuje ${k.tymu} týmů. ${lidi.length ? `Současných ${lidi.length} účastníků se nahradí. ` : ''}Týmy se převezmou přesně podle souboru, nic se nemíchá.${k.bezTymu ? ` ${k.bezTymu} lidí v souboru nemá číslo týmu, zařadíte je ručně.` : ''}`,
+      ano: 'Načíst s rozdělením',
+    });
+    if (ok === null) return;
+    let soutez = obchod.soutez!;
+    const n = k.pocty.reduce((a, b) => a + b, 0);
+    if (soutez.jednotky.length !== k.tymu) {
+      if (soutez.plan?.potvrzeno) {
+        const ok2 = await potvrd({
+          nadpis: 'Počet týmů se změnil',
+          text: `V souboru je ${k.tymu} týmů, plán počítá s ${soutez.jednotky.length}. Plán se odemkne a přepočítá. Pak ho v sekci Plán znovu potvrďte.`,
+          ano: 'Přepočítat plán',
+        });
+        if (ok2 === null) return;
+        if (!(await akce((x, c) => P.odemkniPlan(x, c))).ok) return;
+      }
+      if (!(await akce((x, c) => P.nastavPlan(x, c, { velikosti: rovnomerneVelikosti(n, k.tymu) }))).ok) return;
+      soutez = obchod.soutez!;
+    }
+    const ucastnici: Ucastnik[] = novi.map((x) => ({
+      id: P.noveId(),
+      jmeno: x.jmeno,
+      pobocka: x.pobocka,
+      pozice: x.pozice,
+      pritomen: true,
+      tym: typeof x.tym === 'number' && soutez.jednotky.some((j) => j.cislo === x.tym) ? x.tym : null,
+    }));
+    const podle = KRITERIA.filter((kr) => ucastnici.some((u) => u[kr].trim()));
+    await uloz({ ...seznam, ucastnici, podle, nesmiSpolu: [], rozdeleno: Date.now() });
+    setNacitani(null);
+    setImport(false);
+    setText('');
+    oznam(`Načteno ${novi.length} lidí i s rozdělením do ${k.tymu} týmů.${k.bezTymu ? ` ${k.bezTymu} bez týmu, zařaďte je.` : ''}`, 'ok');
+  };
+
+  const stahniRozdeleni = () => {
+    const t = tabulkyRozdeleni(s.jednotky, lidi);
+    const data = vytvorXlsx([
+      { nazev: 'Rozdělení do týmů', radky: t.poTymech, sirky: [6, 22, 28, 18, 18] },
+      { nazev: 'Podle abecedy', radky: t.podleAbecedy, sirky: [28, 6] },
+    ]);
+    const blob = new Blob([data], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `Rozdělení do týmů ${(s.nazev || 'soutěž').replace(/[\\/:*?"<>|]/g, '')}.xlsx`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    oznam('Rozdělení je stažené. Soubor obsahuje jména, posílejte ho jen klientovi.', 'ok');
   };
 
   const rozdel = async () => {
@@ -556,6 +635,9 @@ export function UcastniciSekce() {
                 <button class="tl" onClick={() => window.open(`./tisk.html?co=seznam&id=${s.id}`, '_blank')} data-testid="tisk-seznamu">
                   <Ikona nazev="tisk" /> Seznam podle abecedy
                 </button>
+                <button class="tl" onClick={stahniRozdeleni} data-testid="stahnout-rozdeleni">
+                  <Ikona nazev="stahnout" /> Rozdělení do Excelu
+                </button>
               </div>
             </>
           )}
@@ -588,8 +670,9 @@ function NahledSloupcu({
 }) {
   const sirka = Math.max(...n.radky.map((r) => r.length));
   const novi = ucastniciZRadku(n.radky, n.zahlavi, n.role);
+  const kontrola = kontrolaRozdeleniZeSouboru(novi);
   const ukazka = n.radky.slice(0, 8);
-  const role: RoleSloupce[] = ['jmeno', 'prijmeni', 'pobocka', 'pozice', 'nic'];
+  const role: RoleSloupce[] = ['jmeno', 'prijmeni', 'pobocka', 'pozice', 'tym', 'nic'];
   return (
     <div class="nahled-sloupcu" data-testid="nahled-sloupcu">
       <h3>Co je ve kterém sloupci</h3>
@@ -646,6 +729,13 @@ function NahledSloupcu({
       <p style="margin:8px 0" data-testid="nahled-pocet">
         Načte se <b>{novi.length}</b> lidí{novi.length ? `, například ${novi.slice(0, 3).map((x) => x.jmeno).join(', ')}` : ''}.
       </p>
+      {n.role.includes('tym') && novi.length > 0 && (
+        <div class={`zprava ${kontrola.chyba ? 'chyba' : 'info'}`} data-testid="nahled-rozdeleni">
+          {kontrola.chyba
+            ? `Soubor má čísla týmů, ale rozdělení nejde převzít: ${kontrola.chyba}`
+            : `Soubor obsahuje hotové rozdělení do ${kontrola.tymu} týmů. ${maSeznam ? 'Nahrazením se' : 'Načtením se'} týmy převezmou přesně podle souboru.`}
+        </div>
+      )}
       {n.skryte > 0 && (
         <div class="zprava info" data-testid="nahled-skryte">
           V Excelu je skrytých {n.skryte} řádků (například filtrem). Aplikace je vynechala, načte jen ty, které v Excelu vidíte.
