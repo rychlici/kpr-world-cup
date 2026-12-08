@@ -1,6 +1,7 @@
 // Co ukazuje veřejná obrazovka. Režim AUTOMATICKY sleduje aktuální kolo.
 import { rozjizdkaHotova, stavRozjizdky } from './casovac';
 import { aktivniKola, slozeniKola } from './poradi';
+import { cerstvyVysledekRozstrelu } from './rozstrel';
 import type { Kolo, Rozjizdka, RezimObrazovky, Soutez } from './types';
 
 export type RezimZobrazeni = Exclude<RezimObrazovky, 'auto'>;
@@ -19,13 +20,14 @@ export const NAZEV_REZIMU_OBRAZOVKY: Record<RezimObrazovky, string> = {
   plan: 'PLÁN SOUTĚŽE',
   rozjizdka: 'AKTUÁLNÍ ROZJÍŽĎKA',
   vysledky: 'VÝSLEDKY KOLA',
-  postupujici: 'POSTUPUJÍCÍ',
+  postupujici: 'ROZDĚLENÍ K FIGURÍNÁM',
   los: 'LOSOVÁNÍ SEMIFINÁLE',
   konecne: 'KONEČNÉ POŘADÍ',
   zpracovani: 'VÝSLEDKY SE ZPRACOVÁVAJÍ',
   cekame: 'ČEKÁME NA DALŠÍ KOLO',
   tymy: 'ROZDĚLENÍ DO TÝMŮ',
   abeceda: 'JMÉNA PODLE ABECEDY',
+  shoda: 'VÝSLEDEK ROZSTŘELU ZE SHODY',
 };
 
 export { rozjizdkaHotova };
@@ -74,7 +76,7 @@ export function hranicePostupu(s: Soutez, k: Kolo): number | null {
   return null;
 }
 
-export function urciZobrazeni(s: Soutez): Zobrazeni {
+export function urciZobrazeni(s: Soutez, ted: number): Zobrazeni {
   const { aktualni, naRade } = aktualniRozjizdky(s);
   const kolo = aktualniKolo(s);
   const posledni = posledniUzavreneKolo(s);
@@ -90,6 +92,7 @@ export function urciZobrazeni(s: Soutez): Zobrazeni {
     return { ...zakl, rezim };
   }
   if (!s.plan?.potvrzeno || !s.kola.some((k) => k.stav !== 'planovano')) return { ...zakl, rezim: 'uvod' };
+  if (cerstvyVysledekRozstrelu(s, ted)) return { ...zakl, rezim: 'shoda' };
   if (s.ukonceno) return { ...zakl, rezim: 'zpracovani' };
   if (aktualni) return { ...zakl, rezim: 'rozjizdka' };
   if (kolo) {

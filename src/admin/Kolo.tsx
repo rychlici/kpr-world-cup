@@ -11,7 +11,7 @@ import { potvrd } from '../ui/spolecne';
 import { akce, oznam } from './akce';
 import type { Sekce } from './App';
 import { KartaRozjizdky } from './Rozjizdka';
-import { KartaShody } from './Shody';
+import { KartaShody, VysledekRozstreluKarta } from './Shody';
 import { useObchod } from './useObchod';
 import { Zapis } from './Zapis';
 import { oznaceniId } from '../core/jmena';
@@ -140,6 +140,8 @@ export function KoloSekce({ onSekce }: { onSekce: (s: Sekce) => void }) {
       )}
 
       <PokynQcpr kolo={kolo} />
+
+      <VysledekRozstreluKarta s={s} />
 
       {pokus && rozjPokusu && koloPokusu && (
         <Zapis key={pokus.id} s={s} pokus={pokus} rozjizdka={rozjPokusu} kolo={koloPokusu} onDalsi={dalsi} onZverejneno={poZverejneni} />

@@ -1,4 +1,5 @@
 import { useState } from 'preact/hooks';
+import { vysledekRozstrelu } from '../core/rozstrel';
 import { KRATKY_NAZEV_POLE } from '../core/konstanty';
 import { najdiRozhodnuti, type OtevrenaShoda } from '../core/poradi';
 import * as P from '../core/prikazy';
@@ -42,6 +43,8 @@ export function KartaShody({ s, o, vybrany, onVyber }: {
   const lisi = (p: Pole) => new Set(o.jednotky.map((id) => hodnoty[id]?.[p] ?? null)).size > 1;
   const pocitano = o.kontext === 'liga' ? 'Body a umístění ve finále jsou stejné. Porovnávají se hodnoty z finále.' : null;
   const ro = obchod.jenCteni;
+  // Stejné jednotky už rozstřel měly a skončil znovu shodou.
+  const uzRozstrel = !!sh?.kroky.some((k) => k.typ === 'rozstrel' && o.jednotky.every((id) => k.skupinaPred.includes(id)));
 
   const klik = (id: string) => {
     if (poradi.includes(id)) setPoradi(poradi.filter((x) => x !== id));
@@ -152,7 +155,7 @@ export function KartaShody({ s, o, vybrany, onVyber }: {
                 }}
                 data-testid="zalozit-rozstrel"
               >
-                Lektor nemůže rozhodnout: rozstřel
+                {uzRozstrel ? 'Lektor nemůže rozhodnout: další rozstřel' : 'Lektor nemůže rozhodnout: rozstřel'}
               </button>
             </div>
           </div>
@@ -178,6 +181,43 @@ export function KartaShody({ s, o, vybrany, onVyber }: {
           </>
         )}
       </div>
+    </div>
+  );
+}
+
+const KLIC_SKRYTO = 'kpr-skryty-rozstrel';
+
+/** Zpráva v administraci po potvrzení rozstřelu ze shody: pořadí a co rozhodl. */
+export function VysledekRozstreluKarta({ s }: { s: Soutez }) {
+  const v0 = s.obrazovka.vysledekShody;
+  const [skryto, setSkryto] = useState(() => sessionStorage.getItem(KLIC_SKRYTO));
+  if (!v0) return null;
+  const klic = `${v0.shodaId}:${v0.krok}:${v0.kdy}`;
+  // Po uzavření dalšího kola už zpráva nepatří k aktuálnímu dění.
+  if (skryto === klic || s.kola.some((k) => k.uzavreno && k.uzavreno.kdy > v0.kdy)) return null;
+  const v = vysledekRozstrelu(s, v0.shodaId, v0.krok);
+  if (!v) return null;
+  const jm = (id: string) => oznaceniId(s, id);
+  const dale = v.radky.filter((r) => r.dale);
+  return (
+    <div class={`zprava ${v.znovuShoda ? 'varovani' : 'ok'}`} data-testid="vysledek-rozstrelu">
+      <div class="radek mezera">
+        <b>{v.znovuShoda ? 'Rozstřel ze shody skončil znovu shodou' : 'Rozstřel ze shody rozhodl'}</b>
+        <button
+          class="tl male"
+          onClick={() => {
+            sessionStorage.setItem(KLIC_SKRYTO, klic);
+            setSkryto(klic);
+          }}
+        >
+          Skrýt
+        </button>
+      </div>
+      <div>
+        {v.radky.map((r) => `${r.misto}. ${jm(r.id)}${r.celkem !== null ? ` (${r.celkem} %)` : ''}`).join(', ')}.
+      </div>
+      {dale.length > 0 && <div>{dale.map((r) => `${jm(r.id)}: ${r.dale}`).join(', ')}.</div>}
+      {v.znovuShoda && <div>Rozhodněte podle parametrů z rozstřelu, jinak další rozstřel.</div>}
     </div>
   );
 }

@@ -159,13 +159,15 @@ export type RezimObrazovky =
   | 'zpracovani'
   | 'cekame'
   | 'tymy'
-  | 'abeceda';
+  | 'abeceda'
+  | 'shoda'; // výsledek rozstřelu ze shody, jen krátce v režimu AUTOMATICKY
 
 export interface StavObrazovky {
   rezim: RezimObrazovky;
   odhaleno: number; // kolik míst konečného pořadí je odhaleno (od 6. místa)
   losOd: number | null; // čas spuštění animace losu
   vyvolana?: { rozjizdkaId: string; kdy: number } | null; // naposledy ručně vyvolaná rozjížďka
+  vysledekShody?: { shodaId: string; krok: number; kdy: number } | null; // naposledy potvrzený rozstřel ze shody
 }
 
 export interface Soutez {

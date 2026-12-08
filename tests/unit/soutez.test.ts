@@ -5,6 +5,7 @@ import * as P from '../../src/core/prikazy';
 import {
   aktivniKola, coBlokujeUzavreni, konecnePoradi, kvalVysledek, otevreneShody, poradiKola, rozdelHadem, slozeniKola, tabulkaLigy, vyrovnaneRozjizdky,
 } from '../../src/core/poradi';
+import { vysledekRozstrelu, ZOBRAZIT_VYSLEDEK_ROZSTRELU_MS } from '../../src/core/rozstrel';
 import { urciZobrazeni } from '../../src/core/zobrazeni';
 import { cislo, hodnoty, idCisla, koloDruhu, novaSim, odehrajCelou, odehrajKolo, rozhodniShody, spust, type FunkceSkore } from './pomocnik';
 
@@ -160,6 +161,17 @@ describe('celá simulovaná soutěž', () => {
     const sl = slozeniKola(sim.s, koloDruhu(sim.s, 'rozstrel'));
     expect(sl.ok).toBe(true);
     expect(sl.skupiny[0][0]).toBe(idCisla(sim.s, 7));
+    // Výsledek rozstřelu: pořadí, procenta a kam kdo jde. Obrazovka ho krátce ukáže.
+    const v0 = sim.s.obrazovka.vysledekShody!;
+    const v = vysledekRozstrelu(sim.s, v0.shodaId, v0.krok)!;
+    expect(v.znovuShoda).toBe(false);
+    expect(v.radky.map((x) => [cislo(sim.s, x.id), x.misto, x.celkem, x.dale])).toEqual([
+      [7, 1, 88, 'ROZSTŘEL 1'],
+      [1, 2, 77, 'ROZSTŘEL 2'],
+    ]);
+    expect(urciZobrazeni(sim.s, sim.h.t).rezim).toBe('shoda');
+    sim.h.posun(ZOBRAZIT_VYSLEDEK_ROZSTRELU_MS + 1000);
+    expect(urciZobrazeni(sim.s, sim.h.t).rezim).not.toBe('shoda');
   });
 
   it('24 týmů: shoda na hranici 4. a 5. místa v rozjížďce musí rozhodnout lektor', () => {
@@ -295,6 +307,8 @@ describe('shody', () => {
       spust(sim, (s, c) => P.ulozAZverejni(s, c, p.id, hodnoty(80)));
     }
     spust(sim, (s, c) => P.potvrdRozstrel(s, c, r1.id));
+    const v1 = sim.s.obrazovka.vysledekShody!;
+    expect(vysledekRozstrelu(sim.s, v1.shodaId, v1.krok)!.znovuShoda).toBe(true);
     o = otevreneShody(sim.s);
     expect(o.length).toBe(1); // znovu shoda
     expect(coBlokujeUzavreni(sim.s, sim.s.kola.find((k) => k.id === fin.id)!).join(' ')).toContain('shody');
@@ -305,6 +319,11 @@ describe('shody', () => {
     }
     spust(sim, (s, c) => P.potvrdRozstrel(s, c, r2.id));
     expect(otevreneShody(sim.s).length).toBe(0);
+    const v2 = sim.s.obrazovka.vysledekShody!;
+    expect(vysledekRozstrelu(sim.s, v2.shodaId, v2.krok)!.radky.map((x) => [cislo(sim.s, x.id), x.dale])).toEqual([
+      [7, '1. MÍSTO'],
+      [8, '2. MÍSTO'],
+    ]);
     const kon = konecnePoradi(sim.s);
     expect(cislo(sim.s, kon[0].jednotkaId)).toBe(7);
     expect(cislo(sim.s, kon[1].jednotkaId)).toBe(8);
@@ -646,10 +665,10 @@ describe('obrazovka a vyvolání', () => {
   it('vyvolání vrátí ručně přepnutou obrazovku na AUTOMATICKY a ukáže rozjížďku', () => {
     const { sim, rozj } = priprav();
     spust(sim, (s, c) => P.nastavObrazovku(s, c, 'postupujici'));
-    expect(urciZobrazeni(sim.s).rezim).toBe('postupujici');
+    expect(urciZobrazeni(sim.s, sim.h.t).rezim).toBe('postupujici');
     spust(sim, (s, c) => P.vyvolejRozjizdku(s, c, rozj[1].id));
     expect(sim.s.obrazovka.rezim).toBe('auto');
-    const z = urciZobrazeni(sim.s);
+    const z = urciZobrazeni(sim.s, sim.h.t);
     expect(z.rezim).toBe('rozjizdka');
     expect(z.rozjizdka!.id).toBe(rozj[1].id);
   });
@@ -659,9 +678,9 @@ describe('obrazovka a vyvolání', () => {
     const r = rozj[0];
     spust(sim, (s, c) => P.vyvolejRozjizdku(s, c, r.id));
     for (const p of sim.s.pokusy.filter((x) => x.rozjizdkaId === r.id)) spust(sim, (s, c) => P.ulozAZverejni(s, c, p.id, hodnoty(70)));
-    expect(urciZobrazeni(sim.s).rozjizdka?.id ?? null).not.toBe(r.id);
+    expect(urciZobrazeni(sim.s, sim.h.t).rozjizdka?.id ?? null).not.toBe(r.id);
     spust(sim, (s, c) => P.vyvolejRozjizdku(s, c, r.id));
-    const z = urciZobrazeni(sim.s);
+    const z = urciZobrazeni(sim.s, sim.h.t);
     expect(z.rezim).toBe('rozjizdka');
     expect(z.rozjizdka!.id).toBe(r.id);
   });

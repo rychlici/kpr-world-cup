@@ -4,8 +4,9 @@ import logoBile from '../assets/logo-bile.png';
 import { figurina, KRATKY_NAZEV_POLE, NAZEV_REZIMU } from '../core/konstanty';
 import { aktivniKola, konecnePoradi, nazevSkupiny, poradiKola, rozjizdkyKola, slozeniKola, tabulkaLigy } from '../core/poradi';
 import { hodnotyProShodu } from '../core/prikazy';
+import { cerstvyVysledekRozstrelu } from '../core/rozstrel';
 import { casovaOsa } from '../core/skluz';
-import type { Rozjizdka, Soutez } from '../core/types';
+import type { Kolo, Rozjizdka, Soutez } from '../core/types';
 import { POLE } from '../core/types';
 import { dalsiKolo, hranicePostupu, rozjizdkaHotova, urciZobrazeni, type Zobrazeni } from '../core/zobrazeni';
 import * as db from '../data/db';
@@ -417,14 +418,34 @@ function VysledkyPohled({ s, z, ted }: { s: Soutez; z: Zobrazeni; ted: number })
   );
 }
 
+const POSTUP_DO: Partial<Record<Kolo['druh'], string>> = {
+  boj: 'POSTUPUJÍ DO BOJŮ O POSTUP',
+  rozstrel: 'POSTUPUJÍ DO ROZSTŘELŮ',
+  semi: 'POSTUPUJÍ DO SEMIFINÁLE',
+  male: 'POSTUPUJÍ DO MALÉHO FINÁLE',
+  finale: 'POSTUPUJÍ DO FINÁLE',
+};
+
+/** Nadpis po kole: liga a 2. pokus kvalifikace název dalšího kola, vyřazovací formát kam se postupuje. */
+function titulPostupu(s: Soutez, dalsi: Kolo): string {
+  if (s.plan?.format === 'liga' || dalsi.druh === 'kval2') return dalsi.nazev;
+  return POSTUP_DO[dalsi.druh] ?? dalsi.nazev;
+}
+
 function PostupujiciPohled({ s, z, ted }: { s: Soutez; z: Zobrazeni; ted: number }) {
   const dalsi = dalsiKolo(s);
   if (!dalsi) return <Cekame s={s} z={z} ted={ted} />;
   const sl = slozeniKola(s, dalsi);
   const skupiny = sl.potrebujeLos ? [sl.kandidatiLosu] : sl.skupiny.length > 0 ? sl.skupiny : [sl.jednotky];
+  const kFigurinam = sl.ok && !sl.potrebujeLos && dalsi.druh !== 'kval2';
+  const podtitul = sl.potrebujeLos
+    ? 'SEMIFINÁLE SE BUDE LOSOVAT'
+    : kFigurinam
+      ? s.rezim === 'tymy' ? 'ROZDĚLENÍ TÝMŮ K FIGURÍNÁM' : 'ROZDĚLENÍ SOUTĚŽÍCÍCH K FIGURÍNÁM'
+      : undefined;
   return (
     <>
-      <Hlava s={s} titul={`POSTUPUJÍ: ${dalsi.nazev}`} podtitul={sl.potrebujeLos ? 'SEMIFINÁLE SE BUDE LOSOVAT' : z.postupKolo ? `PO KOLE ${z.postupKolo.nazev}` : undefined} ted={ted} />
+      <Hlava s={s} titul={titulPostupu(s, dalsi)} podtitul={podtitul} ted={ted} />
       <div class={`o-postup sloupcu-${Math.min(skupiny.length, 4)}`}>
         {skupiny.map((g, i) => (
           <section key={i} class="o-postup-skupina" style={{ animationDelay: `${i * 0.25}s` }}>
@@ -432,7 +453,7 @@ function PostupujiciPohled({ s, z, ted }: { s: Soutez; z: Zobrazeni; ted: number
             <ul>
               {g.map((id, j) => (
                 <li key={id} style={{ animationDelay: `${i * 0.25 + j * 0.08}s` }}>
-                  {sl.ok && !sl.potrebujeLos && dalsi.druh !== 'kval2' ? <Sanitka cislo={(j % 6) + 1} /> : <span class="o-cislo">{cislo(s, id)}</span>}
+                  {kFigurinam ? <Sanitka cislo={(j % 6) + 1} /> : <span class="o-cislo">{cislo(s, id)}</span>}
                   <span>{jmeno(s, id)}</span>
                 </li>
               ))}
@@ -441,6 +462,31 @@ function PostupujiciPohled({ s, z, ted }: { s: Soutez; z: Zobrazeni; ted: number
         ))}
       </div>
       {!sl.ok && !sl.potrebujeLos && <div class="o-poznamka">ČEKÁME NA ROZHODNUTÍ LEKTORA</div>}
+    </>
+  );
+}
+
+function RozstrelPohled({ s, z, ted }: { s: Soutez; z: Zobrazeni; ted: number }) {
+  const v = cerstvyVysledekRozstrelu(s, ted);
+  if (!v) return <Cekame s={s} z={z} ted={ted} />;
+  return (
+    <>
+      <Hlava s={s} titul="VÝSLEDEK ROZSTŘELU ZE SHODY" podtitul={v.kolo?.nazev} ted={ted} />
+      <div class="o-postup sloupcu-1 o-rozstrel" data-testid="o-vysledek-rozstrelu">
+        <section class="o-postup-skupina">
+          <ul>
+            {v.radky.map((r, j) => (
+              <li key={r.id} style={{ animationDelay: `${j * 0.15}s` }}>
+                <span class="o-cislo">{r.misto}.</span>
+                <span class="o-rozstrel-jmeno">{jmeno(s, r.id)}</span>
+                {r.celkem !== null && <span class="o-rozstrel-skore">{r.celkem} %</span>}
+                {r.dale && <span class="o-rozstrel-dale">{r.dale}</span>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
+      {v.znovuShoda && <div class="o-poznamka">ZNOVU SHODA, ROZHODNE LEKTOR</div>}
     </>
   );
 }
@@ -755,7 +801,7 @@ export function Obrazovka() {
       </div>
     );
   } else {
-    const z = urciZobrazeni(s);
+    const z = urciZobrazeni(s, ted);
     switch (z.rezim) {
       case 'uvod':
         obsah = <Uvod s={s} />;
@@ -786,6 +832,9 @@ export function Obrazovka() {
         break;
       case 'abeceda':
         obsah = <AbecedaPohled s={s} ted={ted} />;
+        break;
+      case 'shoda':
+        obsah = <RozstrelPohled s={s} z={z} ted={ted} />;
         break;
       default:
         obsah = <Cekame s={s} z={z} ted={ted} />;

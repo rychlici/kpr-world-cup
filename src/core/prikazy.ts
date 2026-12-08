@@ -827,6 +827,8 @@ export function potvrdRozstrel(s: Soutez, ctx: Ctx, rozjId: string): Vysledek {
       typ: 'rozstrel', skupinaPred: ucastnici, vysledek: skupiny, parametr: 'celkem',
       hodnoty: Object.fromEntries(ucastnici.map((id) => [id, { ...vysl[id].hodnoty }])), rozjizdkaId: rozjId, kdo: ctx.kdo, kdy: ctx.ted, poznamka: '',
     });
+    // Obrazovka (AUTOMATICKY) krátce ukáže, jak rozstřel dopadl.
+    k.obrazovka.vysledekShody = { shodaId: sh.id, krok: x.kroky.length - 1, kdy: ctx.ted };
     h.push({
       akce: skupiny.some((g) => g.length > 1) ? 'Rozstřel ze shody: znovu shoda' : 'Rozstřel ze shody rozhodl',
       objekt: ucastnici.map((id) => jmeno(k, id)).join(', '),

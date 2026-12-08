@@ -983,3 +983,28 @@ body.obrazovka.bez-kurzoru * {
   font-size: 44px;
   letter-spacing: 0.08em;
 }
+
+/* ---------- výsledek rozstřelu ze shody ---------- */
+.o-postup.o-rozstrel ul {
+  grid-template-columns: 1fr;
+}
+.o-postup.o-rozstrel li {
+  font-size: 52px;
+  padding: 14px 28px;
+}
+.o-postup-skupina li > span.o-rozstrel-jmeno {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.o-rozstrel-skore {
+  font-variant-numeric: tabular-nums;
+}
+.o-postup-skupina li > span.o-rozstrel-dale {
+  color: var(--limetka);
+  font-size: 0.7em;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  overflow: visible;
+}
