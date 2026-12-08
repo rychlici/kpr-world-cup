@@ -62,10 +62,9 @@ body.tisk {
   font-size: 10pt;
 }
 .l-rychlici {
-  font-family: var(--nadpis);
-  font-weight: 800;
-  letter-spacing: 0.3em;
-  font-size: 10pt;
+  height: 16mm;
+  width: auto;
+  display: block;
 }
 .l-varovani {
   border: 1px solid var(--varovani);
@@ -182,6 +181,12 @@ body.tisk {
   letter-spacing: 0.08em;
   text-align: center;
   line-height: 1.25;
+}
+.k-logo {
+  display: block;
+  width: 30mm;
+  height: auto;
+  margin: 3mm auto 0;
 }
 .k-wc span {
   display: block;

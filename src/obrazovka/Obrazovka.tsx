@@ -1,5 +1,6 @@
 // Veřejná obrazovka pro projektor. Nic neovládá, jen čte uložený stav soutěže.
 import { useEffect, useRef, useState } from 'preact/hooks';
+import logoBile from '../assets/logo-bile.png';
 import { formatCasu, stavCasovace } from '../core/casovac';
 import { figurina, KRATKY_NAZEV_POLE, NAZEV_REZIMU } from '../core/konstanty';
 import { aktivniKola, konecnePoradi, nazevSkupiny, poradiKola, rozjizdkyKola, slozeniKola, tabulkaLigy } from '../core/poradi';
@@ -206,7 +207,7 @@ function Uvod({ s }: { s: Soutez }) {
         )}
         {s.casStartu && <span>ZAČÁTEK {s.casStartu}</span>}
       </div>
-      <div class="o-rychlici">RYCHLÍCI</div>
+      <img class="o-rychlici" src={logoBile} alt="Rychlíci, kurzy první pomoci" />
     </div>
   );
 }

@@ -8,6 +8,7 @@ import * as db from '../data/db';
 import { obchod } from '../data/obchod';
 import { Ikona, potvrd } from '../ui/spolecne';
 import { oznam } from './akce';
+import logoBile from '../assets/logo-bile.png';
 
 export function Start({ rezim, onHotovo, onZpet }: { rezim: 'nova' | 'zkusebni' | 'prevzit' | null; onHotovo: () => void; onZpet: (() => void) | null }) {
   const [pruvodce, setPruvodce] = useState<'nova' | 'zkusebni' | 'prevzit' | null>(rezim);
@@ -22,7 +23,7 @@ export function Start({ rezim, onHotovo, onZpet }: { rezim: 'nova' | 'zkusebni' 
     <div class="uvod-stranka">
       <div class="logo">
         <h1>KPR WORLD CUP</h1>
-        <div class="pod">RYCHLÍCI</div>
+        <img class="pod" src={logoBile} alt="Rychlíci, kurzy první pomoci" />
       </div>
       <div class="karta sloupec">
         <button class="tl hlavni velke" onClick={() => setPruvodce('nova')} data-testid="nova-soutez">

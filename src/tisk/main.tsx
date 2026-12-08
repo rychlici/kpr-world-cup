@@ -3,6 +3,8 @@ import { useEffect, useState } from 'preact/hooks';
 import '../ui/pisma';
 import '../styles/zaklad.css';
 import '../styles/tisk.css';
+import logoBile from '../assets/logo-bile.png';
+import logoModre from '../assets/logo-modre.png';
 import { KRATKY_NAZEV_POLE, NAZEV_FORMATU, NAZEV_REZIMU } from '../core/konstanty';
 import { aktivniKola, konecnePoradi, poradiKola, rozjizdkyKola, tabulkaLigy } from '../core/poradi';
 import type { Kolo, Soutez } from '../core/types';
@@ -49,7 +51,7 @@ function Listina({ s }: { s: Soutez }) {
             {s.rezim === 'tymy' ? 'Týmy' : 'Jednotlivci'}: {s.jednotky.length}. Formát: {s.plan ? NAZEV_FORMATU[s.plan.format] : 'nepotvrzen'}. Lektoři: {s.lektori.filter(Boolean).join(', ')}.
           </p>
         </div>
-        <div class="l-rychlici">RYCHLÍCI</div>
+        <img class="l-rychlici" src={logoModre} alt="Rychlíci, kurzy první pomoci" />
       </header>
 
       {!s.ukonceno && <p class="l-varovani">Soutěž ještě není ukončená. Pořadí je průběžné.</p>}
@@ -200,8 +202,7 @@ function KartyTymu({ s, seznam }: { s: Soutez; seznam: SeznamUcastniku }) {
               <div class="k-wc">
                 <span />
                 KPR WORLD CUP
-                <br />
-                RYCHLÍCI
+                <img class="k-logo" src={logoBile} alt="Rychlíci, kurzy první pomoci" />
               </div>
             </div>
             <div class="k-telo">
@@ -223,7 +224,7 @@ function KartyTymu({ s, seznam }: { s: Soutez; seznam: SeznamUcastniku }) {
                 ))}
               </div>
               <p class="k-tip">
-                <b>Číslo týmu si pamatujte.</b> Podle něj vás volá lektor a hledáte se na obrazovce. V týmu se střídejte každé dvě minuty.
+                <b>Číslo týmu si pamatujte.</b> Podle něj vás volá lektor a hledáte se na obrazovce. Kdy se vystřídáte, je na vás. Výměnu dělejte rychle.
               </p>
             </div>
           </section>
@@ -250,7 +251,7 @@ function SeznamLidi({ s, seznam }: { s: Soutez; seznam: SeznamUcastniku }) {
             {s.nazev}. {lidi.length} lidí, {s.jednotky.length} týmů.
           </p>
         </div>
-        <div class="l-rychlici">RYCHLÍCI</div>
+        <img class="l-rychlici" src={logoModre} alt="Rychlíci, kurzy první pomoci" />
       </header>
       <div class="s-abeceda" data-testid="seznam-abeceda">
         {lidi.map((u) => (

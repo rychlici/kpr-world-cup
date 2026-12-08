@@ -25,6 +25,8 @@ function pismo(rodina: string, vaha: number): string {
 const PISMA = [pismo('saira', 700), pismo('saira', 800), pismo('rubik', 400), pismo('rubik', 500), pismo('rubik', 700)].join('\n');
 
 const SANITKA = `data:image/svg+xml;base64,${readFileSync(resolve(KOREN, 'src/assets/sanitka.svg')).toString('base64')}`;
+const LOGO = `data:image/png;base64,${readFileSync(resolve(KOREN, 'src/assets/logo-bile.png')).toString('base64')}`;
+const logo = (trida: string) => `<img class="${trida}" src="${LOGO}" alt="Rychlíci, kurzy první pomoci">`;
 const sanitka = (vyska: string) => `<img class="sanitka" src="${SANITKA}" style="height:${vyska}" alt="">`;
 
 const barva = (n: number) => FIGURINY[n - 1].barva;
@@ -45,10 +47,11 @@ b, strong { font-weight:700; }
 .hlava { background:var(--modra); color:#fff; padding:6mm 12mm; display:flex; align-items:center; justify-content:space-between; }
 .hlava .znacka { display:flex; align-items:center; gap:3.5mm; font-family:Saira; font-weight:800; font-size:19pt; }
 .hlava .znacka::before { content:''; width:2.2mm; height:8.5mm; background:var(--limetka); }
-.hlava .rych { font-family:Saira; font-weight:800; font-size:12pt; letter-spacing:.06em; }
+.hlava .rych { height:11mm; width:auto; display:block; }
 .hlava.velka { padding:9mm 12mm 7mm; display:block; }
 .hlava.velka .radek { display:flex; justify-content:space-between; align-items:center; }
 .hlava.velka .znacka { font-size:30pt; }
+.hlava.velka .rych { height:15mm; }
 .hlava.velka .znacka::before { display:none; }
 .stitek { display:inline-block; margin-top:4mm; background:var(--limetka); color:var(--modra); font-family:Saira; font-weight:800; font-size:11.5pt; letter-spacing:.05em; padding:1.6mm 4mm; text-transform:uppercase; }
 .obsah { padding:6mm 12mm 18mm; }
@@ -92,9 +95,9 @@ function dokument(nazev: string, telo: string, extraCss = '', naSirku = false): 
 }
 
 const hlava = (podtitul = '') =>
-  `<div class="hlava"><div class="znacka">KPR WORLD CUP${podtitul ? `<span style="font-size:11pt;letter-spacing:.06em;color:var(--limetka);margin-left:3mm">${podtitul}</span>` : ''}</div><div class="rych">RYCHLÍCI</div></div>`;
+  `<div class="hlava"><div class="znacka">KPR WORLD CUP${podtitul ? `<span style="font-size:11pt;letter-spacing:.06em;color:var(--limetka);margin-left:3mm">${podtitul}</span>` : ''}</div>${logo('rych')}</div>`;
 const velkaHlava = (stitek: string) =>
-  `<div class="hlava velka"><div class="radek"><div class="znacka">KPR WORLD CUP</div><div class="rych">RYCHLÍCI</div></div><div class="stitek">${stitek}</div></div>`;
+  `<div class="hlava velka"><div class="radek"><div class="znacka">KPR WORLD CUP</div>${logo('rych')}</div><div class="stitek">${stitek}</div></div>`;
 const pata = (text: string, strana?: number) =>
   `<div class="pata"><span>${text}${strana ? ` · strana ${strana}` : ''}</span><b>rychlici.cz</b></div>`;
 const sekce = (c: number | string, nazev: string) => `<h2 class="sekce"><span class="c">${c}</span>${nazev}</h2>`;
@@ -137,6 +140,7 @@ function kartyTymu(): string {
   .pas .cislo { font-family:Saira; font-weight:800; font-size:86pt; line-height:1; }
   .pas .cislo.prazdne { width:32mm; height:34mm; border-bottom:.8mm solid var(--limetka); }
   .pas .wc { font-family:Saira; font-weight:800; font-size:8.5pt; letter-spacing:.08em; text-align:center; line-height:1.25; }
+  .pas .wc .wc-logo { display:block; width:30mm; height:auto; margin:3mm auto 0; }
   .pas .wc span { display:block; width:10mm; height:1mm; background:var(--limetka); margin:0 auto 2mm; }
   .telo { flex:1; display:flex; flex-direction:column; }
   .telo h3 { font-size:9pt; letter-spacing:.06em; margin-bottom:1.5mm; }
@@ -148,13 +152,13 @@ function kartyTymu(): string {
   .vysl div i { font-style:normal; font-family:Rubik; font-weight:400; font-size:9pt; text-align:right; color:#8a93a8; }
   .tip { margin-top:auto; font-size:8.5pt; padding-top:3mm; }`;
   const karta = (n: number | null) => `<div class="karta">${n === null || n % 2 === 0 ? '<span class="strih">zde rozstřihněte</span>' : ''}
-    <div class="pas"><div class="tym">TÝM</div>${n === null ? '<div class="cislo prazdne"></div>' : `<div class="cislo">${n}</div>`}<div class="wc"><span></span>KPR WORLD CUP<br>RYCHLÍCI</div></div>
+    <div class="pas"><div class="tym">TÝM</div>${n === null ? '<div class="cislo prazdne"></div>' : `<div class="cislo">${n}</div>`}<div class="wc"><span></span>KPR WORLD CUP${logo('wc-logo')}</div></div>
     <div class="telo">
       <h3>Název týmu</h3><div class="nazevpole"></div>
       <h3>Členové týmu</h3>
       ${[1, 2, 3, 4, 5].map((i) => `<div class="clen"><span>${i}</span></div>`).join('')}
       <div class="vysl">${['Kvalifikace', 'Boj o postup', 'Rozstřel', 'Semifinále', 'Finále'].map((x) => `<div>${x}<i>%</i></div>`).join('')}</div>
-      <div class="tip"><b>Číslo týmu si pamatujte.</b> Podle něj vás volá lektor a hledáte se na obrazovce. V týmu se střídejte každé dvě minuty, střídejte se rychle.</div>
+      <div class="tip"><b>Číslo týmu si pamatujte.</b> Podle něj vás volá lektor a hledáte se na obrazovce. Kdy se vystřídáte, je na vás. Výměnu dělejte rychle.</div>
     </div></div>`;
   const strany: string[] = [];
   for (let n = 1; n <= 24; n += 2) strany.push(`<section class="strana">${karta(n)}${karta(n + 1)}</section>`);
@@ -215,7 +219,6 @@ function pravidla(): string {
       <li>Střídejte se rychle, každá pauza snižuje skóre.</li>
       <li>Když vás bolí záda nebo kolena, řekněte to lektorovi.</li>
     </ul><ul class="odr">
-      <li>V týmu se střídejte každé dvě minuty.</li>
       <li>Sledujte obrazovku, nástup hlásí lektor.</li>
       <li>Fandit ostatním je povolené i vítané.</li>
     </ul></div>
@@ -263,7 +266,7 @@ function provozni(): string {
     </div>
     <p style="margin-top:2.5mm"><b>Figuríny připojujte postupně v pořadí 1 až 6.</b> Jako první připojte figurínu 1, pak 2, 3 a dál. Jen tak čísla v QCPR sedí s cedulemi a s obrazovkou.</p>
     ${sekce(4, 'Úvod a ukázka')}
-    <p>Ukažte čtyři hodnocené parametry: hloubku 5 až 6 cm, frekvenci 100 až 120 za minutu, úplné uvolnění a ruce ve středu hrudníku. Předveďte rychlé střídání v týmu po dvou minutách. Řekněte nahlas, že kdo nemůže klečet nebo má potíže se zády, může fandit nebo zapisovat bez ztráty bodů pro tým. Připomeňte, že soutěž hodnotí jen stlačování hrudníku. Skutečná pomoc začíná bezpečností a voláním 155, celý postup podle ERC Guidelines 2025 trénujeme na kurzu.</p>
+    <p>Ukažte čtyři hodnocené parametry: hloubku 5 až 6 cm, frekvenci 100 až 120 za minutu, úplné uvolnění a ruce ve středu hrudníku. Předveďte rychlé střídání v týmu. Kdy se kdo vystřídá, je na týmu. Řekněte nahlas, že kdo nemůže klečet nebo má potíže se zády, může fandit nebo zapisovat bez ztráty bodů pro tým. Připomeňte, že soutěž hodnotí jen stlačování hrudníku. Skutečná pomoc začíná bezpečností a voláním 155, celý postup podle ERC Guidelines 2025 trénujeme na kurzu.</p>
   </div>${pata('KPR WORLD CUP · Provozní pravidla pro lektory', 1)}</section>`;
   const s2 = `<section class="strana">${hlava()}<div class="obsah">
     ${sekce(5, 'Průběh každé rozjížďky')}

@@ -193,11 +193,8 @@ body.obrazovka.bez-kurzoru * {
 .o-rychlici {
   position: absolute;
   bottom: 0;
-  font-family: var(--nadpis);
-  font-weight: 800;
-  font-size: 32px;
-  letter-spacing: 0.4em;
-  opacity: 0.7;
+  height: 110px;
+  width: auto;
 }
 .o-velky-text {
   font-family: var(--nadpis);
