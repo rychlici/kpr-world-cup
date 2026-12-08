@@ -55,8 +55,7 @@ export function odehrajKolo(sim: Sim, kolo: Kolo, skore: FunkceSkore) {
   }
   const k = sim.s.kola.find((x) => x.id === kolo.id)!;
   for (const r of sim.s.rozjizdky.filter((x) => x.koloId === k.id && x.typ !== 'shoda')) {
-    if (r.rezimQcpr === 'hra') spust(sim, (s, c) => P.spustCasovac(s, c, r.id, null));
-    else for (const o of r.obsazeni) spust(sim, (s, c) => P.spustCasovac(s, c, r.id, o.figurina));
+    spust(sim, (s, c) => P.vyvolejRozjizdku(s, c, r.id));
     sim.h.posun(r.delka * 60000 + 4000);
     for (const p of sim.s.pokusy.filter((x) => x.rozjizdkaId === r.id && x.stav === 'nezadano')) {
       spust(sim, (s, c) => P.ulozAZverejni(s, c, p.id, skore(p.jednotkaId, k, sim)));

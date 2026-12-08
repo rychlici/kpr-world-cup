@@ -1,5 +1,5 @@
 // Skluz: porovnání skutečného průběhu s plánem, měření přechodů a návrh úprav.
-import { casyRozjizdky, stavCasovace, casovaceRozjizdky } from './casovac';
+import { casyRozjizdky, stavRozjizdky } from './casovac';
 import { moznostiDelky, rucneDelky } from './planovac';
 import { aktivniKola, rozjizdkyKola } from './poradi';
 import type { Kolo, Soutez } from './types';
@@ -54,7 +54,7 @@ export function casovaOsa(s: Soutez): KrokCasu[] {
       for (let i = 0; i < planovanychRozjizdek(s, k); i++) out.push({ koloId: k.id, nazev: k.nazev, delka: k.delka, zacatek: null, konec: null });
     } else {
       for (const r of rozjizdkyKola(s, k.id).sort((a, b) => a.cislo - b.cislo)) {
-        const c = casyRozjizdky(r);
+        const c = casyRozjizdky(s, r);
         out.push({ koloId: k.id, nazev: r.nazev, delka: r.delka, zacatek: c.zacatek, konec: c.konec });
       }
     }
@@ -128,7 +128,7 @@ export function spocitejSkluz(s: Soutez, ted: number): Skluz {
     const dalsi = aktivniKola(s).filter((k) => {
       if (k.stav === 'uzavreno') return false;
       const rozj = rozjizdkyKola(s, k.id);
-      return rozj.every((r) => casovaceRozjizdky(r).length === 0);
+      return rozj.every((r) => stavRozjizdky(s, r) === 'PRIPRAVENO');
     });
     const poradiZkraceni = [...dalsi].sort((a, b) => (a.rezimQcpr === b.rezimQcpr ? 0 : a.rezimQcpr === 'hra' ? -1 : 1));
     for (const k of poradiZkraceni) {
@@ -177,7 +177,7 @@ export function spocitejSkluz(s: Soutez, ted: number): Skluz {
   const kPrid = volno - REZERVA_PRODLOUZENI;
   if (kPrid > 0) {
     const dalsi = aktivniKola(s)
-      .filter((k) => k.stav !== 'uzavreno' && k.rezimQcpr === 'hra' && rozjizdkyKola(s, k.id).every((r) => casovaceRozjizdky(r).length === 0))
+      .filter((k) => k.stav !== 'uzavreno' && k.rezimQcpr === 'hra' && rozjizdkyKola(s, k.id).every((r) => stavRozjizdky(s, r) === 'PRIPRAVENO'))
       .reverse();
     const mozne = rucneDelky(n.delkyHra);
     for (const k of dalsi) {
@@ -206,15 +206,4 @@ export function spocitejSkluz(s: Soutez, ted: number): Skluz {
     navrh,
     navrhStaci: usetreno >= pres,
   };
-}
-
-/** Pro časovač ve stavovém řádku: kolik zbývá v běžící rozjížďce. */
-export function bezici(s: Soutez, ted: number) {
-  for (const r of s.rozjizdky) {
-    for (const c of casovaceRozjizdky(r)) {
-      const st = stavCasovace(c, r.delka, ted);
-      if (st.stav === 'bezi' || st.stav === 'odpocet') return r;
-    }
-  }
-  return null;
 }

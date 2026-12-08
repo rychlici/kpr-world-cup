@@ -1,4 +1,4 @@
-import type { DruhKola, Format, Nastaveni, Pole, RezimQcpr } from './types';
+import type { DruhKola, Format, Nastaveni, Pole, RezimQcpr, Rozjizdka } from './types';
 
 export const FIGURINY = [
   { cislo: 1, nazev: 'RŮŽOVÁ', barva: '#e81685' },
@@ -72,7 +72,6 @@ export const vychoziNastaveni = (): Nastaveni => ({
     hra: { hloubka: true, uvolneni: true, frekvence: true, poloha: true },
   },
   semifinaleZpusob: 'los',
-  zvuk: true,
 });
 
 export const BRAND = {
@@ -80,3 +79,21 @@ export const BRAND = {
   limetka: '#dcef24',
   seda: '#f8f9f9',
 };
+
+/** „1 až 3“, „1 a 2“, „1, 2 a 5“. */
+export function seznamFigurin(cisla: number[]): string {
+  const c = [...cisla].sort((a, b) => a - b);
+  if (c.length >= 3 && c[c.length - 1] - c[0] === c.length - 1) return `${c[0]} až ${c[c.length - 1]}`;
+  if (c.length <= 1) return c.join('');
+  return `${c.slice(0, -1).join(', ')} a ${c[c.length - 1]}`;
+}
+
+/** Pokyn pro QCPR, když rozjížďka nevyužije všech 6 figurín. Null, když běží všech 6. */
+export function pokynFigurin(r: Pick<Rozjizdka, 'obsazeni'>): string | null {
+  const pouzite = [...new Set(r.obsazeni.map((o) => o.figurina))];
+  const volne = [1, 2, 3, 4, 5, 6].filter((f) => !pouzite.includes(f));
+  if (volne.length === 0 || pouzite.length === 0) return null;
+  const a = pouzite.length === 1 ? `Tato rozjížďka: figurína ${seznamFigurin(pouzite)}.` : `Tato rozjížďka: figuríny ${seznamFigurin(pouzite)}.`;
+  const b = volne.length === 1 ? `Figurína ${seznamFigurin(volne)} se nepoužívá, nechte ji připojenou.` : `Figuríny ${seznamFigurin(volne)} se nepoužívají, nechte je připojené.`;
+  return `${a} ${b}`;
+}

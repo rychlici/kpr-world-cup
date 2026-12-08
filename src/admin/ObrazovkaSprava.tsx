@@ -20,7 +20,7 @@ export function ObrazovkaSekce() {
   const o = useObchod();
   const s = o.soutez!;
   const ted = useTed(1000);
-  const z = urciZobrazeni(s, ted);
+  const z = urciZobrazeni(s);
   const st = stavObrazovky(ted, s.id, s.rev);
   const pocetOdhaleni = Math.min(6, konecnePoradi(s).length);
   const ram = useRef<HTMLDivElement>(null);

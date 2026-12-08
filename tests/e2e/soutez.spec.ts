@@ -10,7 +10,7 @@ test('celá soutěž ve dvou oknech: zápis je na obrazovce do 1 s, vyhlášení
   await expect(obr.locator('[data-rezim="uvod"]')).toBeVisible();
   await snimek(obr, `${info.project.name}-1-uvod`);
 
-  // První kolo: příprava, kontrola figurín, vyvolání, start a zápis.
+  // První kolo: příprava, kontrola figurín, vyvolání a zápis.
   await page.getByTestId('pripravit-kolo').click();
   await page.getByTestId('kontrola-figurin').click();
   const prvni = page.locator('.rozjizdka').first();
@@ -23,9 +23,9 @@ test('celá soutěž ve dvou oknech: zápis je na obrazovce do 1 s, vyhlášení
   await sekce(page, 'kolo');
   await expect(obr.getByTestId('o-figurina-1')).toContainText('1. Jana');
   await expect(prvni.getByTestId('figurina-1')).toContainText('1. Jana');
-  const start = prvni.getByTestId('start').or(prvni.getByTestId('start-1'));
-  await start.first().click();
-  await obr.waitForTimeout(3500);
+  // Start a čas jen v QCPR: v aplikaci žádné tlačítko Start, obrazovka ukáže jen PROBÍHÁ.
+  await expect(prvni.getByTestId('start')).toHaveCount(0);
+  await expect(obr.getByTestId('o-probiha')).toContainText('ČAS MĚŘÍ QCPR');
   await snimek(obr, `${info.project.name}-2-rozjizdka`);
 
   const t0 = Date.now();

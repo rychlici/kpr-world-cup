@@ -1,5 +1,5 @@
 // Co ukazuje veřejná obrazovka. Režim AUTOMATICKY sleduje aktuální kolo.
-import { stavRozjizdky } from './casovac';
+import { rozjizdkaHotova, stavRozjizdky } from './casovac';
 import { aktivniKola, slozeniKola } from './poradi';
 import type { Kolo, Rozjizdka, RezimObrazovky, Soutez } from './types';
 
@@ -28,24 +28,21 @@ export const NAZEV_REZIMU_OBRAZOVKY: Record<RezimObrazovky, string> = {
   abeceda: 'JMÉNA PODLE ABECEDY',
 };
 
-/** Rozjížďka je hotová, když jsou všechny pokusy zveřejněné nebo neplatné. */
-export function rozjizdkaHotova(s: Soutez, r: Rozjizdka): boolean {
-  const p = s.pokusy.filter((x) => x.rozjizdkaId === r.id);
-  return p.length > 0 && p.every((x) => x.stav === 'zverejneno' || x.stav === 'neplatny');
-}
+export { rozjizdkaHotova };
 
-export function aktualniRozjizdky(s: Soutez, ted: number): { aktualni: Rozjizdka | null; naRade: Rozjizdka | null } {
-  const otevrene = s.rozjizdky.filter((r) => r.vyvolano !== null && !rozjizdkaHotova(s, r));
-  const bezici = otevrene.filter((r) => stavRozjizdky(r, ted) !== 'PRIPRAVENO').sort((a, b) => (a.vyvolano ?? 0) - (b.vyvolano ?? 0));
-  const cekajici = otevrene.filter((r) => stavRozjizdky(r, ted) === 'PRIPRAVENO').sort((a, b) => (a.vyvolano ?? 0) - (b.vyvolano ?? 0));
+export function aktualniRozjizdky(s: Soutez): { aktualni: Rozjizdka | null; naRade: Rozjizdka | null } {
+  // Vyvolaná rozjížďka běží, dokud nejsou zveřejněné všechny výsledky. Čas měří QCPR.
+  const otevrene = s.rozjizdky
+    .filter((r) => r.vyvolano !== null && stavRozjizdky(s, r) !== 'DOKONCENO')
+    .sort((a, b) => (a.vyvolano ?? 0) - (b.vyvolano ?? 0));
   // Ručně vyvolaná rozjížďka má přednost: dokud není hotová, nebo když ji lektor vyvolal až po posledním zveřejnění.
   const v = s.obrazovka.vyvolana;
   const vr = v ? s.rozjizdky.find((r) => r.id === v.rozjizdkaId) ?? null : null;
   const koloVr = vr ? s.kola.find((k) => k.id === vr.koloId) : null;
   const posledniZverejneni = vr ? Math.max(0, ...s.pokusy.filter((p) => p.rozjizdkaId === vr.id).map((p) => p.zverejneno ?? 0)) : 0;
   const preferovana = vr && koloVr?.stav === 'pripraveno' && (!rozjizdkaHotova(s, vr) || v!.kdy > posledniZverejneni) ? vr : null;
-  const aktualni = preferovana ?? bezici[0] ?? cekajici[0] ?? null;
-  const naRade = cekajici.find((r) => r.id !== aktualni?.id) ?? null;
+  const aktualni = preferovana ?? otevrene[0] ?? null;
+  const naRade = otevrene.find((r) => r.id !== aktualni?.id && (r.vyvolano ?? 0) > (aktualni?.vyvolano ?? 0)) ?? null;
   return { aktualni, naRade };
 }
 
@@ -77,8 +74,8 @@ export function hranicePostupu(s: Soutez, k: Kolo): number | null {
   return null;
 }
 
-export function urciZobrazeni(s: Soutez, ted: number): Zobrazeni {
-  const { aktualni, naRade } = aktualniRozjizdky(s, ted);
+export function urciZobrazeni(s: Soutez): Zobrazeni {
+  const { aktualni, naRade } = aktualniRozjizdky(s);
   const kolo = aktualniKolo(s);
   const posledni = posledniUzavreneKolo(s);
   const vysledkoveKolo = kolo ?? posledni;

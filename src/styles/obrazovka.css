@@ -298,69 +298,6 @@ body.obrazovka.bez-kurzoru * {
   background: transparent;
 }
 
-/* ---------- časomíra ---------- */
-.o-cas {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  line-height: 1;
-  font-family: var(--nadpis);
-  font-weight: 800;
-}
-.o-cas-cislo {
-  font-size: 72px;
-  font-variant-numeric: tabular-nums;
-}
-.o-cas-stav {
-  font-size: 22px;
-  letter-spacing: 0.12em;
-  margin-top: 6px;
-  opacity: 0.9;
-}
-.o-cas.velka .o-cas-cislo {
-  font-size: 250px;
-  letter-spacing: -0.01em;
-}
-.o-cas.velka .o-cas-stav {
-  font-size: 40px;
-  margin-top: 8px;
-}
-.o-cas.odpocet .o-cas-cislo {
-  color: var(--limetka);
-  animation: o-odpocet 1s ease-out;
-}
-@keyframes o-odpocet {
-  from {
-    transform: scale(1.6);
-    opacity: 0.2;
-  }
-  to {
-    transform: none;
-    opacity: 1;
-  }
-}
-.o-cas.pauza .o-cas-cislo {
-  opacity: 0.5;
-}
-.o-cas.pauza .o-cas-stav {
-  color: var(--limetka);
-}
-.o-cas.posledni .o-cas-cislo {
-  color: var(--limetka);
-}
-.o-cas.dobehl .o-cas-cislo {
-  color: var(--limetka);
-  animation: o-blik 1s steps(2, start) 3;
-}
-.o-cas.pripraveno {
-  opacity: 0.7;
-}
-@keyframes o-blik {
-  to {
-    visibility: hidden;
-  }
-}
-
 /* ---------- rozjížďka ---------- */
 .o-rozjizdka {
   flex: 1;
@@ -472,12 +409,6 @@ body.obrazovka.bez-kurzoru * {
   background: rgba(0, 0, 0, 0.3);
   padding: 8px 14px;
   border-radius: 6px;
-}
-.o-dlazdice .o-cas {
-  align-items: flex-end;
-}
-.o-dlazdice .o-cas-cislo {
-  font-size: 84px;
 }
 
 .o-na-rade {
@@ -1025,4 +956,30 @@ body.obrazovka.bez-kurzoru * {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* ---------- probíhá, čas měří QCPR ---------- */
+.o-probiha {
+  display: flex;
+  align-items: baseline;
+  gap: 24px;
+  font-family: var(--nadpis);
+  font-weight: 800;
+  line-height: 1;
+  padding: 18px 40px;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: var(--radius);
+}
+.o-probiha-titul {
+  font-size: 72px;
+  color: var(--limetka);
+  letter-spacing: 0.04em;
+}
+.o-probiha-tecka {
+  font-size: 56px;
+  opacity: 0.6;
+}
+.o-probiha-text {
+  font-size: 44px;
+  letter-spacing: 0.08em;
 }

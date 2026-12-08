@@ -453,17 +453,6 @@ table.tab th.cislo {
   background: var(--chyba-pozadi);
   color: var(--chyba);
 }
-.casovac-velky {
-  font-family: var(--nadpis);
-  font-weight: 800;
-  font-size: 30px;
-  font-variant-numeric: tabular-nums;
-  min-width: 90px;
-  text-align: center;
-}
-.casovac-velky.dobehl {
-  color: var(--chyba);
-}
 .figuriny {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
@@ -486,14 +475,6 @@ table.tab th.cislo {
 .fkarta.vybrano {
   outline: 3px solid var(--limetka);
   outline-offset: 1px;
-}
-.fkarta.dobehl {
-  animation: blikani 1s steps(2) infinite;
-}
-@keyframes blikani {
-  50% {
-    border-color: var(--modra);
-  }
 }
 .fkarta-hlava {
   background: var(--fb);
@@ -536,15 +517,6 @@ table.tab th.cislo {
   font-family: var(--nadpis);
   font-weight: 800;
   font-size: 20px;
-}
-.dobehl-upozorneni {
-  background: var(--chyba);
-  color: var(--bila);
-  font-family: var(--nadpis);
-  font-weight: 800;
-  padding: 2px 6px;
-  text-align: center;
-  text-transform: uppercase;
 }
 
 /* ---------- zápis ---------- */

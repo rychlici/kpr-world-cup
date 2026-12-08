@@ -1,5 +1,6 @@
 import { DELKY_QCPR, KRATKY_NAZEV_POLE, NAZEV_FORMATU, NAZEV_REZIMU } from '../core/konstanty';
 import { celkemSRezervou, kolikKolNavic, naplanuj, rucneDelky, vychoziVolby } from '../core/planovac';
+import { stavRozjizdky } from '../core/casovac';
 import { aktivniKola, rozjizdkyKola } from '../core/poradi';
 import * as P from '../core/prikazy';
 import { REZERVA_PRODLOUZENI, spocitejSkluz } from '../core/skluz';
@@ -414,7 +415,7 @@ function PotvrzenyPlan({ s, onSekce }: { s: Soutez; onSekce: (x: Sekce) => void 
   const akceKola = (r: RadekPlanu) => {
     const k = s.kola.find((x) => x.id === r.id)!;
     if (k.stav === 'uzavreno') return <span class="stav DOKONCENO">uzavřeno</span>;
-    const bezi = rozjizdkyKola(s, k.id).some((x) => x.casovac || Object.keys(x.casovace).length > 0);
+    const bezi = rozjizdkyKola(s, k.id).some((x) => stavRozjizdky(s, x) !== 'PRIPRAVENO');
     if (bezi) return <span class="stav PROBIHA">probíhá</span>;
     const mozne = rucneDelky(k.rezimQcpr === 'trenink' ? s.nastaveni.delkyTrenink : s.nastaveni.delkyHra);
     return (
@@ -627,10 +628,6 @@ function Nastaveni({ s }: { s: Soutez }) {
           <b> Náhodný los:</b> postupující se do dvou semifinále rozlosují náhodně, bez ohledu na skóre.
           <b> Podle pořadí (hadem):</b> nejlepší z kvalifikace se rozdělí rovnoměrně: 1. do prvního semifinále, 2. do druhého, 3. do druhého, 4. do prvního a tak dál. Silní se tak nepotkají hned v jednom semifinále.
         </p>
-        <label class="radek">
-          <input type="checkbox" checked={s.nastaveni.zvuk} onChange={() => zmen({ zvuk: !s.nastaveni.zvuk })} />
-          Zvuk na konci pokusu (jen v administraci)
-        </label>
       </div>
     </details>
   );

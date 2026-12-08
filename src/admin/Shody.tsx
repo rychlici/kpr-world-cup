@@ -18,10 +18,9 @@ const DUVOD: Record<string, string> = {
   nasazeni: 'Shoda ovlivní nasazení.',
 };
 
-export function KartaShody({ s, o, ted, vybrany, onVyber }: {
+export function KartaShody({ s, o, vybrany, onVyber }: {
   s: Soutez;
   o: OtevrenaShoda;
-  ted: number;
   vybrany: string | null;
   onVyber: (pokusId: string) => void;
 }) {
@@ -165,7 +164,7 @@ export function KartaShody({ s, o, ted, vybrany, onVyber }: {
               <span class="delka">1 MINUTA</span>
             </div>
             {[rozstrel, ...opakovani].map((r) => (
-              <KartaRozjizdky key={r.id} s={s} r={r} ted={ted} vybrany={vybrany} onVyber={onVyber} blokovatStart={false} />
+              <KartaRozjizdky key={r.id} s={s} r={r} vybrany={vybrany} onVyber={onVyber} blokovatVyvolani={false} />
             ))}
             <button
               class="tl hlavni"

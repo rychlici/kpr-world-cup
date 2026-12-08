@@ -1,14 +1,13 @@
 // Veřejná obrazovka pro projektor. Nic neovládá, jen čte uložený stav soutěže.
 import { useEffect, useRef, useState } from 'preact/hooks';
 import logoBile from '../assets/logo-bile.png';
-import { formatCasu, stavCasovace } from '../core/casovac';
 import { figurina, KRATKY_NAZEV_POLE, NAZEV_REZIMU } from '../core/konstanty';
 import { aktivniKola, konecnePoradi, nazevSkupiny, poradiKola, rozjizdkyKola, slozeniKola, tabulkaLigy } from '../core/poradi';
 import { hodnotyProShodu } from '../core/prikazy';
 import { casovaOsa } from '../core/skluz';
-import type { Casovac, Rozjizdka, Soutez } from '../core/types';
+import type { Rozjizdka, Soutez } from '../core/types';
 import { POLE } from '../core/types';
-import { dalsiKolo, hranicePostupu, urciZobrazeni, type Zobrazeni } from '../core/zobrazeni';
+import { dalsiKolo, hranicePostupu, rozjizdkaHotova, urciZobrazeni, type Zobrazeni } from '../core/zobrazeni';
 import * as db from '../data/db';
 import { posli, poslouchej } from '../data/sync';
 import { hodiny, pricistMinuty, useTed } from '../ui/spolecne';
@@ -157,31 +156,13 @@ function Hlava({ s, titul, podtitul, ted }: { s: Soutez; titul: string; podtitul
   );
 }
 
-function Casomira({ c, delka, ted, velka = false }: { c: Casovac | null | undefined; delka: number; ted: number; velka?: boolean }) {
-  if (!c) {
-    return (
-      <div class={`o-cas pripraveno ${velka ? 'velka' : ''}`}>
-        <span class="o-cas-cislo">{formatCasu(delka * 60000)}</span>
-        <span class="o-cas-stav">PŘIPRAVTE SE</span>
-      </div>
-    );
-  }
-  const st = stavCasovace(c, delka, ted);
-  if (st.stav === 'odpocet') {
-    return (
-      <div class={`o-cas odpocet ${velka ? 'velka' : ''}`}>
-        <span class="o-cas-cislo" key={st.odpocet}>
-          {st.odpocet}
-        </span>
-        <span class="o-cas-stav">POZOR, START</span>
-      </div>
-    );
-  }
-  const posledni = st.stav === 'bezi' && st.zbyvaMs <= 10000;
+/** Během rozjížďky: čas běží jen v QCPR, aplikace ho nezobrazuje. */
+function Probiha() {
   return (
-    <div class={`o-cas ${st.stav} ${posledni ? 'posledni' : ''} ${velka ? 'velka' : ''}`}>
-      <span class="o-cas-cislo">{st.stav === 'dobehl' ? '0:00' : formatCasu(st.zbyvaMs)}</span>
-      <span class="o-cas-stav">{st.stav === 'pauza' ? 'PAUZA' : st.stav === 'dobehl' ? 'KONEC' : 'PROBÍHÁ'}</span>
+    <div class="o-probiha" data-testid="o-probiha">
+      <span class="o-probiha-titul">PROBÍHÁ</span>
+      <span class="o-probiha-tecka">·</span>
+      <span class="o-probiha-text">ČAS MĚŘÍ QCPR</span>
     </div>
   );
 }
@@ -255,7 +236,7 @@ function PlanSouteze({ s, ted }: { s: Soutez; ted: number }) {
   );
 }
 
-function Dlazdice({ s, r, n, ted }: { s: Soutez; r: Rozjizdka; n: number; ted: number }) {
+function Dlazdice({ s, r, n }: { s: Soutez; r: Rozjizdka; n: number }) {
   const ob = r.obsazeni.find((o) => o.figurina === n);
   const f = figurina(n);
   if (!ob) {
@@ -287,8 +268,6 @@ function Dlazdice({ s, r, n, ted }: { s: Soutez; r: Rozjizdka; n: number; ted: n
           </span>
         ) : pokus?.stav === 'neplatny' ? (
           <span class="o-dl-neplatny">POKUS SE OPAKUJE</span>
-        ) : r.rezimQcpr === 'trenink' ? (
-          <Casomira c={r.casovace[String(n)]} delka={r.delka} ted={ted} />
         ) : null}
       </div>
     </div>
@@ -305,14 +284,14 @@ function RozjizdkaPohled({ s, z, ted }: { s: Soutez; z: Zobrazeni; ted: number }
     <>
       <Hlava s={s} titul={titul} podtitul={podtitul} ted={ted} />
       <div class={`o-rozjizdka ${r.rezimQcpr}`}>
-        {r.rezimQcpr === 'hra' && (
+        {!rozjizdkaHotova(s, r) && (
           <div class="o-spolecny-cas">
-            <Casomira c={r.casovac} delka={r.delka} ted={ted} velka />
+            <Probiha />
           </div>
         )}
         <div class="o-dlazdice-mrizka">
           {[1, 2, 3, 4, 5, 6].map((n) => (
-            <Dlazdice key={n} s={s} r={r} n={n} ted={ted} />
+            <Dlazdice key={n} s={s} r={r} n={n} />
           ))}
         </div>
       </div>
@@ -776,7 +755,7 @@ export function Obrazovka() {
       </div>
     );
   } else {
-    const z = urciZobrazeni(s, ted);
+    const z = urciZobrazeni(s);
     switch (z.rezim) {
       case 'uvod':
         obsah = <Uvod s={s} />;

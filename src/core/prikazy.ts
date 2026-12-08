@@ -1,6 +1,6 @@
 // Příkazy: každá změna soutěže jde přes jednu funkci, která zkontroluje pravidla,
 // vrátí novou soutěž a záznamy do historie. Nic se nemaže automaticky.
-import { novyCasovac, pokracuj, pozastav, stavCasovace, stavRozjizdky } from './casovac';
+import { stavRozjizdky } from './casovac';
 import { NAZEV_POLE, ROZSAH, vychoziNastaveni } from './konstanty';
 import { naplanuj, rucneDelky, vychoziVolby, type VstupPlanu } from './planovac';
 import {
@@ -324,8 +324,6 @@ function novaRozjizdka(k: Soutez, kolo: Kolo, cislo: number, nazev: string, obsa
     delka: typ === 'shoda' ? ROZSAH.rozstrelZeShody : kolo.delka,
     rezimQcpr: typ === 'shoda' ? 'hra' : kolo.rezimQcpr,
     obsazeni: obs,
-    casovac: null,
-    casovace: {},
     vyvolano: null,
     ukonceno: null,
   };
@@ -437,7 +435,7 @@ export function resetujLos(s: Soutez, ctx: Ctx, koloId: string): Vysledek {
   if (!los) throw new ChybaPrikazu('Los neexistuje.');
   const rozj = s.rozjizdky.filter((r) => r.koloId === koloId);
   const rozjIds = new Set(rozj.map((r) => r.id));
-  if (rozj.some((r) => stavRozjizdky(r, ctx.ted) !== 'PRIPRAVENO') || s.pokusy.some((p) => rozjIds.has(p.rozjizdkaId) && p.stav !== 'nezadano')) {
+  if (rozj.some((r) => stavRozjizdky(s, r) !== 'PRIPRAVENO') || s.pokusy.some((p) => rozjIds.has(p.rozjizdkaId) && p.stav !== 'nezadano')) {
     throw new ChybaPrikazu('Semifinále už začalo, los nejde opakovat.');
   }
   return zmen(s, ctx, (k, h) => {
@@ -452,7 +450,7 @@ export function resetujLos(s: Soutez, ctx: Ctx, koloId: string): Vysledek {
   });
 }
 
-// ---------- vyvolání a časovače ----------
+// ---------- vyvolání ----------
 
 /** Vyvolá rozjížďku na obrazovku. Jde i opakovaně. Obrazovku vždy přepne na AUTOMATICKY. */
 export function vyvolejRozjizdku(s: Soutez, ctx: Ctx, rozjId: string): Vysledek {
@@ -464,97 +462,6 @@ export function vyvolejRozjizdku(s: Soutez, ctx: Ctx, rozjId: string): Vysledek 
     k.obrazovka.rezim = 'auto';
     k.obrazovka.vyvolana = { rozjizdkaId: rozjId, kdy: ctx.ted };
     h.push({ akce: 'Rozjížďka vyvolána', objekt: r.nazev, puvodni: null, nova: ctx.ted });
-  });
-}
-
-export function spustCasovac(s: Soutez, ctx: Ctx, rozjId: string, figurina: number | null): Vysledek {
-  const r = najdi(s.rozjizdky, rozjId, 'Rozjížďka');
-  if (r.ukonceno) throw new ChybaPrikazu('Rozjížďka je ukončená.');
-  if (r.rezimQcpr === 'hra' || figurina === null) {
-    if (r.casovac) return beze(s);
-  } else {
-    if (!r.obsazeni.some((o) => o.figurina === figurina)) throw new ChybaPrikazu('Figurína v této rozjížďce není.');
-    if (r.casovace[String(figurina)]) return beze(s);
-  }
-  return zmen(s, ctx, (k, h) => {
-    const x = najdi(k.rozjizdky, rozjId, 'Rozjížďka');
-    if (!x.vyvolano) x.vyvolano = ctx.ted;
-    k.obrazovka.rezim = 'auto';
-    k.obrazovka.vyvolana = { rozjizdkaId: rozjId, kdy: ctx.ted };
-    if (x.rezimQcpr === 'hra' || figurina === null) {
-      x.casovac = novyCasovac(ctx.ted, true);
-      h.push({ akce: 'Start rozjížďky (odpočet 3, 2, 1)', objekt: x.nazev, puvodni: null, nova: x.casovac.start });
-    } else {
-      x.casovace[String(figurina)] = novyCasovac(ctx.ted, false);
-      h.push({ akce: `Start pokusu na figuríně ${figurina}`, objekt: x.nazev, puvodni: null, nova: ctx.ted });
-    }
-  });
-}
-
-/** Trénink: spustí najednou všechny obsazené figuríny, které ještě neběží (odpočet 3, 2, 1). */
-export function spustVsechnyFiguriny(s: Soutez, ctx: Ctx, rozjId: string): Vysledek {
-  const r = najdi(s.rozjizdky, rozjId, 'Rozjížďka');
-  if (r.ukonceno) throw new ChybaPrikazu('Rozjížďka je ukončená.');
-  if (r.rezimQcpr === 'hra') return spustCasovac(s, ctx, rozjId, null);
-  const neplatne = new Set(s.pokusy.filter((p) => p.rozjizdkaId === rozjId && p.stav === 'neplatny').map((p) => p.figurina));
-  const cekaji = r.obsazeni.filter((o) => !r.casovace[String(o.figurina)] && !neplatne.has(o.figurina));
-  if (cekaji.length === 0) return beze(s);
-  return zmen(s, ctx, (k, h) => {
-    const x = najdi(k.rozjizdky, rozjId, 'Rozjížďka');
-    if (!x.vyvolano) x.vyvolano = ctx.ted;
-    k.obrazovka.rezim = 'auto';
-    k.obrazovka.vyvolana = { rozjizdkaId: rozjId, kdy: ctx.ted };
-    const c = novyCasovac(ctx.ted, true);
-    for (const o of cekaji) x.casovace[String(o.figurina)] = { ...c };
-    h.push({ akce: 'Start všech figurín (odpočet 3, 2, 1)', objekt: x.nazev, puvodni: null, nova: cekaji.map((o) => o.figurina) });
-  });
-}
-
-/** Pauza nebo pokračování všech běžících figurín v rozjížďce. */
-export function pauzaVsech(s: Soutez, ctx: Ctx, rozjId: string, pauza: boolean): Vysledek {
-  const r = najdi(s.rozjizdky, rozjId, 'Rozjížďka');
-  if (r.rezimQcpr === 'hra') return pauza ? pozastavCasovac(s, ctx, rozjId, null) : pokracujCasovac(s, ctx, rozjId, null);
-  const cile = Object.entries(r.casovace).filter(([, c]) => {
-    const st = stavCasovace(c, r.delka, ctx.ted).stav;
-    return pauza ? st === 'bezi' : st === 'pauza';
-  });
-  if (cile.length === 0) return beze(s);
-  return zmen(s, ctx, (k, h) => {
-    const x = najdi(k.rozjizdky, rozjId, 'Rozjížďka');
-    for (const [f] of cile) x.casovace[f] = pauza ? pozastav(x.casovace[f], ctx.ted) : pokracuj(x.casovace[f], ctx.ted);
-    h.push({ akce: pauza ? 'Pauza všech figurín' : 'Pokračování všech figurín', objekt: x.nazev, puvodni: null, nova: cile.map(([f]) => Number(f)) });
-  });
-}
-
-export function pozastavCasovac(s: Soutez, ctx: Ctx, rozjId: string, figurina: number | null): Vysledek {
-  return zmenCasovac(s, ctx, rozjId, figurina, 'pauza');
-}
-
-export function pokracujCasovac(s: Soutez, ctx: Ctx, rozjId: string, figurina: number | null): Vysledek {
-  return zmenCasovac(s, ctx, rozjId, figurina, 'pokracovat');
-}
-
-export function resetujCasovac(s: Soutez, ctx: Ctx, rozjId: string, figurina: number | null): Vysledek {
-  return zmenCasovac(s, ctx, rozjId, figurina, 'reset');
-}
-
-function zmenCasovac(s: Soutez, ctx: Ctx, rozjId: string, figurina: number | null, co: 'pauza' | 'pokracovat' | 'reset'): Vysledek {
-  const r = najdi(s.rozjizdky, rozjId, 'Rozjížďka');
-  const klic = figurina === null ? null : String(figurina);
-  const c = klic === null || r.rezimQcpr === 'hra' ? r.casovac : r.casovace[klic];
-  if (!c) return beze(s);
-  if (co === 'pauza' && (c.pauzaOd !== null || ctx.ted < c.start)) return beze(s);
-  if (co === 'pokracovat' && c.pauzaOd === null) return beze(s);
-  return zmen(s, ctx, (k, h) => {
-    const x = najdi(k.rozjizdky, rozjId, 'Rozjížďka');
-    const spolecny = klic === null || x.rezimQcpr === 'hra';
-    const nova = co === 'pauza' ? pozastav(c, ctx.ted) : co === 'pokracovat' ? pokracuj(c, ctx.ted) : null;
-    if (spolecny) x.casovac = nova;
-    else if (nova) x.casovace[klic!] = nova;
-    else delete x.casovace[klic!];
-    if (co === 'reset') x.ukonceno = null;
-    const text = co === 'pauza' ? 'Pauza časovače' : co === 'pokracovat' ? 'Časovač pokračuje' : 'Reset časovače';
-    h.push({ akce: spolecny ? text : `${text}, figurína ${figurina}`, objekt: x.nazev, puvodni: c, nova });
   });
 }
 
@@ -744,17 +651,13 @@ export function oznacNeplatny(s: Soutez, ctx: Ctx, pokusId: string, poznamka: st
     const x = najdi(k.pokusy, pokusId, 'Pokus');
     x.stav = 'neplatny';
     x.poznamka = poznamka;
-    const puvodni = najdi(k.rozjizdky, r.id, 'Rozjížďka');
-    if (puvodni.rezimQcpr !== 'hra' && !puvodni.casovace[String(x.figurina)]) {
-      puvodni.vynechane = [...new Set([...(puvodni.vynechane ?? []), x.figurina])];
-    }
     const ko = najdi(k.kola, kolo.id, 'Kolo');
     let cil: Rozjizdka | null = null;
     if (r.typ === 'shoda') {
-      cil = k.rozjizdky.find((y) => y.shodaId === r.shodaId && y.id !== r.id && stavRozjizdky(y, ctx.ted) === 'PRIPRAVENO' && y.obsazeni.length < 6) ?? null;
+      cil = k.rozjizdky.find((y) => y.shodaId === r.shodaId && y.id !== r.id && stavRozjizdky(k, y) === 'PRIPRAVENO' && y.obsazeni.length < 6) ?? null;
     } else {
       const kandidati = rozjizdkyKola(k, ko.id)
-        .filter((y) => y.id !== r.id && (y.cislo > r.cislo || y.typ === 'opravna') && stavRozjizdky(y, ctx.ted) === 'PRIPRAVENO' && y.obsazeni.length < 6)
+        .filter((y) => y.id !== r.id && (y.cislo > r.cislo || y.typ === 'opravna') && stavRozjizdky(k, y) === 'PRIPRAVENO' && y.obsazeni.length < 6)
         .sort((a, b) => a.cislo - b.cislo);
       cil = kandidati[0] ?? null;
     }
@@ -961,7 +864,7 @@ export function zmenDelkuKola(s: Soutez, ctx: Ctx, koloId: string, delka: number
   if (!mozne.includes(delka)) throw new ChybaPrikazu(`Povolené délky: ${[...mozne].reverse().join(', ')} min.`);
   if (kolo.stav === 'uzavreno') throw new ChybaPrikazu('Kolo je uzavřené.');
   const rozj = rozjizdkyKola(s, koloId);
-  if (rozj.some((r) => stavRozjizdky(r, ctx.ted) !== 'PRIPRAVENO')) throw new ChybaPrikazu('Kolo už běží, délku nejde změnit.');
+  if (rozj.some((r) => stavRozjizdky(s, r) !== 'PRIPRAVENO')) throw new ChybaPrikazu('Kolo už běží, délku nejde změnit.');
   return zmen(s, ctx, (k, h) => {
     const ko = najdi(k.kola, koloId, 'Kolo');
     const pred = ko.delka;

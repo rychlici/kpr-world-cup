@@ -7,7 +7,7 @@ import * as P from '../core/prikazy';
 import type { Kolo, Soutez } from '../core/types';
 import { aktualniKolo, dalsiKolo, posledniUzavreneKolo } from '../core/zobrazeni';
 import { obchod } from '../data/obchod';
-import { potvrd, useTed } from '../ui/spolecne';
+import { potvrd } from '../ui/spolecne';
 import { akce, oznam } from './akce';
 import type { Sekce } from './App';
 import { KartaRozjizdky } from './Rozjizdka';
@@ -24,7 +24,7 @@ export function PokynQcpr({ kolo }: { kolo: Kolo }) {
       <span>V QCPR NASTAVTE:</span>
       <span class="co">{NAZEV_REZIMU[kolo.rezimQcpr]}</span>
       <span class="delka">{kolo.delka} MIN</span>
-      <span>{kolo.rezimQcpr === 'trenink' ? 'Start všem figurínám najednou, 3, 2, 1. V QCPR spusťte trénink na všech figurínách současně.' : 'Společný start 3, 2, 1.'}</span>
+      <span>{kolo.rezimQcpr === 'trenink' ? 'Start a čas měří jen QCPR. Každý tým začne v QCPR, až je připravený, aplikace nic nespouští.' : 'Start a čas měří jen QCPR. Společný start 3, 2, 1 spusťte v QCPR, aplikace nic nespouští.'}</span>
     </div>
   );
 }
@@ -37,7 +37,6 @@ function shodyKola(s: Soutez, kolo: Kolo): OtevrenaShoda[] {
 export function KoloSekce({ onSekce }: { onSekce: (s: Sekce) => void }) {
   const o = useObchod();
   const s = o.soutez!;
-  const ted = useTed(250);
   const kola = aktivniKola(s);
   const vychozi = aktualniKolo(s) ?? dalsiKolo(s) ?? posledniUzavreneKolo(s);
   const [koloId, setKoloId] = useState<string | null>(null);
@@ -105,7 +104,7 @@ export function KoloSekce({ onSekce }: { onSekce: (s: Sekce) => void }) {
   }
   if (!kolo) return <div class="karta">Žádné kolo.</div>;
 
-  const blokovatStart = s.kontrolaFigurin === null;
+  const blokovatVyvolani = s.kontrolaFigurin === null;
   const rozj = rozjizdkyKola(s, kolo.id).sort((a, b) => a.cislo - b.cislo);
   const shody = shodyKola(s, kolo);
   const duvody = kolo.stav === 'pripraveno' ? coBlokujeUzavreni(s, kolo) : [];
@@ -148,7 +147,7 @@ export function KoloSekce({ onSekce }: { onSekce: (s: Sekce) => void }) {
 
       {kolo.stav === 'planovano' && <PripravaKola s={s} kolo={kolo} vybrany={pokusId} onVyber={setPokusId} />}
 
-      {kolo.stav !== 'planovano' && blokovatStart && (
+      {kolo.stav !== 'planovano' && blokovatVyvolani && (
         <div class="karta" style="border:3px solid var(--limetka)">
           <h3>Kontrolní bod před první rozjížďkou</h3>
           <p>
@@ -163,11 +162,11 @@ export function KoloSekce({ onSekce }: { onSekce: (s: Sekce) => void }) {
       {kolo.druh === 'semi' && kolo.stav === 'pripraveno' && <ResetLosu s={s} kolo={kolo} />}
 
       {shody.map((x) => (
-        <KartaShody key={x.klic + x.jednotky.join()} s={s} o={x} ted={ted} vybrany={pokusId} onVyber={setPokusId} />
+        <KartaShody key={x.klic + x.jednotky.join()} s={s} o={x} vybrany={pokusId} onVyber={setPokusId} />
       ))}
 
       {rozj.map((r) => (
-        <KartaRozjizdky key={r.id} s={s} r={r} ted={ted} vybrany={pokusId} onVyber={setPokusId} blokovatStart={blokovatStart} />
+        <KartaRozjizdky key={r.id} s={s} r={r} vybrany={pokusId} onVyber={setPokusId} blokovatVyvolani={blokovatVyvolani} />
       ))}
 
       {neshodyInfo.length > 0 && (
@@ -228,7 +227,6 @@ export function KoloSekce({ onSekce }: { onSekce: (s: Sekce) => void }) {
 function PripravaKola({ s, kolo, vybrany, onVyber }: { s: Soutez; kolo: Kolo; vybrany: string | null; onVyber: (pokusId: string) => void }) {
   const sl = slozeniKola(s, kolo);
   const ro = obchod.jenCteni;
-  const ted = useTed(500);
   const nasazeni = kolo.druh === 'rozstrel' ? otevreneShody(s).filter((x) => x.kontext === 'nasazeni') : [];
   if (nasazeni.length > 0)
     return (
@@ -236,7 +234,7 @@ function PripravaKola({ s, kolo, vybrany, onVyber }: { s: Soutez; kolo: Kolo; vy
         <h2>Nasazení do rozstřelů</h2>
         <p class="pozn">Přímo postupující se do rozstřelů rozdělí hadem podle procent z kvalifikace. Stejné procento mění rozdělení, rozhodněte proto pořadí.</p>
         {nasazeni.map((x) => (
-          <KartaShody key={x.klic + x.jednotky.join()} s={s} o={x} ted={ted} vybrany={vybrany} onVyber={onVyber} />
+          <KartaShody key={x.klic + x.jednotky.join()} s={s} o={x} vybrany={vybrany} onVyber={onVyber} />
         ))}
       </div>
     );
@@ -274,7 +272,6 @@ function Losovani({ s, kolo, kandidati, vybrany, onVyber }: { s: Soutez; kolo: K
   const had = s.nastaveni.semifinaleZpusob === 'had';
   const ro = obchod.jenCteni;
   const shody = otevreneShody(s).filter((x) => x.kontext === 'semifinale');
-  const ted = useTed(500);
   return (
     <div class="karta">
       <h2>{had ? 'Rozdělení do semifinále hadem' : 'Los semifinále'}</h2>
@@ -283,7 +280,7 @@ function Losovani({ s, kolo, kandidati, vybrany, onVyber }: { s: Soutez; kolo: K
       </p>
       <p class="pozn">{had ? 'Rozdělení podle kvalifikačního pořadí.' : 'Náhodný los do dvou skupin po 6, nezávislý na skóre. Po potvrzení se uzamkne.'}</p>
       {shody.map((x) => (
-        <KartaShody key={x.klic} s={s} o={x} ted={ted} vybrany={vybrany} onVyber={onVyber} />
+        <KartaShody key={x.klic} s={s} o={x} vybrany={vybrany} onVyber={onVyber} />
       ))}
       {los && (
         <div class="mrizka2" data-testid="los">

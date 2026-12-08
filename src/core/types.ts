@@ -17,7 +17,6 @@ export interface Nastaveni {
   rezervaProcent: number;
   pole: Record<RezimQcpr, Record<Pole, boolean>>;
   semifinaleZpusob: 'los' | 'had';
-  zvuk: boolean;
 }
 
 export interface Jednotka {
@@ -72,12 +71,6 @@ export interface Kolo {
   uzavreno: { kdy: number; kdo: string } | null;
 }
 
-export interface Casovac {
-  start: number; // čas startu (ms), u společného startu včetně odpočtu 3 s
-  pauzaOd: number | null;
-  pauzyMs: number;
-}
-
 export type TypRozjizdky = 'bezna' | 'opravna' | 'shoda';
 
 export interface Obsazeni {
@@ -95,11 +88,10 @@ export interface Rozjizdka {
   delka: number;
   rezimQcpr: RezimQcpr;
   obsazeni: Obsazeni[];
-  casovac: Casovac | null; // společný (CPR Game)
-  casovace: Record<string, Casovac>; // podle figuríny (Trénink)
-  vynechane?: number[]; // figuríny, které se nespustí (pokus NEPLATNÝ před startem)
+  // Čas pokusu měří jen QCPR. Rozjížďka běží od vyvolání do posledního zveřejněného výsledku.
+  // Starší zálohy mohou mít navíc pole casovac, casovace a vynechane, aplikace je nepoužívá.
   vyvolano: number | null;
-  ukonceno: number | null;
+  ukonceno: number | null; // ruční ukončení, když výsledky nedorazí
 }
 
 export type StavPokusu = 'nezadano' | 'zadano' | 'zverejneno' | 'neplatny';

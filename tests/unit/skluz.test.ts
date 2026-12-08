@@ -42,7 +42,7 @@ describe('návrh prodloužení, když je čas navíc', () => {
     const druhe = aktivniKola(sim.s).find((k) => k.druh === 'hra')!;
     spust(sim, (s, c) => P.pripravKolo(s, c, druhe.id));
     const r = sim.s.rozjizdky.find((x) => x.koloId === druhe.id)!;
-    spust(sim, (s, c) => P.spustCasovac(s, c, r.id, null));
+    spust(sim, (s, c) => P.vyvolejRozjizdku(s, c, r.id));
     const sk = spocitejSkluz(sim.s, sim.h.t);
     expect(sk.prodlouzeni.some((u) => u.koloId === druhe.id || u.koloId === kval.id)).toBe(false);
     expect(sk.prodlouzeni.some((u) => u.koloId === koloDruhu(sim.s, 'finale').id)).toBe(true);

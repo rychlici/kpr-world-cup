@@ -15,7 +15,6 @@ import { Start } from './Start';
 import { TymySekce } from './Tymy';
 import { useObchod } from './useObchod';
 import { uklidUcastniky } from '../data/ucastnici';
-import { Zvuk } from './Zvuk';
 
 const KLIC_PREVZIT = 'kpr-prevzit-zapis';
 
@@ -171,7 +170,6 @@ export function App() {
         {aktivni === 'obrazovka' && <ObrazovkaSekce />}
         {aktivni === 'historie' && <HistorieSekce onNova={(r) => setZakladam(r)} />}
       </main>
-      <Zvuk />
       <DialogHost />
       <Oznameni />
     </div>

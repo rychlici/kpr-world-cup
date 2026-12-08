@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { formatCasu, pokracuj, pozastav, stavCasovace, novyCasovac, stavRozjizdky } from '../../src/core/casovac';
+import { casyRozjizdky, stavRozjizdky } from '../../src/core/casovac';
+import { pokynFigurin } from '../../src/core/konstanty';
 import * as P from '../../src/core/prikazy';
 import {
   aktivniKola, coBlokujeUzavreni, konecnePoradi, kvalVysledek, otevreneShody, poradiKola, rozdelHadem, slozeniKola, tabulkaLigy, vyrovnaneRozjizdky,
@@ -150,7 +151,7 @@ describe('celá simulovaná soutěž', () => {
     const o = otevreneShody(sim.s).find((x) => x.kontext === 'nasazeni')!;
     spust(sim, (s, c) => P.zalozRozstrelZeShody(s, c, o));
     const r = sim.s.rozjizdky.find((x) => x.typ === 'shoda')!;
-    spust(sim, (s, c) => P.spustCasovac(s, c, r.id, null));
+    spust(sim, (s, c) => P.vyvolejRozjizdku(s, c, r.id));
     sim.h.posun(65000);
     for (const p of sim.s.pokusy.filter((x) => x.rozjizdkaId === r.id)) {
       spust(sim, (s, c) => P.ulozAZverejni(s, c, p.id, hodnoty(cislo(s, p.jednotkaId) === 7 ? 88 : 77)));
@@ -289,7 +290,7 @@ describe('shody', () => {
     expect(r1.delka).toBe(1);
     expect(r1.obsazeni.length).toBe(2);
     expect(() => P.zalozRozstrelZeShody(sim.s, sim.h.ctx(), o[0])).toThrow(P.ChybaPrikazu);
-    spust(sim, (s, c) => P.spustCasovac(s, c, r1.id, null));
+    spust(sim, (s, c) => P.vyvolejRozjizdku(s, c, r1.id));
     for (const p of sim.s.pokusy.filter((x) => x.rozjizdkaId === r1.id)) {
       spust(sim, (s, c) => P.ulozAZverejni(s, c, p.id, hodnoty(80)));
     }
@@ -417,7 +418,7 @@ describe('los semifinále', () => {
     spust(sim, (s, c) => P.losujSemifinale(s, c, semi.id));
     spust(sim, (s, c) => P.uzamkniLos(s, c, semi.id));
     const r = sim.s.rozjizdky.find((x) => x.koloId === semi.id)!;
-    spust(sim, (s, c) => P.spustCasovac(s, c, r.id, null));
+    spust(sim, (s, c) => P.vyvolejRozjizdku(s, c, r.id));
     expect(() => P.resetujLos(sim.s, sim.h.ctx(), semi.id)).toThrow(/začalo/);
   });
 
@@ -519,52 +520,74 @@ describe('zápis výsledků', () => {
   });
 });
 
-describe('časovač', () => {
-  it('odpočet, běh, pauza, pokračování a doběhnutí', () => {
-    const t0 = 1_000_000;
-    let c = novyCasovac(t0, true);
-    expect(stavCasovace(c, 4, t0 + 500).stav).toBe('odpocet');
-    expect(stavCasovace(c, 4, t0 + 500).odpocet).toBe(3);
-    expect(stavCasovace(c, 4, t0 + 3000 + 60000).zbyvaMs).toBe(180000);
-    c = pozastav(c, t0 + 3000 + 60000);
-    expect(stavCasovace(c, 4, t0 + 3000 + 600000).zbyvaMs).toBe(180000);
-    expect(stavCasovace(c, 4, t0 + 3000 + 600000).stav).toBe('pauza');
-    c = pokracuj(c, t0 + 3000 + 120000);
-    expect(stavCasovace(c, 4, t0 + 3000 + 120000 + 30000).zbyvaMs).toBe(150000);
-    expect(stavCasovace(c, 4, t0 + 3000 + 120000 + 180000).stav).toBe('dobehl');
-    expect(formatCasu(150000)).toBe('2:30');
-  });
-
-  it('po obnovení stránky (uložení a načtení) pokračuje správně', () => {
+describe('stav rozjížďky (čas měří jen QCPR)', () => {
+  it('běží od vyvolání do posledního zveřejněného výsledku', () => {
     const sim = novaSim(25, 'tymy', 60);
     const k = koloDruhu(sim.s, 'kval');
     spust(sim, (s, c) => P.pripravKolo(s, c, k.id));
     const r = sim.s.rozjizdky[0];
-    spust(sim, (s, c) => P.spustCasovac(s, c, r.id, 1));
-    const start = sim.h.t;
-    const ulozeno = JSON.parse(JSON.stringify(sim.s));
-    const r2 = ulozeno.rozjizdky[0];
-    const st = stavCasovace(r2.casovace['1'], r2.delka, start + 90000);
-    expect(st.zbyvaMs).toBe(r2.delka * 60000 - 90000);
-    expect(stavRozjizdky(r2, start + 90000)).toBe('PROBIHA');
+    expect(stavRozjizdky(sim.s, r)).toBe('PRIPRAVENO');
+    spust(sim, (s, c) => P.vyvolejRozjizdku(s, c, r.id));
+    const vyvolano = sim.h.t;
+    const rx = () => sim.s.rozjizdky.find((x) => x.id === r.id)!;
+    expect(stavRozjizdky(sim.s, rx())).toBe('PROBIHA');
+    // Čas pokusu aplikace nehlídá: ani po uplynutí délky pokusu rozjížďka sama neskončí.
+    sim.h.posun(r.delka * 60000 + 60000);
+    expect(stavRozjizdky(sim.s, rx())).toBe('PROBIHA');
+    const pokusy = sim.s.pokusy.filter((p) => p.rozjizdkaId === r.id);
+    for (const p of pokusy.slice(0, -1)) spust(sim, (s, c) => P.ulozAZverejni(s, c, p.id, hodnoty(70)));
+    expect(stavRozjizdky(sim.s, rx())).toBe('PROBIHA');
+    sim.h.posun(30000);
+    spust(sim, (s, c) => P.ulozAZverejni(s, c, pokusy[pokusy.length - 1].id, hodnoty(71)));
+    expect(stavRozjizdky(sim.s, rx())).toBe('DOKONCENO');
+    expect(casyRozjizdky(sim.s, rx())).toEqual({ zacatek: vyvolano, konec: sim.h.t });
   });
 
-  it('společný start CPR Game: pauza, pokračování, reset', () => {
+  it('po obnovení stránky (uložení a načtení) je stav stejný', () => {
     const sim = novaSim(25, 'tymy', 60);
-    odehrajKolo(sim, koloDruhu(sim.s, 'kval'), ruzne);
-    spust(sim, (s, c) => P.uzavriKolo(s, c, koloDruhu(s, 'kval').id));
-    const k2 = aktivniKola(sim.s)[1];
-    spust(sim, (s, c) => P.pripravKolo(s, c, k2.id));
-    const r = sim.s.rozjizdky.find((x) => x.koloId === k2.id)!;
-    spust(sim, (s, c) => P.spustCasovac(s, c, r.id, null));
-    sim.h.posun(10000);
-    spust(sim, (s, c) => P.pozastavCasovac(s, c, r.id, null));
-    expect(sim.s.rozjizdky.find((x) => x.id === r.id)!.casovac!.pauzaOd).not.toBeNull();
-    sim.h.posun(10000);
-    spust(sim, (s, c) => P.pokracujCasovac(s, c, r.id, null));
-    expect(sim.s.rozjizdky.find((x) => x.id === r.id)!.casovac!.pauzyMs).toBeGreaterThanOrEqual(10000);
-    spust(sim, (s, c) => P.resetujCasovac(s, c, r.id, null));
-    expect(sim.s.rozjizdky.find((x) => x.id === r.id)!.casovac).toBeNull();
+    const k = koloDruhu(sim.s, 'kval');
+    spust(sim, (s, c) => P.pripravKolo(s, c, k.id));
+    const r = sim.s.rozjizdky[0];
+    spust(sim, (s, c) => P.vyvolejRozjizdku(s, c, r.id));
+    const ulozeno = JSON.parse(JSON.stringify(sim.s));
+    expect(stavRozjizdky(ulozeno, ulozeno.rozjizdky[0])).toBe('PROBIHA');
+  });
+
+  it('pokus NEPLATNÝ nebrání dokončení rozjížďky', () => {
+    const sim = novaSim(25, 'tymy', 60);
+    const k = koloDruhu(sim.s, 'kval');
+    spust(sim, (s, c) => P.pripravKolo(s, c, k.id));
+    const r = sim.s.rozjizdky[0];
+    spust(sim, (s, c) => P.vyvolejRozjizdku(s, c, r.id));
+    const [prvni, ...ostatni] = sim.s.pokusy.filter((p) => p.rozjizdkaId === r.id);
+    spust(sim, (s, c) => P.oznacNeplatny(s, c, prvni.id, 'figurína se nepřipojila'));
+    for (const p of ostatni) spust(sim, (s, c) => P.ulozAZverejni(s, c, p.id, hodnoty(60)));
+    expect(stavRozjizdky(sim.s, sim.s.rozjizdky.find((x) => x.id === r.id)!)).toBe('DOKONCENO');
+  });
+
+  it('ruční ukončení rozjížďky bez všech výsledků', () => {
+    const sim = novaSim(25, 'tymy', 60);
+    const k = koloDruhu(sim.s, 'kval');
+    spust(sim, (s, c) => P.pripravKolo(s, c, k.id));
+    const r = sim.s.rozjizdky[0];
+    spust(sim, (s, c) => P.vyvolejRozjizdku(s, c, r.id));
+    spust(sim, (s, c) => P.ukonciRozjizdku(s, c, r.id));
+    expect(stavRozjizdky(sim.s, sim.s.rozjizdky.find((x) => x.id === r.id)!)).toBe('DOKONCENO');
+  });
+});
+
+describe('pokyn k figurínám', () => {
+  const r = (fig: number[]) => ({ obsazeni: fig.map((f) => ({ figurina: f, jednotkaId: String(f) })) }) as unknown as Parameters<typeof pokynFigurin>[0];
+  it('všech 6 figurín: bez pokynu', () => {
+    expect(pokynFigurin(r([1, 2, 3, 4, 5, 6]))).toBeNull();
+  });
+  it('rozstřel se 3 týmy', () => {
+    expect(pokynFigurin(r([1, 2, 3]))).toBe('Tato rozjížďka: figuríny 1 až 3. Figuríny 4 až 6 se nepoužívají, nechte je připojené.');
+  });
+  it('rozstřel ze shody se 2 a opravná rozjížďka s 1', () => {
+    expect(pokynFigurin(r([1, 2]))).toBe('Tato rozjížďka: figuríny 1 a 2. Figuríny 3 až 6 se nepoužívají, nechte je připojené.');
+    expect(pokynFigurin(r([4]))).toBe('Tato rozjížďka: figurína 4. Figuríny 1, 2, 3, 5 a 6 se nepoužívají, nechte je připojené.');
+    expect(pokynFigurin(r([1, 2, 3, 4, 5]))).toBe('Tato rozjížďka: figuríny 1 až 5. Figurína 6 se nepoužívá, nechte ji připojenou.');
   });
 });
 
@@ -610,7 +633,7 @@ describe('úprava založení', () => {
   });
 });
 
-describe('obrazovka a start všech', () => {
+describe('obrazovka a vyvolání', () => {
   const priprav = () => {
     const sim = novaSim(40, 'tymy', 120);
     const kval = koloDruhu(sim.s, 'kval');
@@ -623,10 +646,10 @@ describe('obrazovka a start všech', () => {
   it('vyvolání vrátí ručně přepnutou obrazovku na AUTOMATICKY a ukáže rozjížďku', () => {
     const { sim, rozj } = priprav();
     spust(sim, (s, c) => P.nastavObrazovku(s, c, 'postupujici'));
-    expect(urciZobrazeni(sim.s, sim.h.t).rezim).toBe('postupujici');
+    expect(urciZobrazeni(sim.s).rezim).toBe('postupujici');
     spust(sim, (s, c) => P.vyvolejRozjizdku(s, c, rozj[1].id));
     expect(sim.s.obrazovka.rezim).toBe('auto');
-    const z = urciZobrazeni(sim.s, sim.h.t);
+    const z = urciZobrazeni(sim.s);
     expect(z.rezim).toBe('rozjizdka');
     expect(z.rozjizdka!.id).toBe(rozj[1].id);
   });
@@ -636,43 +659,11 @@ describe('obrazovka a start všech', () => {
     const r = rozj[0];
     spust(sim, (s, c) => P.vyvolejRozjizdku(s, c, r.id));
     for (const p of sim.s.pokusy.filter((x) => x.rozjizdkaId === r.id)) spust(sim, (s, c) => P.ulozAZverejni(s, c, p.id, hodnoty(70)));
-    expect(urciZobrazeni(sim.s, sim.h.t).rozjizdka?.id ?? null).not.toBe(r.id);
+    expect(urciZobrazeni(sim.s).rozjizdka?.id ?? null).not.toBe(r.id);
     spust(sim, (s, c) => P.vyvolejRozjizdku(s, c, r.id));
-    const z = urciZobrazeni(sim.s, sim.h.t);
+    const z = urciZobrazeni(sim.s);
     expect(z.rezim).toBe('rozjizdka');
     expect(z.rozjizdka!.id).toBe(r.id);
-  });
-
-  it('start všem v tréninku spustí všechny figuríny naráz, pauza a pokračování všem', () => {
-    const { sim, rozj } = priprav();
-    const r = rozj[0];
-    expect(r.rezimQcpr).toBe('trenink');
-    spust(sim, (s, c) => P.spustVsechnyFiguriny(s, c, r.id));
-    const x = sim.s.rozjizdky.find((y) => y.id === r.id)!;
-    expect(Object.keys(x.casovace).length).toBe(r.obsazeni.length);
-    const starty = new Set(Object.values(x.casovace).map((c) => JSON.stringify(c)));
-    expect(starty.size).toBe(1); // stejný čas pro všechny
-    sim.h.posun(10_000);
-    spust(sim, (s, c) => P.pauzaVsech(s, c, r.id, true));
-    const t = sim.h.t;
-    for (const c of Object.values(sim.s.rozjizdky.find((y) => y.id === r.id)!.casovace)) expect(stavCasovace(c, r.delka, t).stav).toBe('pauza');
-    spust(sim, (s, c) => P.pauzaVsech(s, c, r.id, false));
-    for (const c of Object.values(sim.s.rozjizdky.find((y) => y.id === r.id)!.casovace)) expect(stavCasovace(c, r.delka, sim.h.t).stav).toBe('bezi');
-    // druhé stisknutí nic nezmění
-    expect(P.spustVsechnyFiguriny(sim.s, sim.h.ctx(), r.id).historie.length).toBe(0);
-  });
-
-  it('trénink: pokus NEPLATNÝ před startem nebrání doběhnutí rozjížďky', () => {
-    const { sim, rozj } = priprav();
-    const r = rozj[0];
-    const p = sim.s.pokusy.find((x) => x.rozjizdkaId === r.id)!;
-    spust(sim, (s, c) => P.oznacNeplatny(s, c, p.id, 'figurína se nepřipojila'));
-    spust(sim, (s, c) => P.spustVsechnyFiguriny(s, c, r.id));
-    const x = sim.s.rozjizdky.find((y) => y.id === r.id)!;
-    expect(Object.keys(x.casovace).length).toBe(r.obsazeni.length - 1);
-    expect(stavRozjizdky(x, sim.h.t)).toBe('PROBIHA');
-    sim.h.posun(r.delka * 60000 + 5000);
-    expect(stavRozjizdky(x, sim.h.t)).toBe('DOKONCENO');
   });
 });
 

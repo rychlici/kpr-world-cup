@@ -12,7 +12,7 @@ export interface Prubeh {
   celkem: number;
 }
 
-export function prubeh(s: Soutez, ted: number): Prubeh {
+export function prubeh(s: Soutez): Prubeh {
   const prazdne = { kolo: null, zverejneno: 0, celkem: 0 };
   if (!s.plan) return { cast: 'ZALOŽENÍ', dalsiKrok: 'Vyplňte údaje a sestavte plán.', ...prazdne };
   if (!s.plan.potvrzeno) return { cast: 'PLÁN', dalsiKrok: 'Zkontrolujte a potvrďte plán.', ...prazdne };
@@ -33,15 +33,13 @@ export function prubeh(s: Soutez, ted: number): Prubeh {
   const zverejneno = kolo.jednotky.filter((id) => vysledekVKole(s, kolo.id, id) !== null).length;
   const rozj = rozjizdkyKola(s, kolo.id, true).sort((a, b) => a.cislo - b.cislo);
   const nezverejnene = s.pokusy.filter((p) => p.stav === 'zadano' && rozj.some((r) => r.id === p.rozjizdkaId));
-  const bezici = rozj.find((r) => stavRozjizdky(r, ted) === 'PROBIHA');
+  const bezici = rozj.find((r) => stavRozjizdky(s, r) === 'PROBIHA');
   const nevyvolana = rozj.find((r) => r.vyvolano === null && s.pokusy.some((p) => p.rozjizdkaId === r.id && p.stav === 'nezadano'));
-  const nespustena = rozj.find((r) => r.vyvolano !== null && stavRozjizdky(r, ted) === 'PRIPRAVENO');
-  const nezadane = s.pokusy.filter((p) => p.stav === 'nezadano' && rozj.some((r) => r.id === p.rozjizdkaId && stavRozjizdky(r, ted) === 'DOKONCENO'));
+  const nezadane = s.pokusy.filter((p) => p.stav === 'nezadano' && rozj.some((r) => r.id === p.rozjizdkaId && stavRozjizdky(s, r) === 'DOKONCENO'));
   let krok: string;
   if (nezverejnene.length > 0) krok = `Zkontrolujte a zveřejněte výsledky (${nezverejnene.length}).`;
   else if (nezadane.length > 0) krok = `Zapište výsledky (${nezadane.length}).`;
-  else if (bezici) krok = `Běží ${bezici.nazev}. Připravte další soutěžící.`;
-  else if (nespustena) krok = `Spusťte ${nespustena.nazev}.`;
+  else if (bezici) krok = `Probíhá ${bezici.nazev}, čas měří QCPR. Zapište výsledky, připravte další soutěžící.`;
   else if (nevyvolana) krok = `Vyvolejte ${nevyvolana.nazev}.`;
   else if (otevreneShody(s).length > 0) krok = 'Rozhodněte shodu.';
   else if (zverejneno === celkem) krok = `Uzavřete kolo ${kolo.nazev}.`;
