@@ -63,9 +63,11 @@ export function TymySekce() {
                 <b>{j.cislo}</b>
               </td>
               <td>
+                {/* Bez řízené hodnoty: překreslení sekce (třeba po načtení jmen) nesmí smazat rozepsaný text. */}
                 <input
+                  key={`n:${j.id}:${j.nazev}`}
                   type="text"
-                  value={j.nazev}
+                  defaultValue={j.nazev}
                   maxLength={40}
                   disabled={o.jenCteni}
                   style="width:100%;min-height:36px;padding:4px 8px"
@@ -80,7 +82,8 @@ export function TymySekce() {
                     type="number"
                     min={1}
                     max={6}
-                    value={j.clenu}
+                    key={`c:${j.id}:${j.clenu}`}
+                    defaultValue={String(j.clenu)}
                     disabled={o.jenCteni}
                     style="width:64px;min-height:36px;padding:4px 6px"
                     onChange={(e) => akce((x, c) => P.upravJednotku(x, c, j.id, { clenu: Math.round(Number((e.target as HTMLInputElement).value)) }))}
