@@ -62,7 +62,7 @@ export function KartaShody({ s, o, ted, vybrany, onVyber }: {
       ano: 'Uložit rozhodnutí',
     });
     if (ok === null) return;
-    const r = await akce((x, c) => P.rozhodniShodu(x, c, o, plne, parametr || null, poznamka), { zaloha: true, hotovo: 'Rozhodnutí je uložené.' });
+    const r = await akce((x, c) => P.rozhodniShodu(x, c, o, plne, parametr || null, poznamka), { hotovo: 'Rozhodnutí je uložené.' });
     if (r.ok) setPoradi([]);
   };
 
@@ -170,7 +170,7 @@ export function KartaShody({ s, o, ted, vybrany, onVyber }: {
             <button
               class="tl hlavni"
               disabled={ro || !rozstrelHotov}
-              onClick={() => akce((x, c) => P.potvrdRozstrel(x, c, rozstrel.id), { zaloha: true, hotovo: 'Výsledek rozstřelu je zapsaný.' })}
+              onClick={() => akce((x, c) => P.potvrdRozstrel(x, c, rozstrel.id), { hotovo: 'Výsledek rozstřelu je zapsaný.' })}
               data-testid="potvrdit-rozstrel"
             >
               Potvrdit výsledek rozstřelu

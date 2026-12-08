@@ -96,7 +96,7 @@ export function Zapis({ s, pokus, rozjizdka, kolo, onDalsi, onZverejneno }: {
           nebezpeci: true,
         });
         if (ok === null) return;
-        const r = await obchod.proved((x, c) => P.opravVysledek(x, c, pokus.id, h), { zaloha: true });
+        const r = await obchod.proved((x, c) => P.opravVysledek(x, c, pokus.id, h));
         if (r.ok) {
           setOprava(false);
           setZprava({ text: 'VÝSLEDEK JE NA OBRAZOVCE.', typ: 'ok' });
@@ -104,7 +104,7 @@ export function Zapis({ s, pokus, rozjizdka, kolo, onDalsi, onZverejneno }: {
         return;
       }
       const fn = zverejnit ? P.ulozAZverejni : P.ulozVysledek;
-      let r = await obchod.proved((x, c) => fn(x, c, pokus.id, h, false), { zaloha: zverejnit });
+      let r = await obchod.proved((x, c) => fn(x, c, pokus.id, h, false));
       if (r.potvrzeni) {
         const ok = await potvrd({
           nadpis: 'Přepsat zadaný výsledek?',
@@ -113,7 +113,7 @@ export function Zapis({ s, pokus, rozjizdka, kolo, onDalsi, onZverejneno }: {
           nebezpeci: true,
         });
         if (ok === null) return;
-        r = await obchod.proved((x, c) => fn(x, c, pokus.id, h, true), { zaloha: zverejnit });
+        r = await obchod.proved((x, c) => fn(x, c, pokus.id, h, true));
       }
       if (r.ok && zverejnit) {
         oznam(`${oznaceni(jednotka)}: ${h.celkem} % je na obrazovce.`, 'ok');

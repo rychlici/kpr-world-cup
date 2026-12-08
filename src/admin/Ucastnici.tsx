@@ -84,6 +84,10 @@ async function srovnejPocty(seznam: SeznamUcastniku) {
 }
 
 async function uloz(seznam: SeznamUcastniku) {
+  if (obchod.jenCteni) {
+    oznam('Soutěž je otevřená jen pro čtení, seznam se neuloží.', 'chyba');
+    return;
+  }
   try {
     await ulozSeznam(seznam);
     await srovnejPocty(seznam);
@@ -115,6 +119,7 @@ export function UcastniciSekce() {
   const ukazImport = import_ || lidi.length === 0;
 
   const pripravRadky = (radky: string[][], zdroj: string, skryte = 0) => {
+    if (ro) return;
     if (!radky.length) {
       setChyba('V seznamu nejsou žádné řádky.');
       return;
@@ -125,7 +130,7 @@ export function UcastniciSekce() {
   };
 
   const nactiSouborVstup = async (f: File | undefined) => {
-    if (!f) return;
+    if (!f || ro) return;
     setCte(true);
     setChyba(null);
     try {

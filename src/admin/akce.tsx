@@ -32,8 +32,8 @@ export function Oznameni() {
 }
 
 /** Provede příkaz a chybu ukáže jako oznámení. */
-export async function akce(fn: (s: Soutez, ctx: Ctx) => Vysledek, moznosti: { zaloha?: boolean; hotovo?: string } = {}): Promise<Odpoved> {
-  const r = await obchod.proved(fn, moznosti);
+export async function akce(fn: (s: Soutez, ctx: Ctx) => Vysledek, moznosti: { hotovo?: string } = {}): Promise<Odpoved> {
+  const r = await obchod.proved(fn);
   if (r.chyba) oznam(r.chyba, 'chyba');
   else if (r.ok && r.zmena && moznosti.hotovo) oznam(moznosti.hotovo, 'ok');
   return r;

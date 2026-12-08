@@ -61,11 +61,18 @@ export function casovaceRozjizdky(r: Rozjizdka): Casovac[] {
   return r.obsazeni.map((o) => r.casovace[String(o.figurina)]).filter((c): c is Casovac => !!c);
 }
 
+/** Kolik figurín v rozjížďce má běžet (bez těch, jejichž pokus byl NEPLATNÝ ještě před startem). */
+export function pocetSpoustenych(r: Rozjizdka): number {
+  const vynechane = new Set(r.vynechane ?? []);
+  return r.obsazeni.filter((o) => !vynechane.has(o.figurina) || r.casovace[String(o.figurina)]).length;
+}
+
 export function stavRozjizdky(r: Rozjizdka, ted: number): StavRozjizdky {
   if (r.ukonceno !== null) return 'DOKONCENO';
   const cs = casovaceRozjizdky(r);
-  if (cs.length === 0) return 'PRIPRAVENO';
-  const vsechnyBezi = r.rezimQcpr === 'hra' || cs.length === r.obsazeni.length;
+  const pocet = pocetSpoustenych(r);
+  if (cs.length === 0) return pocet === 0 && r.obsazeni.length > 0 && r.rezimQcpr !== 'hra' ? 'DOKONCENO' : 'PRIPRAVENO';
+  const vsechnyBezi = r.rezimQcpr === 'hra' || cs.length >= pocet;
   if (vsechnyBezi && cs.every((c) => stavCasovace(c, r.delka, ted).stav === 'dobehl')) return 'DOKONCENO';
   return 'PROBIHA';
 }
@@ -76,7 +83,7 @@ export function casyRozjizdky(r: Rozjizdka): { zacatek: number | null; konec: nu
   if (cs.length === 0) return { zacatek: null, konec: r.ukonceno };
   const zacatek = Math.min(...cs.map((c) => c.start));
   const konce = cs.map((c) => konecCasovace(c, r.delka));
-  const vsechny = r.rezimQcpr === 'hra' || cs.length === r.obsazeni.length;
+  const vsechny = r.rezimQcpr === 'hra' || cs.length >= pocetSpoustenych(r);
   let konec: number | null = null;
   if (vsechny && konce.every((k): k is number => k !== null)) konec = Math.max(...konce);
   if (r.ukonceno !== null) konec = konec === null ? r.ukonceno : Math.min(konec, r.ukonceno);

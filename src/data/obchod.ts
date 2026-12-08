@@ -1,5 +1,5 @@
 // Stav administrace: provádí příkazy, ukládá je, rozesílá změny a zálohuje.
-import { nazevSouboru, vytvorZalohu } from '../core/export';
+import { nazevPosledniZalohy, nazevSouboru, vytvorZalohu } from '../core/export';
 import { ChybaPrikazu, PotrebujePotvrzeni, type Ctx, type Vysledek } from '../core/prikazy';
 import type { Soutez } from '../core/types';
 import * as db from './db';
@@ -34,6 +34,7 @@ class Obchod {
   private fronta: Promise<unknown> = Promise.resolve();
   private zalohaBezi = false;
   private zalohaZnovu = false;
+  private zalohaSnimek = false;
 
   odebirej(fn: Posluchac): () => void {
     this.posluchaci.add(fn);
@@ -84,13 +85,13 @@ class Obchod {
   }
 
   /** Provede příkaz. Příkazy jdou za sebou, takže dvojí kliknutí nic nezdvojí. */
-  proved(fn: (s: Soutez, ctx: Ctx) => Vysledek, moznosti: { zaloha?: boolean } = {}): Promise<Odpoved> {
-    const prace = this.fronta.then(() => this.provedTed(fn, moznosti));
+  proved(fn: (s: Soutez, ctx: Ctx) => Vysledek): Promise<Odpoved> {
+    const prace = this.fronta.then(() => this.provedTed(fn));
     this.fronta = prace.catch(() => undefined);
     return prace;
   }
 
-  private async provedTed(fn: (s: Soutez, ctx: Ctx) => Vysledek, moznosti: { zaloha?: boolean }): Promise<Odpoved> {
+  private async provedTed(fn: (s: Soutez, ctx: Ctx) => Vysledek): Promise<Odpoved> {
     const s = this.soutez;
     if (!s) return { ok: false, zmena: false, chyba: 'Není otevřená žádná soutěž.' };
     if (this.jenCteni) return { ok: false, zmena: false, chyba: 'Soutěž je otevřená jen pro čtení.' };
@@ -117,7 +118,9 @@ class Obchod {
       this.chybaUlozeni = null;
       this.ulozeno = Date.now();
       posli({ typ: 'zmena', soutezId: ulozena.id, rev: ulozena.rev });
-      if (moznosti.zaloha) void this.zalohuj(false);
+      // Záloha po každé změně. Při uzavření kola a konci soutěže navíc samostatný soubor s časem.
+      const uzavrenych = (x: Soutez) => x.kola.filter((k) => k.stav === 'uzavreno').length;
+      void this.zalohuj(false, uzavrenych(ulozena) > uzavrenych(s) || (!!ulozena.ukonceno && !s.ukonceno));
       return { ok: true, zmena: true };
     } catch (e) {
       console.error(e);
@@ -139,7 +142,8 @@ class Obchod {
   }
 
   /** Automatická záloha. Nikdy neblokuje soutěž: selhání jen ukáže v horní liště. */
-  async zalohuj(rucne: boolean): Promise<void> {
+  async zalohuj(rucne: boolean, snimek = false): Promise<void> {
+    if (snimek) this.zalohaSnimek = true;
     if (this.zalohaBezi) {
       this.zalohaZnovu = true;
       return;
@@ -150,7 +154,11 @@ class Obchod {
       if (!z) return;
       const st = umiSlozku() ? await stavSlozky() : { stav: 'nepodporovano' as const, nazev: null };
       if (st.stav === 'povoleno') {
-        await zapisDoSlozky(z.nazev, z.obsah);
+        await zapisDoSlozky(nazevPosledniZalohy(this.soutez!), z.obsah);
+        if (this.zalohaSnimek) {
+          await zapisDoSlozky(z.nazev, z.obsah);
+          this.zalohaSnimek = false;
+        }
         this.zaloha = { kdy: Date.now(), ok: true, kam: 'slozka', chyba: null, ceka: false };
       } else if (rucne) {
         stahni(z.nazev, z.obsah);

@@ -636,6 +636,19 @@ describe('obrazovka a start všech', () => {
     // druhé stisknutí nic nezmění
     expect(P.spustVsechnyFiguriny(sim.s, sim.h.ctx(), r.id).historie.length).toBe(0);
   });
+
+  it('trénink: pokus NEPLATNÝ před startem nebrání doběhnutí rozjížďky', () => {
+    const { sim, rozj } = priprav();
+    const r = rozj[0];
+    const p = sim.s.pokusy.find((x) => x.rozjizdkaId === r.id)!;
+    spust(sim, (s, c) => P.oznacNeplatny(s, c, p.id, 'figurína se nepřipojila'));
+    spust(sim, (s, c) => P.spustVsechnyFiguriny(s, c, r.id));
+    const x = sim.s.rozjizdky.find((y) => y.id === r.id)!;
+    expect(Object.keys(x.casovace).length).toBe(r.obsazeni.length - 1);
+    expect(stavRozjizdky(x, sim.h.t)).toBe('PROBIHA');
+    sim.h.posun(r.delka * 60000 + 5000);
+    expect(stavRozjizdky(x, sim.h.t)).toBe('DOKONCENO');
+  });
 });
 
 describe('jména týmů', () => {

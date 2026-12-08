@@ -97,6 +97,7 @@ export interface Rozjizdka {
   obsazeni: Obsazeni[];
   casovac: Casovac | null; // společný (CPR Game)
   casovace: Record<string, Casovac>; // podle figuríny (Trénink)
+  vynechane?: number[]; // figuríny, které se nespustí (pokus NEPLATNÝ před startem)
   vyvolano: number | null;
   ukonceno: number | null;
 }

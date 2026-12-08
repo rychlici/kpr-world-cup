@@ -194,7 +194,7 @@ export function KoloSekce({ onSekce }: { onSekce: (s: Sekce) => void }) {
               data-testid="uzavrit-kolo"
               onClick={async () => {
                 const ok = await potvrd({ nadpis: `Uzavřít kolo ${kolo.nazev}?`, text: 'Po uzavření se určí postupující. Opravy výsledků pak půjdou jen do přípravy dalšího kola.', ano: 'Uzavřít kolo' });
-                if (ok !== null) await akce((x, c) => P.uzavriKolo(x, c, kolo.id), { zaloha: true, hotovo: 'Kolo je uzavřené.' });
+                if (ok !== null) await akce((x, c) => P.uzavriKolo(x, c, kolo.id), { hotovo: 'Kolo je uzavřené.' });
               }}
             >
               Uzavřít kolo
@@ -310,7 +310,7 @@ function Losovani({ s, kolo, kandidati }: { s: Soutez; kolo: Kolo; kandidati: st
             data-testid="uzamknout-los"
             onClick={async () => {
               const ok = await potvrd({ nadpis: 'Potvrdit a uzamknout los?', text: 'Los se uzamkne. Opakovat ho půjde jen přes RESETOVAT A ZNOVU VYLOSOVAT se záznamem v historii.', ano: 'Uzamknout' });
-              if (ok !== null) await akce((x, c) => P.uzamkniLos(x, c, kolo.id), { zaloha: true, hotovo: 'Los je uzamčený, semifinále připravené.' });
+              if (ok !== null) await akce((x, c) => P.uzamkniLos(x, c, kolo.id), { hotovo: 'Los je uzamčený, semifinále připravené.' });
             }}
           >
             Potvrdit a uzamknout

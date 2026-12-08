@@ -117,7 +117,7 @@ export function HistorieSekce({ onNova }: { onNova: (r: 'nova' | 'zkusebni' | 'p
                 </button>
               )}
               <span class="pozn">
-                {slozka.stav === 'povoleno' ? `Automatická záloha do složky ${slozka.nazev} po každém zveřejnění a uzavření kola.` : slozka.stav === 'zadna' ? 'Složka zatím není vybraná.' : ''}
+                {slozka.stav === 'povoleno' ? `Automatická záloha do složky ${slozka.nazev} po každé změně. Soubor POSLEDNI je vždy aktuální, po každém uzavřeném kole přibude navíc soubor s časem.` : slozka.stav === 'zadna' ? 'Složka zatím není vybraná.' : ''}
               </span>
             </div>
           ) : (

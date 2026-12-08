@@ -52,6 +52,12 @@ export function bezDiakritiky(t: string): string {
     .slice(0, 40);
 }
 
+/** Průběžná záloha: jeden soubor na soutěž, který se po každé změně přepíše. */
+export function nazevPosledniZalohy(s: Soutez): string {
+  const nazev = bezDiakritiky(s.nazev) || 'soutez';
+  return `KPR-zaloha-${s.zkusebni ? 'ZKUSEBNI-' : ''}${nazev}-${s.id.replace(/[^a-zA-Z0-9]/g, '').slice(0, 6)}-POSLEDNI.json`;
+}
+
 export function nazevSouboru(s: Soutez, druh: string, ted: number, pripona: string): string {
   const nazev = bezDiakritiky(s.nazev) || 'soutez';
   return `KPR-${druh}-${s.zkusebni ? 'ZKUSEBNI-' : ''}${nazev}-${casSouboru(ted)}.${pripona}`;

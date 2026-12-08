@@ -49,7 +49,7 @@ Data soutěže se ukládají v prohlížeči, a to zvlášť pro každou variant
 3. **Zkontrolujte plán** v sekci **Plán**. Aplikace navrhne formát, počet a velikost týmů a délky pokusů v QCPR. Když se soutěž nevejde, nabídne zkrácení. Plán potvrďte.
 4. **Rozdělte lidi do týmů** v sekci **Týmy** podle prezenční listiny (nepovinné), viz kapitola **Účastníci a rozdělení do týmů**.
 5. **Pojmenujte týmy** v sekci **Týmy** (nepovinné). Všude, i na obrazovce a v listině, se pak ukazuje číslo i jméno, například „5. Záchranáři“.
-6. **Vyberte složku pro zálohy** v sekci **Soutěže** (jen Chrome). Aplikace pak po každém zveřejnění a uzavření kola uloží zálohu do této složky sama. Bez složky horní lišta připomene, že je čas stáhnout zálohu.
+6. **Vyberte složku pro zálohy** v sekci **Soutěže** (jen Chrome). Aplikace pak po každé změně uloží zálohu do této složky sama, už od založení soutěže. Soubor s koncovkou POSLEDNI je vždy aktuální, po každém uzavřeném kole a na konci soutěže přibude navíc soubor s časem. Bez složky horní lišta připomene, že je čas stáhnout zálohu.
 7. **Zapojte projektor a otevřete obrazovku** podle kapitoly **Zapojení MacBooku a projektoru**.
 8. **Připojte figuríny v QCPR v pořadí 1 až 6**, aby čísla v QCPR seděla s cedulemi a s obrazovkou. Před první rozjížďkou to aplikace chce potvrdit.
 
@@ -239,7 +239,7 @@ Starší soutěže zůstávají v seznamu a jdou otevřít jen pro čtení. Post
 | Okno obrazovky se zavřelo | Sekce Obraz., Otevřít obrazovku. Nic se neztratí. |
 | „Administrace je už otevřená v jiném okně“ | Zapisovat smí jen jedno okno administrace. Pracujte v tom původním, nebo ho zavřete a klikněte na Zkusit znovu. |
 | Prohlížeč spadl nebo se restartoval MacBook | Otevřete aplikaci znovu. Soutěž pokračuje tam, kde skončila. |
-| Je potřeba jiný počítač | Na starém stáhněte zálohu (nebo vezměte poslední ze složky záloh), na novém ji načtěte na úvodní obrazovce. |
+| Je potřeba jiný počítač | Na starém stáhněte zálohu (nebo vezměte soubor POSLEDNI ze složky záloh), na novém ji načtěte na úvodní obrazovce. |
 | Varianta B hlásí chybějící Python | Potvrďte instalaci nástrojů pro vývojáře, nebo použijte aplikaci z webu. |
 | Varianta B hlásí obsazený port | Aplikace už běží. Soubor Spustit jen otevře prohlížeč. |
 

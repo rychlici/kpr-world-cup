@@ -744,6 +744,10 @@ export function oznacNeplatny(s: Soutez, ctx: Ctx, pokusId: string, poznamka: st
     const x = najdi(k.pokusy, pokusId, 'Pokus');
     x.stav = 'neplatny';
     x.poznamka = poznamka;
+    const puvodni = najdi(k.rozjizdky, r.id, 'Rozjížďka');
+    if (puvodni.rezimQcpr !== 'hra' && !puvodni.casovace[String(x.figurina)]) {
+      puvodni.vynechane = [...new Set([...(puvodni.vynechane ?? []), x.figurina])];
+    }
     const ko = najdi(k.kola, kolo.id, 'Kolo');
     let cil: Rozjizdka | null = null;
     if (r.typ === 'shoda') {
