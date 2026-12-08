@@ -71,7 +71,8 @@ Aplikace pak ukáže náhled a sama odhadne, kde je jméno, příjmení, pobočk
 **3. Rozdělte.** Zvolte, podle čeho míchat (pobočka, pozice, nebo nic a pak čistě náhodně), případně dvojice, které nesmí být spolu, třeba vedoucí a podřízený. Tlačítko **Rozdělit** spočítá týmy z počtu přítomných a plán se podle toho sám přepočítá. Byl už plán potvrzený, aplikace ho odemkne a vy ho potvrdíte znovu. Pod tlačítkem uvidíte kontrolu, například „v jednom týmu jsou nejvýš 2 lidé ze stejné pobočky, lépe to nejde“. Nelíbí se vám výsledek? **Zamíchat znovu**.
 
 **4. Rozdejte týmy.**
-- **Ukázat na obrazovce**: projektor ukáže abecední seznam „jméno a číslo týmu“. U velkých skupin se stránky po 15 sekundách střídají.
+- **Týmy na obrazovku**: projektor ukáže každý tým jako dlaždici s číslem a jmény členů, aby se lidé rovnou seskupili. Písmo se samo zvětší, aby bylo co největší. Když je týmů hodně a písmo by bylo moc malé, střídají se dvě strany po 20 sekundách.
+- **Jména podle abecedy**: projektor ukáže abecední seznam „jméno a číslo týmu“. Hodí se u velké skupiny, kde si člověk rychleji najde své jméno. Stránky se po 15 sekundách střídají.
 - **Karty týmů se jmény**: karty k vytištění, dvě na A4, se jmény členů. Tým si dopíše název.
 - **Seznam podle abecedy**: k vyvěšení u vstupu, na druhé straně přehled týmů pro lektory.
 

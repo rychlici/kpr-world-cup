@@ -542,7 +542,10 @@ export function UcastniciSekce() {
               </div>
               <div class="radek" style="margin-top:10px">
                 <button class="tl tmave" disabled={ro} onClick={() => akce((x, c) => P.nastavObrazovku(x, c, 'tymy'), { hotovo: 'Obrazovka ukazuje rozdělení do týmů.' })} data-testid="tymy-na-obrazovku">
-                  <Ikona nazev="obrazovka" /> Ukázat na obrazovce
+                  <Ikona nazev="obrazovka" /> Týmy na obrazovku
+                </button>
+                <button class="tl" disabled={ro} onClick={() => akce((x, c) => P.nastavObrazovku(x, c, 'abeceda'), { hotovo: 'Obrazovka ukazuje jména podle abecedy.' })} data-testid="abeceda-na-obrazovku">
+                  Jména podle abecedy
                 </button>
                 <button class="tl" onClick={() => window.open(`./tisk.html?co=karty&id=${s.id}`, '_blank')} data-testid="tisk-karet">
                   <Ikona nazev="tisk" /> Karty týmů se jmény

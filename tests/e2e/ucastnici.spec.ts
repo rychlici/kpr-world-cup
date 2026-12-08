@@ -60,9 +60,19 @@ test('prezenční listina: vložit, prezence, rozdělit, opozdilec, obrazovka a 
   await page.getByTestId('tymy-na-obrazovku').click();
   const tymy = obr.getByTestId('o-tymy');
   await expect(tymy).toBeVisible();
+  await expect(tymy.locator('.o-tymdl-tym')).toHaveCount(velikosti.length);
   await expect(tymy.locator('.o-tymy-radek')).toHaveCount(26);
   await expect(tymy).toContainText('Pozdní Karel');
+  // Každá dlaždice má členy svého týmu.
+  for (const [i, n] of velikosti.entries()) {
+    const navic = (await tymy.getByTestId(`o-tym-${i + 1}`).textContent())?.includes('Pozdní Karel') ? 1 : 0;
+    await expect(tymy.getByTestId(`o-tym-${i + 1}`).locator('li')).toHaveCount(n + navic);
+  }
   await snimek(obr, `${info.project.name}-obrazovka-tymy`);
+  await page.getByTestId('abeceda-na-obrazovku').click();
+  await expect(obr.locator('.o-tymy .o-tymy-radek')).toHaveCount(26);
+  await expect(obr.getByRole('heading', { name: 'NAJDĚTE SVÉ JMÉNO' })).toBeVisible();
+  await snimek(obr, `${info.project.name}-obrazovka-abeceda`);
 
   // Karty týmů se jmény.
   const [karty] = await Promise.all([context.waitForEvent('page'), page.getByTestId('tisk-karet').click()]);

@@ -557,11 +557,14 @@ function KonecnePohled({ s, ted }: { s: Soutez; ted: number }) {
   );
 }
 
+const pocetLidi = (n: number) => `${n} ${n === 1 ? 'ČLOVĚK' : n >= 2 && n <= 4 ? 'LIDÉ' : 'LIDÍ'}`;
+const pocetTymu = (n: number) => `${n} ${n === 1 ? 'TÝM' : n >= 2 && n <= 4 ? 'TÝMY' : 'TÝMŮ'}`;
+
 const NA_STRANU_TYMU = 76; // 4 sloupce po 19 řádcích
 const STRANA_TYMU_MS = 15000;
 
-/** Najděte svůj tým: abecední seznam jmen s číslem týmu, při velkém počtu lidí se stránky střídají. */
-function TymyPohled({ s, ted }: { s: Soutez; ted: number }) {
+/** Jména podle abecedy s číslem týmu, při velkém počtu lidí se stránky střídají. */
+function AbecedaPohled({ s, ted }: { s: Soutez; ted: number }) {
   const { seznam } = useUcastnici(s.id);
   const lidi = seradJmena((seznam?.ucastnici ?? []).filter((u) => u.pritomen && u.tym !== null));
   const stran = Math.max(1, Math.ceil(lidi.length / NA_STRANU_TYMU));
@@ -573,7 +576,7 @@ function TymyPohled({ s, ted }: { s: Soutez; ted: number }) {
   const sloupcu = Math.max(1, Math.min(4, Math.ceil(vyrez.length / radku)));
   return (
     <>
-      <Hlava s={s} titul="NAJDĚTE SVŮJ TÝM" podtitul={lidi.length ? `${lidi.length} LIDÍ, ${tymu} TÝMŮ${stran > 1 ? `, STRANA ${strana + 1} Z ${stran}` : ''}` : s.nazev} ted={ted} />
+      <Hlava s={s} titul="NAJDĚTE SVÉ JMÉNO" podtitul={lidi.length ? `${pocetLidi(lidi.length)}, ${pocetTymu(tymu)}${stran > 1 ? `, STRANA ${strana + 1} Z ${stran}` : ''}` : s.nazev} ted={ted} />
       {lidi.length === 0 ? (
         <div class="o-stred">
           <div class="o-velky-text">TÝMY SE PRÁVĚ MÍCHAJÍ</div>
@@ -590,6 +593,101 @@ function TymyPohled({ s, ted }: { s: Soutez; ted: number }) {
               <span class="o-tymy-cislo">{u.tym}</span>
             </div>
           ))}
+        </div>
+      )}
+      {stran > 1 && (
+        <div class="o-tymy-strany">
+          {Array.from({ length: stran }, (_, i) => (
+            <span key={i} class={i === strana ? 'aktivni' : ''} />
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
+const MEZERA_TYMU = 20;
+const HLAVA_DLAZDICE = 100; // pruh, číslo týmu a okraje
+
+/** Rozvržení dlaždic týmů: kolik sloupců a jak velké písmo, aby se všechno vešlo a bylo co největší. */
+export function rozvrhTymu(tymu: number, nejvicClenu: number, nejdelsiJmeno: number, w: number, h: number) {
+  const mezera = MEZERA_TYMU;
+  let nej = { sloupcu: 1, pismo: 0 };
+  for (let sloupcu = 1; sloupcu <= Math.min(8, tymu); sloupcu++) {
+    const radku = Math.ceil(tymu / sloupcu);
+    const sirka = (w - mezera * (sloupcu - 1)) / sloupcu - 36;
+    const vyska = (h - mezera * (radku - 1)) / radku - HLAVA_DLAZDICE;
+    const pismo = Math.min(vyska / Math.max(1, nejvicClenu) / 1.3, sirka / Math.max(8, nejdelsiJmeno) / 0.56, 44);
+    if (pismo > nej.pismo + 0.5) nej = { sloupcu, pismo };
+  }
+  return { sloupcu: nej.sloupcu, pismo: Math.floor(nej.pismo) };
+}
+
+const MIN_PISMO_TYMU = 22;
+const STRANA_DLAZDIC_MS = 20000;
+
+/** Najděte svůj tým: dlaždice s číslem týmu a jeho členy. Když se nevejdou čitelně, střídají se dvě strany. */
+function TymyPohled({ s, ted }: { s: Soutez; ted: number }) {
+  const { seznam } = useUcastnici(s.id);
+  const mrizka = useRef<HTMLDivElement>(null);
+  const [plocha, setPlocha] = useState({ w: 1792, h: 760 });
+  useEffect(() => {
+    const el = mrizka.current;
+    if (el && (Math.abs(el.clientWidth - plocha.w) > 1 || Math.abs(el.clientHeight - plocha.h) > 1)) setPlocha({ w: el.clientWidth, h: el.clientHeight });
+  });
+  const lidi = (seznam?.ucastnici ?? []).filter((u) => u.pritomen && u.tym !== null);
+  const tymy = s.jednotky
+    .map((j) => ({ j, clenove: seradJmena(lidi.filter((u) => u.tym === j.cislo)) }))
+    .filter((t) => t.clenove.length > 0);
+  const nejvic = Math.max(1, ...tymy.map((t) => t.clenove.length));
+  const nejdelsi = Math.max(0, ...lidi.map((u) => u.jmeno.length));
+  let stran = 1;
+  let r = rozvrhTymu(tymy.length, nejvic, nejdelsi, plocha.w, plocha.h);
+  if (r.pismo < MIN_PISMO_TYMU && tymy.length > 8) {
+    stran = 2;
+    r = rozvrhTymu(Math.ceil(tymy.length / 2), nejvic, nejdelsi, plocha.w, plocha.h);
+  }
+  const naStranu = Math.ceil(tymy.length / stran);
+  const strana = Math.floor(ted / STRANA_DLAZDIC_MS) % stran;
+  const vyrez = tymy.slice(strana * naStranu, (strana + 1) * naStranu);
+  const radku = Math.max(1, Math.ceil(naStranu / r.sloupcu));
+  return (
+    <>
+      <Hlava
+        s={s}
+        titul="NAJDĚTE SVŮJ TÝM"
+        podtitul={tymy.length ? `${pocetLidi(lidi.length)}, ${pocetTymu(tymy.length)}${stran > 1 ? `, TÝMY ${vyrez[0].j.cislo} AŽ ${vyrez[vyrez.length - 1].j.cislo}` : ''}` : s.nazev}
+        ted={ted}
+      />
+      {tymy.length === 0 ? (
+        <div class="o-stred">
+          <div class="o-velky-text">TÝMY SE PRÁVĚ MÍCHAJÍ</div>
+        </div>
+      ) : (
+        <div
+          class="o-tymdl"
+          ref={mrizka}
+          data-testid="o-tymy"
+          style={{ gridTemplateColumns: `repeat(${r.sloupcu}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${radku}, minmax(0, 1fr))`, '--pismo': `${r.pismo}px` }}
+        >
+          {vyrez.map(({ j, clenove }) => {
+            const vlastni = !/^(tým|soutěžící)\s+\d+$/i.test(j.nazev.trim());
+            return (
+              <div key={j.id} class="o-tymdl-tym" data-testid={`o-tym-${j.cislo}`}>
+                <div class="o-tymdl-hlava">
+                  <span class="o-tymdl-cislo">{j.cislo}</span>
+                  <span class="o-tymdl-nazev">{vlastni ? j.nazev : 'TÝM'}</span>
+                </div>
+                <ul class="o-tymdl-clenove">
+                  {clenove.map((u) => (
+                    <li key={u.id} class="o-tymy-radek">
+                      {u.jmeno}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            );
+          })}
         </div>
       )}
       {stran > 1 && (
@@ -703,6 +801,9 @@ export function Obrazovka() {
         break;
       case 'tymy':
         obsah = <TymyPohled s={s} ted={ted} />;
+        break;
+      case 'abeceda':
+        obsah = <AbecedaPohled s={s} ted={ted} />;
         break;
       default:
         obsah = <Cekame s={s} z={z} ted={ted} />;
