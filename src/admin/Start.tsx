@@ -80,11 +80,29 @@ export function NacistZalohu({ onHotovo }: { onHotovo: () => void }) {
 }
 
 export function Archiv({ souteze, onHotovo }: { souteze: Soutez[]; onHotovo?: () => void }) {
-  if (souteze.length === 0) return null;
+  const [smazane, setSmazane] = useState<string[]>([]);
+  const [aktivni, setAktivni] = useState<string | null>(null);
+  useEffect(() => {
+    void db.aktivniSoutezId().then(setAktivni);
+  }, [souteze]);
+  const zbyva = souteze.filter((s) => !smazane.includes(s.id));
+  if (zbyva.length === 0) return null;
+  const smaz = async (s: Soutez) => {
+    const ok = await potvrd({
+      nadpis: 'Smazat soutěž?',
+      text: `Soutěž „${s.nazev || 'bez názvu'}“ se z tohoto počítače smaže i s výsledky, historií a jmény účastníků. Vrátit to půjde jen ze zálohy, pokud ji máte.`,
+      ano: 'Smazat soutěž',
+      nebezpeci: true,
+    });
+    if (ok === null) return;
+    await db.smazSoutez(s.id);
+    setSmazane((x) => [...x, s.id]);
+    oznam(`Soutěž „${s.nazev || 'bez názvu'}“ je smazaná.`, 'ok');
+  };
   return (
     <div class="karta">
       <h3>Soutěže v tomto počítači</h3>
-      <table class="tab">
+      <table class="tab" data-testid="archiv">
         <thead>
           <tr>
             <th>Název</th>
@@ -94,34 +112,43 @@ export function Archiv({ souteze, onHotovo }: { souteze: Soutez[]; onHotovo?: ()
           </tr>
         </thead>
         <tbody>
-          {souteze.map((s) => (
-            <tr key={s.id}>
-              <td>
-                {s.nazev || 'Bez názvu'} {s.zkusebni && <span class="stitek svetly">zkušební</span>}
-              </td>
-              <td>{new Date(s.vytvoreno).toLocaleString('cs-CZ', { dateStyle: 'short', timeStyle: 'short' })}</td>
-              <td>{s.ukonceno ? 'dokončená' : s.zahajeno ? 'rozběhnutá' : 'připravená'}</td>
-              <td class="radek" style="justify-content:flex-end">
-                <button class="tl male" onClick={async () => { await obchod.nacti(s.id, true); onHotovo?.(); }}>
-                  Jen číst
-                </button>
-                <button
-                  class="tl male"
-                  onClick={async () => {
-                    if (obchod.soutez?.id === s.id && !obchod.jenCteni) return;
-                    const ok = await potvrd({ nadpis: 'Pokračovat v této soutěži?', text: 'Soutěž se stane aktivní. Obrazovka začne ukazovat ji.', ano: 'Pokračovat' });
-                    if (ok === null) return;
-                    await obchod.aktivuj(s);
-                    onHotovo?.();
-                  }}
-                >
-                  Pokračovat
-                </button>
-              </td>
-            </tr>
-          ))}
+          {zbyva.map((s) => {
+            const otevrena = s.id === aktivni || s.id === obchod.soutez?.id;
+            return (
+              <tr key={s.id}>
+                <td>
+                  {s.nazev || 'Bez názvu'} {s.zkusebni && <span class="stitek svetly">zkušební</span>} {s.id === aktivni && <span class="stitek ok">aktivní</span>}
+                </td>
+                <td>{new Date(s.vytvoreno).toLocaleString('cs-CZ', { dateStyle: 'short', timeStyle: 'short' })}</td>
+                <td>{s.ukonceno ? 'dokončená' : s.zahajeno ? 'rozběhnutá' : 'připravená'}</td>
+                <td class="radek" style="justify-content:flex-end">
+                  <button class="tl male" onClick={async () => { await obchod.nacti(s.id, true); onHotovo?.(); }}>
+                    Jen číst
+                  </button>
+                  <button
+                    class="tl male"
+                    onClick={async () => {
+                      if (obchod.soutez?.id === s.id && !obchod.jenCteni) return;
+                      const ok = await potvrd({ nadpis: 'Pokračovat v této soutěži?', text: 'Soutěž se stane aktivní. Obrazovka začne ukazovat ji.', ano: 'Pokračovat' });
+                      if (ok === null) return;
+                      await obchod.aktivuj(s);
+                      onHotovo?.();
+                    }}
+                  >
+                    Pokračovat
+                  </button>
+                  {!otevrena && (
+                    <button class="tl male nebezpeci" onClick={() => void smaz(s)} data-testid="smazat-soutez">
+                      Smazat
+                    </button>
+                  )}
+                </td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
+      <p class="pozn">Otevřenou soutěž smazat nejde. Nejdřív založte novou nebo přepněte na jinou.</p>
     </div>
   );
 }
@@ -181,7 +208,7 @@ function Pruvodce({ rezim, onHotovo, onZpet }: { rezim: 'nova' | 'zkusebni' | 'p
         <h1>{rezim === 'zkusebni' ? 'Zkušební soutěž' : 'Nová soutěž'}</h1>
         <div class="pod">PRŮVODCE ZALOŽENÍM</div>
       </div>
-      {rezim === 'zkusebni' && <div class="zprava info">Zkušební soutěž nezasahuje do ostré. Po vyzkoušení ji jedním tlačítkem smažete v sekci Historie.</div>}
+      {rezim === 'zkusebni' && <div class="zprava info">Zkušební soutěž nezasahuje do ostré. Po vyzkoušení ji jedním tlačítkem smažete v sekci Soutěže.</div>}
       <div class="karta kroky-zalozeni">
         <div class="krok-zalozeni">
           <label class="pole">

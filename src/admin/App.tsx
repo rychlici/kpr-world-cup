@@ -25,7 +25,7 @@ const SEKCE: { id: Sekce; nazev: string; ikona: string }[] = [
   { id: 'kolo', nazev: 'Kolo', ikona: 'kolo' },
   { id: 'poradi', nazev: 'Pořadí', ikona: 'poradi' },
   { id: 'obrazovka', nazev: 'Obraz.', ikona: 'obrazovka' },
-  { id: 'historie', nazev: 'Historie', ikona: 'historie' },
+  { id: 'historie', nazev: 'Soutěže', ikona: 'historie' },
 ];
 
 function sekceZAdresy(): Sekce | null {

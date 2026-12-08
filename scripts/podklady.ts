@@ -252,6 +252,7 @@ function provozni(): string {
       <div class="box"><h3>Na místě</h3><ul class="check">
         <li>Projektor jako rozšířený monitor, ne zrcadlení, a posunutý v Uspořádat… na správnou stranu.</li>
         <li>Aplikace ve dvou oknech: administrace na MacBooku, obrazovka na projektoru přes celou plochu (klávesa F).</li>
+        <li>Nová soutěž pro tuto akci: sekce Soutěže, tlačítko Nová soutěž. Starou soutěž tam můžete smazat.</li>
         <li>Zadaný počet lidí, režim a čas. Plán potvrzený.</li><li>MacBook se neuspává, zapnuté Nerušit.</li>
         <li>Jeden zkušební pokus, výsledek se propsal na obrazovku.</li></ul></div>
     </div>

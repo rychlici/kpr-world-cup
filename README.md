@@ -38,16 +38,16 @@ Varianta B potřebuje Python 3. Když chybí, macOS nabídne instalaci nástroj�
 
 ### Důležité: kde jsou data
 
-Data soutěže se ukládají v prohlížeči, a to zvlášť pro každou variantu. Aplikace z webu a aplikace z disku **nevidí data té druhé**. Když přecházíte z jedné na druhou, přeneste soutěž zálohou: v sekci **Historie** klikněte na **Stáhnout zálohu teď** a v druhé variantě na úvodní obrazovce na **Načíst zálohu (JSON)**. Stejně se přenáší soutěž na jiný počítač.
+Data soutěže se ukládají v prohlížeči, a to zvlášť pro každou variantu. Aplikace z webu a aplikace z disku **nevidí data té druhé**. Když přecházíte z jedné na druhou, přeneste soutěž zálohou: v sekci **Soutěže** klikněte na **Stáhnout zálohu teď** a v druhé variantě na úvodní obrazovce na **Načíst zálohu (JSON)**. Stejně se přenáší soutěž na jiný počítač.
 
 ## Před soutěží
 
-1. **Vyzkoušejte si to.** Na úvodní obrazovce zvolte **Zkušební soutěž**. Je oddělená od ostré, po vyzkoušení ji v sekci Historie smažete jedním tlačítkem.
-2. **Založte soutěž.** Název, počet lidí, týmy nebo jednotlivci, čas na soutěž, lektoři, případně čas startu. Aplikace hned ukáže, jestli se soutěž do času vejde.
+1. **Vyzkoušejte si to.** Na úvodní obrazovce zvolte **Zkušební soutěž**. Je oddělená od ostré, po vyzkoušení ji v sekci **Soutěže** smažete jedním tlačítkem.
+2. **Založte soutěž.** Název, počet lidí, týmy nebo jednotlivci, čas na soutěž, lektoři, případně čas startu. Aplikace hned ukáže, jestli se soutěž do času vejde. Když se po otevření aplikace ukáže minulá nebo zkušební soutěž, založte novou v sekci **Soutěže** tlačítkem **Nová soutěž**, viz kapitola **Nová soutěž a smazání staré**.
 3. **Zkontrolujte plán** v sekci **Plán**. Aplikace navrhne formát, počet a velikost týmů a délky pokusů v QCPR. Když se soutěž nevejde, nabídne zkrácení. Plán potvrďte.
 4. **Rozdělte lidi do týmů** v sekci **Týmy** podle prezenční listiny (nepovinné), viz kapitola **Účastníci a rozdělení do týmů**.
 5. **Pojmenujte týmy** v sekci **Týmy** (nepovinné). Všude, i na obrazovce a v listině, se pak ukazuje číslo i jméno, například „5. Záchranáři“.
-6. **Vyberte složku pro zálohy** v sekci **Historie** (jen Chrome). Aplikace pak po každém zveřejnění a uzavření kola uloží zálohu do této složky sama. Bez složky horní lišta připomene, že je čas stáhnout zálohu.
+6. **Vyberte složku pro zálohy** v sekci **Soutěže** (jen Chrome). Aplikace pak po každém zveřejnění a uzavření kola uloží zálohu do této složky sama. Bez složky horní lišta připomene, že je čas stáhnout zálohu.
 7. **Zapojte projektor a otevřete obrazovku** podle kapitoly **Zapojení MacBooku a projektoru**.
 8. **Připojte figuríny v QCPR v pořadí 1 až 6**, aby čísla v QCPR seděla s cedulemi a s obrazovkou. Před první rozjížďkou to aplikace chce potvrdit.
 
@@ -198,16 +198,29 @@ Obrazovka se ovládá jen z administrace, sekce **Obraz.** Režim **AUTOMATICKY*
 
 Klávesa **F** v okně obrazovky přepíná celou obrazovku. Když se okno obrazovky zavře, otevřete ho znovu tlačítkem **Otevřít obrazovku**. Nic se neztratí.
 
+## Nová soutěž a smazání staré
+
+Aplikace si pamatuje poslední otevřenou soutěž. Po otevření odkazu proto uvidíte minulou akci nebo zkušební soutěž. Novou založíte takto:
+
+1. V levém menu otevřete sekci **Soutěže**.
+2. Klikněte na **Nová soutěž**.
+3. Vyplňte název, počet lidí, týmy nebo jednotlivce a čas. Jména lektorů a délka úvodu a vyhlášení se převezmou z minulé soutěže.
+4. Nová soutěž je hned aktivní a obrazovka začne ukazovat ji.
+
+Minulá soutěž se tím nesmaže. Zůstane v seznamu **Soutěže v tomto počítači**. Když ji už nepotřebujete, klikněte u ní na **Smazat** a potvrďte. Smaže se i s výsledky, historií a jmény účastníků. Vrátit ji půjde jen ze zálohy. Otevřenou soutěž smazat nejde, nejdřív založte novou nebo přepněte na jinou.
+
+Výsledky pro klienta si před smazáním stáhněte, viz kapitola **Po soutěži**.
+
 ## Po soutěži
 
-V sekci **Historie**:
+V sekci **Soutěže**:
 
 * **CSV konečného pořadí** a **CSV všech pokusů** (otevřete v Excelu nebo Numbers).
 * **Tisková výsledková listina** (v dialogu tisku lze zvolit Uložit jako PDF).
 * **Stáhnout zálohu teď**: soubor JSON s celou soutěží a historií.
-* **Nová soutěž s převzetím nastavení** pro další akci.
+* **Nová soutěž** pro další akci.
 
-Starší soutěže zůstávají v archivu a jdou otevřít jen pro čtení.
+Starší soutěže zůstávají v seznamu a jdou otevřít jen pro čtení. Postup, jak začít novou soutěž a smazat starou, je v kapitole **Nová soutěž a smazání staré**.
 
 ## Když se něco pokazí
 
@@ -224,7 +237,7 @@ Starší soutěže zůstávají v archivu a jdou otevřít jen pro čtení.
 | Varianta B hlásí chybějící Python | Potvrďte instalaci nástrojů pro vývojáře, nebo použijte aplikaci z webu. |
 | Varianta B hlásí obsazený port | Aplikace už běží. Soubor Spustit jen otevře prohlížeč. |
 
-Každá změna se zapisuje do **historie** (sekce Historie): kdo, kdy, co a jaká byla původní hodnota. Nic se z ní nemaže.
+Každá změna se zapisuje do **historie** (sekce Soutěže, dole): kdo, kdy, co a jaká byla původní hodnota. Nic se z ní nemaže.
 
 ---
 

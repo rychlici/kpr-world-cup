@@ -64,6 +64,26 @@ export function HistorieSekce({ onNova }: { onNova: (r: 'nova' | 'zkusebni' | 'p
   return (
     <>
       <div class="karta">
+        <h2>Soutěže</h2>
+        <div class="radek" style="margin-bottom:8px">
+          <button class="tl hlavni" onClick={() => onNova('prevzit')} data-testid="nova-soutez-dalsi">
+            Nová soutěž
+          </button>
+          {!s.zkusebni && (
+            <button class="tl" onClick={() => onNova('zkusebni')}>
+              Zkušební soutěž
+            </button>
+          )}
+          {s.zkusebni && !o.jenCteni && (
+            <button class="tl nebezpeci" onClick={smazZkusebni} data-testid="smazat-zkusebni">
+              Smazat zkušební soutěž
+            </button>
+          )}
+        </div>
+        <p class="pozn">Nová soutěž převezme jména lektorů a délku úvodu a vyhlášení. Název, počet lidí a čas vyplníte znovu. Tahle soutěž zůstane v seznamu níže.</p>
+        <Archiv souteze={souteze} />
+      </div>
+      <div class="karta">
         <h2>Záloha a obnova</h2>
         <div class="sloupec">
           {umiSlozku() ? (
@@ -131,25 +151,6 @@ export function HistorieSekce({ onNova }: { onNova: (r: 'nova' | 'zkusebni' | 'p
         </div>
       </div>
 
-      <div class="karta">
-        <h2>Soutěže</h2>
-        <div class="radek" style="margin-bottom:8px">
-          <button class="tl" onClick={() => onNova('prevzit')}>
-            Nová soutěž s převzetím nastavení
-          </button>
-          {!s.zkusebni && (
-            <button class="tl" onClick={() => onNova('zkusebni')}>
-              Zkušební soutěž
-            </button>
-          )}
-          {s.zkusebni && !o.jenCteni && (
-            <button class="tl nebezpeci" onClick={smazZkusebni} data-testid="smazat-zkusebni">
-              Smazat zkušební soutěž
-            </button>
-          )}
-        </div>
-        <Archiv souteze={souteze} />
-      </div>
 
       <div class="karta">
         <div class="radek mezera">
