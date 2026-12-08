@@ -32,8 +32,18 @@ test('shoda v nasazení do rozstřelů: rozstřel ze shody jde zapsat po uzavře
   await potvrdDialog(page);
   const rozstrel = shoda.locator('.rozjizdka');
   await expect(rozstrel).toHaveCount(1);
+  // První rozstřel skončí znovu shodou: lektor může založit další rozstřel.
   await zapis(page, rozstrel, 1, 80);
-  await zapis(page, rozstrel, 2, 70);
+  await zapis(page, rozstrel, 2, 80);
+  await shoda.getByTestId('potvrdit-rozstrel').click();
+  await expect(shoda.getByTestId('zalozit-rozstrel')).toBeVisible();
+  await expect(shoda.getByTestId('ulozit-rozhodnuti')).toBeVisible();
+  await shoda.getByTestId('zalozit-rozstrel').click();
+  await potvrdDialog(page);
+  const druhy = shoda.locator('.rozjizdka');
+  await expect(druhy).toHaveCount(1);
+  await zapis(page, druhy, 1, 80);
+  await zapis(page, druhy, 2, 70);
   await shoda.getByTestId('potvrdit-rozstrel').click();
   await expect(page.getByTestId('shoda')).toHaveCount(0);
   await expect(page.getByTestId('pripravit-kolo')).toBeVisible();
