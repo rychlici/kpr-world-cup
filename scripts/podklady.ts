@@ -433,7 +433,7 @@ function zaloha(): string {
     <table class="tab mini nahled" style="margin-top:2mm"><thead><tr><th>Týmů</th><th>Kvalifikační rozjížďky</th><th>Boj o 17. místo</th><th>Boj o 18. místo</th><th>Do rozstřelů</th></tr></thead><tbody>${velikosti}</tbody></table>
     ${sekce(12, 'Jiný počet týmů')}
     <table class="tab mini"><thead><tr><th style="width:22mm">Týmů</th><th>Průběh</th></tr></thead><tbody>
-      <tr><td>2 až 6</td><td><b>Liga, 3 kola.</b> Všichni v každém kole, první kolo Trénink, další CPR Game. Body za místo v kole: 1. místo tolik bodů, kolik je týmů, poslední 1 bod. Vítěz má nejvíc bodů, při rovnosti rozhoduje místo ve finále (posledním kole).</td></tr>
+      <tr><td>2 až 6</td><td><b>Liga.</b> Počet kol je v plánu z aplikace, obvykle 3. Všichni v každém kole, první kolo Trénink, další CPR Game. Body za místo v kole: 1. místo tolik bodů, kolik je týmů, poslední 1 bod. Vítěz má nejvíc bodů, při rovnosti rozhoduje místo ve finále (posledním kole).</td></tr>
       <tr><td>7 až 12</td><td>Kvalifikace ve 2 rozjížďkách. 6 nejlepších podle procent ze všech rozjížděk dohromady jde do finále. Ostatní mohou hrát malé finále.</td></tr>
       <tr><td>13 až 18</td><td>Kvalifikace ve 3 rozjížďkách. 12 nejlepších podle procent jde do 2 semifinále (los nebo had), z každého první 3 do finále.</td></tr>
       <tr><td>19 až 24</td><td>Tento sešit.</td></tr>
