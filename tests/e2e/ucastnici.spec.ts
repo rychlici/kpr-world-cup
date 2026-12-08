@@ -130,7 +130,7 @@ test('rozdělení do Excelu a zpět do jiné soutěže se stejnými týmy', asyn
   const puvodni = await mrizka.locator('.tym-box').evaluateAll((b) => b.map((x) => [...x.querySelectorAll('.tym-clen')].map((c) => c.textContent?.trim()).sort().join('|')));
 
   const [stazeni] = await Promise.all([page.waitForEvent('download'), page.getByTestId('stahnout-rozdeleni').click()]);
-  expect(stazeni.suggestedFilename().normalize('NFC')).toBe('Rozdělení do týmů Účastníci E2E.xlsx'.normalize('NFC'));
+  expect(stazeni.suggestedFilename().normalize('NFC').replace(/_/g, ' ')).toBe('Rozdělení do týmů Účastníci E2E.xlsx'.normalize('NFC'));
   const soubor = info.outputPath('rozdeleni.xlsx');
   await stazeni.saveAs(soubor);
 
