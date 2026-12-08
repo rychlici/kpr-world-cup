@@ -45,10 +45,39 @@ Data soutěže se ukládají v prohlížeči, a to zvlášť pro každou variant
 1. **Vyzkoušejte si to.** Na úvodní obrazovce zvolte **Zkušební soutěž**. Je oddělená od ostré, po vyzkoušení ji v sekci Historie smažete jedním tlačítkem.
 2. **Založte soutěž.** Název, počet lidí, týmy nebo jednotlivci, čas na soutěž, lektoři, případně čas startu. Aplikace hned ukáže, jestli se soutěž do času vejde.
 3. **Zkontrolujte plán** v sekci **Plán**. Aplikace navrhne formát, počet a velikost týmů a délky pokusů v QCPR. Když se soutěž nevejde, nabídne zkrácení. Plán potvrďte.
-4. **Pojmenujte týmy** v sekci **Týmy** (nepovinné). Všude, i na obrazovce a v listině, se pak ukazuje číslo i jméno, například „5. Záchranáři“.
-5. **Vyberte složku pro zálohy** v sekci **Historie** (jen Chrome). Aplikace pak po každém zveřejnění a uzavření kola uloží zálohu do této složky sama. Bez složky horní lišta připomene, že je čas stáhnout zálohu.
-6. **Zapojte projektor a otevřete obrazovku** podle kapitoly **Zapojení MacBooku a projektoru**.
-7. **Připojte figuríny v QCPR v pořadí 1 až 6**, aby čísla v QCPR seděla s cedulemi a s obrazovkou. Před první rozjížďkou to aplikace chce potvrdit.
+4. **Rozdělte lidi do týmů** v sekci **Týmy** podle prezenční listiny (nepovinné), viz kapitola **Účastníci a rozdělení do týmů**.
+5. **Pojmenujte týmy** v sekci **Týmy** (nepovinné). Všude, i na obrazovce a v listině, se pak ukazuje číslo i jméno, například „5. Záchranáři“.
+6. **Vyberte složku pro zálohy** v sekci **Historie** (jen Chrome). Aplikace pak po každém zveřejnění a uzavření kola uloží zálohu do této složky sama. Bez složky horní lišta připomene, že je čas stáhnout zálohu.
+7. **Zapojte projektor a otevřete obrazovku** podle kapitoly **Zapojení MacBooku a projektoru**.
+8. **Připojte figuríny v QCPR v pořadí 1 až 6**, aby čísla v QCPR seděla s cedulemi a s obrazovkou. Před první rozjížďkou to aplikace chce potvrdit.
+
+## Účastníci a rozdělení do týmů
+
+Aplikace umí z prezenční listiny sama namíchat týmy, třeba tak, aby se promíchaly pobočky a pozice napříč firmou. Najdete to nahoře v sekci **Týmy**.
+
+**1. Načtěte seznam.** Jde to předem doma i ráno na místě.
+
+| Co máte | Jak to načíst |
+|---|---|
+| Excel (.xlsx) nebo CSV | Tlačítko **Vybrat soubor**, nebo soubor přetáhněte myší. |
+| PDF z počítače (text jde označit) | Stejně, aplikace text přečte sama. |
+| Fotka nebo naskenované PDF | Otevřete ji na Macu v Náhledu, označte text myší, zkopírujte (Cmd+C) a vložte do pole (Cmd+V). Mac text přečte sám a bez internetu. Ručně psaná jména po načtení projděte. |
+| Cokoliv jiného | Vložte do pole: jedno jméno na řádek, pobočku a pozici za středník. Z Excelu stačí označit sloupce a zkopírovat. |
+
+Aplikace pak ukáže náhled a sama odhadne, kde je jméno, příjmení, pobočka a pozice. Když se splete, sloupec v náhledu přepnete. Starý formát .xls a soubory z Numbers uložte jako .xlsx nebo tabulku zkopírujte.
+
+**2. Odškrtejte prezenci.** Kdo nepřišel, tomu zrušte zaškrtnutí. Kdo chybí na seznamu, toho dopište dole. Stejná jména aplikace hlásí.
+
+**3. Rozdělte.** Zvolte, podle čeho míchat (pobočka, pozice, nebo nic a pak čistě náhodně), případně dvojice, které nesmí být spolu, třeba vedoucí a podřízený. Tlačítko **Rozdělit** spočítá týmy z počtu přítomných a plán se podle toho sám přepočítá. Byl už plán potvrzený, aplikace ho odemkne a vy ho potvrdíte znovu. Pod tlačítkem uvidíte kontrolu, například „v jednom týmu jsou nejvýš 2 lidé ze stejné pobočky, lépe to nejde“. Nelíbí se vám výsledek? **Zamíchat znovu**.
+
+**4. Rozdejte týmy.**
+- **Ukázat na obrazovce**: projektor ukáže abecední seznam „jméno a číslo týmu“. U velkých skupin se stránky po 15 sekundách střídají.
+- **Karty týmů se jmény**: karty k vytištění, dvě na A4, se jmény členů. Tým si dopíše název.
+- **Seznam podle abecedy**: k vyvěšení u vstupu, na druhé straně přehled týmů pro lektory.
+
+**Opozdilec.** Dopište ho dole nebo mu zaškrtněte prezenci. Aplikace ho dá do nejmenšího týmu, kde je nejméně lidí z jeho pobočky, a řekne kam. Ručně jde kohokoliv přesunout v seznamu ve sloupci Tým. Po zahájení soutěže se týmy už znovu nemíchají.
+
+**Jména a soukromí.** Jména zůstávají jen v prohlížeči na tomto MacBooku. Nejsou v soutěži, takže se nedostanou do zálohy, exportu výsledků ani historie, ukládají se tam jen počty členů. Aplikace je sama smaže 2 hodiny po konci soutěže (seznam, ze kterého soutěž nikdy nebyla, po 30 dnech). Smazat je jde i hned tlačítkem **Smazat jména teď**. Když soutěž obnovujete ze zálohy na jiném počítači, jména tam nebudou. Vytištěné karty a seznam proto ponechte u sebe.
 
 ## Zapojení MacBooku a projektoru
 

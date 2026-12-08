@@ -8,7 +8,8 @@ import { aktivniKola, konecnePoradi, poradiKola, rozjizdkyKola, tabulkaLigy } fr
 import type { Kolo, Soutez } from '../core/types';
 import { POLE } from '../core/types';
 import * as db from '../data/db';
-import { oznaceniId } from '../core/jmena';
+import { oznaceni, oznaceniId } from '../core/jmena';
+import { seradJmena, type SeznamUcastniku } from '../core/ucastnici';
 
 const jm = (s: Soutez, id: string) => oznaceniId(s, id);
 
@@ -169,19 +170,134 @@ function Listina({ s }: { s: Soutez }) {
   );
 }
 
+const CO = new URLSearchParams(location.search).get('co') ?? 'listina';
+const VYCHOZI_KOLA = ['Kvalifikace', 'Boj o postup', 'Rozstřel', 'Semifinále', 'Finále'];
+const vychoziNazev = (n: string, cislo: number) => new RegExp(`^(tým|soutěžící)\\s+${cislo}$`, 'i').test(n.trim());
+
+function Ovladani({ tip }: { tip: string }) {
+  return (
+    <div class="ovladani">
+      <button onClick={() => window.print()}>Vytisknout</button>
+      <span>{tip}</span>
+    </div>
+  );
+}
+
+/** Karty týmů s předvyplněnými jmény, dvě na stránku A4. */
+function KartyTymu({ s, seznam }: { s: Soutez; seznam: SeznamUcastniku }) {
+  const kola = s.plan ? [...new Set(s.plan.kola.map((k) => k.nazev.replace(/^\d+\. KOLO: /, '')))].slice(0, 5) : VYCHOZI_KOLA;
+  return (
+    <div class="karty-tymu">
+      <Ovladani tip="Tisk na A4 na výšku, dvě karty na stránku. Kartu dostane tým k sobě." />
+      {s.jednotky.map((j) => {
+        const clenove = seradJmena(seznam.ucastnici.filter((u) => u.pritomen && u.tym === j.cislo));
+        const radku = Math.min(6, Math.max(5, clenove.length + 1));
+        return (
+          <section key={j.id} class="k-karta" data-testid="karta-tymu">
+            <div class="k-pas">
+              <div class="k-tym">TÝM</div>
+              <div class="k-cislo">{j.cislo}</div>
+              <div class="k-wc">
+                <span />
+                KPR WORLD CUP
+                <br />
+                RYCHLÍCI
+              </div>
+            </div>
+            <div class="k-telo">
+              <h3>Název týmu</h3>
+              <div class="k-nazev">{vychoziNazev(j.nazev, j.cislo) ? '' : j.nazev}</div>
+              <h3>Členové týmu</h3>
+              {Array.from({ length: radku }, (_, i) => (
+                <div key={i} class="k-clen">
+                  <span>{i + 1}</span>
+                  {clenove[i]?.jmeno ?? ''}
+                </div>
+              ))}
+              <div class="k-vysledky" style={{ gridTemplateColumns: `repeat(${kola.length}, 1fr)` }}>
+                {kola.map((k) => (
+                  <div key={k}>
+                    {k}
+                    <i>%</i>
+                  </div>
+                ))}
+              </div>
+              <p class="k-tip">
+                <b>Číslo týmu si pamatujte.</b> Podle něj vás volá lektor a hledáte se na obrazovce. V týmu se střídejte každé dvě minuty.
+              </p>
+            </div>
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Abecední seznam ke vstupu a přehled týmů pro lektory. */
+function SeznamLidi({ s, seznam }: { s: Soutez; seznam: SeznamUcastniku }) {
+  const lidi = seradJmena(seznam.ucastnici.filter((u) => u.pritomen && u.tym !== null));
+  return (
+    <div class="listina">
+      <Ovladani tip="Abecední seznam vyvěste u vstupu, přehled týmů si nechte u administrace." />
+      <header class="l-hlava">
+        <div class="l-logo">
+          <span class="l-kpr">KPR</span>
+          <span class="l-wc">WORLD CUP</span>
+        </div>
+        <div class="l-info">
+          <h1>Najděte svůj tým</h1>
+          <p>
+            {s.nazev}. {lidi.length} lidí, {s.jednotky.length} týmů.
+          </p>
+        </div>
+        <div class="l-rychlici">RYCHLÍCI</div>
+      </header>
+      <div class="s-abeceda" data-testid="seznam-abeceda">
+        {lidi.map((u) => (
+          <div key={u.id}>
+            <span>{u.jmeno}</span>
+            <b>{u.tym}</b>
+          </div>
+        ))}
+      </div>
+      <h2 class="s-zlom">Týmy</h2>
+      <div class="s-tymy">
+        {s.jednotky.map((j) => (
+          <div key={j.id}>
+            <h3>{oznaceni(j)}</h3>
+            {seradJmena(seznam.ucastnici.filter((u) => u.pritomen && u.tym === j.cislo)).map((u) => (
+              <div key={u.id}>
+                {u.jmeno}
+                {(u.pobocka || u.pozice) && <small> {[u.pobocka, u.pozice].filter(Boolean).join(', ')}</small>}
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+      <footer class="l-pata">Vytištěno {new Date().toLocaleString('cs-CZ')}. Jména slouží jen pro tuto akci.</footer>
+    </div>
+  );
+}
+
 function Tisk() {
   const [s, setS] = useState<Soutez | null | undefined>(undefined);
+  const [seznam, setSeznam] = useState<SeznamUcastniku | null>(null);
   useEffect(() => {
     (async () => {
       const id = new URLSearchParams(location.search).get('id') ?? (await db.aktivniSoutezId());
-      setS(id ? await db.nactiSoutez(id) : null);
+      const soutez = id ? await db.nactiSoutez(id) : null;
+      if (soutez && CO !== 'listina') setSeznam(await db.nactiUcastniky(soutez.id));
+      setS(soutez);
     })();
   }, []);
   useEffect(() => {
-    if (s) document.title = `Výsledková listina: ${s.nazev}`;
+    if (s) document.title = `${CO === 'karty' ? 'Karty týmů' : CO === 'seznam' ? 'Seznam účastníků' : 'Výsledková listina'}: ${s.nazev}`;
   }, [s]);
   if (s === undefined) return <p style="padding:24px">Načítám…</p>;
   if (s === null) return <p style="padding:24px">Soutěž nebyla nalezena.</p>;
+  if (CO !== 'listina' && !seznam) return <p style="padding:24px">Seznam účastníků není načtený nebo už byl smazán.</p>;
+  if (CO === 'karty') return <KartyTymu s={s} seznam={seznam!} />;
+  if (CO === 'seznam') return <SeznamLidi s={s} seznam={seznam!} />;
   return <Listina s={s} />;
 }
 

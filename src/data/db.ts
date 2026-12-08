@@ -1,8 +1,9 @@
 // Trvalé úložiště v IndexedDB. Soutěž a záznamy historie se zapisují v jedné transakci.
 import type { Soutez, ZaznamHistorie } from '../core/types';
+import type { SeznamUcastniku } from '../core/ucastnici';
 
 const NAZEV_DB = 'kpr-world-cup';
-const VERZE_DB = 1;
+const VERZE_DB = 2;
 
 let dbSlib: Promise<IDBDatabase> | null = null;
 
@@ -18,10 +19,15 @@ export function otevriDb(): Promise<IDBDatabase> {
         h.createIndex('soutez', 'soutezId');
       }
       if (!db.objectStoreNames.contains('meta')) db.createObjectStore('meta', { keyPath: 'klic' });
+      // Jména účastníků zvlášť: do zálohy, exportu ani historie se nedostanou.
+      if (!db.objectStoreNames.contains('ucastnici')) db.createObjectStore('ucastnici', { keyPath: 'soutezId' });
     };
     req.onsuccess = () => {
       const db = req.result;
-      db.onversionchange = () => db.close();
+      db.onversionchange = () => {
+        db.close();
+        dbSlib = null;
+      };
       resolve(db);
     };
     req.onerror = () => reject(req.error);
@@ -107,9 +113,10 @@ export async function nactiHistorii(soutezId: string): Promise<ZaznamHistorie[]>
 /** Smaže soutěž i s historií. Používá se jen pro zkušební soutěž (výslovně tlačítkem). */
 export async function smazSoutez(id: string): Promise<void> {
   const db = await otevriDb();
-  const tx = db.transaction(['souteze', 'historie'], 'readwrite');
+  const tx = db.transaction(['souteze', 'historie', 'ucastnici'], 'readwrite');
   const hotovo = dokonceni(tx);
   tx.objectStore('souteze').delete(id);
+  tx.objectStore('ucastnici').delete(id);
   tx.objectStore('historie').index('soutez').openKeyCursor(IDBKeyRange.only(id)).onsuccess = (e) => {
     const c = (e.target as IDBRequest<IDBCursor | null>).result;
     if (c) {
@@ -136,6 +143,33 @@ export async function importujSoutez(s: Soutez, historie: ZaznamHistorie[]): Pro
     }
   };
   tx.objectStore('souteze').put(s);
+  await hotovo;
+}
+
+export async function nactiUcastniky(soutezId: string): Promise<SeznamUcastniku | null> {
+  const db = await otevriDb();
+  const r = await pozadavek(db.transaction('ucastnici').objectStore('ucastnici').get(soutezId));
+  return (r as SeznamUcastniku | undefined) ?? null;
+}
+
+export async function vsechnySeznamyUcastniku(): Promise<SeznamUcastniku[]> {
+  const db = await otevriDb();
+  return (await pozadavek(db.transaction('ucastnici').objectStore('ucastnici').getAll())) as SeznamUcastniku[];
+}
+
+export async function ulozUcastniky(seznam: SeznamUcastniku): Promise<void> {
+  const db = await otevriDb();
+  const tx = db.transaction('ucastnici', 'readwrite');
+  const hotovo = dokonceni(tx);
+  tx.objectStore('ucastnici').put(seznam);
+  await hotovo;
+}
+
+export async function smazUcastniky(soutezId: string): Promise<void> {
+  const db = await otevriDb();
+  const tx = db.transaction('ucastnici', 'readwrite');
+  const hotovo = dokonceni(tx);
+  tx.objectStore('ucastnici').delete(soutezId);
   await hotovo;
 }
 

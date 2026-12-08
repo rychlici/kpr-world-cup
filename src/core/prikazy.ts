@@ -173,7 +173,8 @@ function prepocitejPlan(k: Soutez, volby: VolbyPlanu) {
   k.jednotky = p.velikosti.map((clenu, i) => ({
     id: stare[i]?.id ?? noveId(),
     cislo: i + 1,
-    nazev: stare[i]?.nazev ?? (tymy ? `Tým ${i + 1}` : `Soutěžící ${i + 1}`),
+    // Výchozí název (Tým 3, Soutěžící 3) se přepíše podle režimu, vlastní název zůstává.
+    nazev: stare[i] && !/^(tým|soutěžící) \d+$/i.test(stare[i].nazev) ? stare[i].nazev : tymy ? `Tým ${i + 1}` : `Soutěžící ${i + 1}`,
     clenu,
   }));
   if (tymy && !volby.velikosti) k.lidi = p.velikosti.reduce((a, b) => a + b, 0);
@@ -242,6 +243,44 @@ export function upravJednotku(s: Soutez, ctx: Ctx, id: string, zmena: { nazev?: 
       j.clenu = zmena.clenu;
     }
     h.push({ akce: 'Úprava týmu', objekt: oznaceni(j), puvodni: pred, nova: { nazev: j.nazev, clenu: j.clenu } });
+  });
+}
+
+/** Počet lidí podle prezence účastníků. Přepočítá plán a velikosti týmů. */
+export function nastavLidiZPrezence(s: Soutez, ctx: Ctx, n: number): Vysledek {
+  if (planPotvrzen(s)) throw new ChybaPrikazu('Plán je potvrzený. Nejdřív ho odemkněte.');
+  if (s.rezim !== 'tymy') throw new ChybaPrikazu('Rozdělení do týmů platí jen pro soutěž týmů.');
+  if (!Number.isInteger(n) || n < 4) throw new ChybaPrikazu('Do týmů jde rozdělit aspoň 4 lidi.');
+  const volby = { ...(s.plan?.volby ?? vychoziVolby()) };
+  if (volby.velikosti && volby.velikosti.reduce((a, b) => a + b, 0) !== n) volby.velikosti = null;
+  if (s.lidi === n && s.plan && s.jednotky.reduce((a, j) => a + j.clenu, 0) === n) return beze(s);
+  return zmen(s, ctx, (k, h) => {
+    const pred = k.lidi;
+    k.lidi = n;
+    prepocitejPlan(k, volby);
+    if (!k.plan) throw new ChybaPrikazu(naplanuj(vstupPlanu(k, volby)).chyba ?? 'Plán nejde sestavit.');
+    h.push({ akce: 'Počet lidí podle prezence', objekt: 'soutěž', puvodni: pred, nova: n });
+  });
+}
+
+/** Počty členů týmů podle rozdělení účastníků. Jména se do soutěže neukládají, jen počty. */
+export function nastavClenyTymu(s: Soutez, ctx: Ctx, pocty: Record<number, number>): Vysledek {
+  const zmeny = s.jednotky.filter((j) => pocty[j.cislo] !== undefined && pocty[j.cislo] !== j.clenu);
+  if (!zmeny.length) return beze(s);
+  for (const j of zmeny) {
+    const n = pocty[j.cislo];
+    if (!Number.isInteger(n) || n < 1 || n > 6) throw new ChybaPrikazu(`${oznaceni(j)} by měl ${n} členů. Tým může mít 1 až 6 lidí.`);
+  }
+  return zmen(s, ctx, (k, h) => {
+    const pred: Record<number, number> = {};
+    const nova: Record<number, number> = {};
+    for (const j of k.jednotky) {
+      if (pocty[j.cislo] === undefined || pocty[j.cislo] === j.clenu) continue;
+      pred[j.cislo] = j.clenu;
+      nova[j.cislo] = pocty[j.cislo];
+      j.clenu = pocty[j.cislo];
+    }
+    h.push({ akce: 'Počty členů podle rozdělení účastníků', objekt: 'týmy', puvodni: pred, nova });
   });
 }
 

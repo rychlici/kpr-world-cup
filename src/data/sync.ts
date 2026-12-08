@@ -3,7 +3,8 @@
 export type Zprava =
   | { typ: 'zmena'; soutezId: string; rev: number }
   | { typ: 'aktivni'; soutezId: string | null }
-  | { typ: 'obrazovka'; soutezId: string | null; rev: number; t: number };
+  | { typ: 'obrazovka'; soutezId: string | null; rev: number; t: number }
+  | { typ: 'ucastnici'; soutezId: string };
 
 const KANAL = 'kpr-world-cup';
 const KLIC_ZMENA = 'kpr-zmena';

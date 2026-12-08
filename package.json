@@ -13,6 +13,7 @@
     "podklady": "vite-node scripts/podklady.ts"
   },
   "dependencies": {
+    "pdfjs-dist": "^5.7.284",
     "preact": "^10.29.8"
   },
   "devDependencies": {

@@ -5,6 +5,9 @@ import type { Soutez } from '../core/types';
 import { Ikona } from '../ui/spolecne';
 import { akce } from './akce';
 import { useObchod } from './useObchod';
+import { UcastniciSekce } from './Ucastnici';
+import { useUcastnici } from '../data/ucastnici';
+import { seradJmena } from '../core/ucastnici';
 
 export function stavJednotky(s: Soutez, id: string): string {
   if (s.ukonceno) {
@@ -28,12 +31,16 @@ export function TymySekce() {
   const h = hledat.trim().toLowerCase();
   const seznam = s.jednotky.filter((j) => !h || String(j.cislo) === h || j.nazev.toLowerCase().includes(h));
   const tymy = s.rezim === 'tymy';
+  const { seznam: ucast } = useUcastnici(s.id);
+  const clenove = (cislo: number) => seradJmena((ucast?.ucastnici ?? []).filter((u) => u.pritomen && u.tym === cislo)).map((u) => u.jmeno);
 
   return (
+    <>
+    {tymy && <UcastniciSekce />}
     <div class="karta">
       <div class="radek mezera">
         <h2>{tymy ? 'Týmy' : 'Soutěžící'}</h2>
-        <span class="pozn">{tymy ? 'Jména účastníků se neukládají. Stačí název týmu a počet členů.' : 'Bez jmen, stačí číslo nebo přezdívka.'}</span>
+        <span class="pozn">{tymy ? 'V soutěži se ukládá jen název týmu a počet členů.' : 'Bez jmen, stačí číslo nebo přezdívka.'}</span>
       </div>
       <label class="radek" style="margin:8px 0">
         <Ikona nazev="hledat" />
@@ -65,6 +72,7 @@ export function TymySekce() {
                   data-testid={`nazev-tymu-${j.cislo}`}
                   onChange={(e) => akce((x, c) => P.upravJednotku(x, c, j.id, { nazev: (e.target as HTMLInputElement).value }))}
                 />
+                {tymy && clenove(j.cislo).length > 0 && <div class="pozn" data-testid={`clenove-${j.cislo}`}>{clenove(j.cislo).join(', ')}</div>}
               </td>
               {tymy && (
                 <td class="cislo">
@@ -85,5 +93,6 @@ export function TymySekce() {
         </tbody>
       </table>
     </div>
+    </>
   );
 }

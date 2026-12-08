@@ -164,7 +164,8 @@ export type RezimObrazovky =
   | 'los'
   | 'konecne'
   | 'zpracovani'
-  | 'cekame';
+  | 'cekame'
+  | 'tymy';
 
 export interface StavObrazovky {
   rezim: RezimObrazovky;

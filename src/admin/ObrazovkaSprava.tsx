@@ -9,7 +9,7 @@ import { akce } from './akce';
 import { stavObrazovky } from './HorniPruh';
 import { useObchod } from './useObchod';
 
-const REZIMY: RezimObrazovky[] = ['auto', 'uvod', 'plan', 'rozjizdka', 'vysledky', 'postupujici', 'los', 'konecne', 'zpracovani', 'cekame'];
+const REZIMY: RezimObrazovky[] = ['auto', 'uvod', 'plan', 'rozjizdka', 'vysledky', 'postupujici', 'los', 'konecne', 'zpracovani', 'cekame', 'tymy'];
 
 export function otevriObrazovku() {
   const w = window.open('./obrazovka.html', 'kpr-obrazovka', 'popup=yes,width=1280,height=720');

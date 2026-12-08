@@ -1,0 +1,658 @@
+// Účastníci: načtení prezenční listiny, prezence, míchání do týmů a výstupy.
+import { useState } from 'preact/hooks';
+import { oznaceni } from '../core/jmena';
+import * as P from '../core/prikazy';
+import type { Soutez } from '../core/types';
+import {
+  duplicity,
+  kamOpozdilce,
+  KRITERIA,
+  MAX_V_TYMU,
+  NAZEV_KRITERIA,
+  NAZEV_ROLE,
+  navrhniSloupce,
+  poctyVTymech,
+  rozdelDoTymu,
+  rozdelText,
+  seradJmena,
+  statistikaRozdeleni,
+  ucastniciZRadku,
+  type Kriterium,
+  type NovyUcastnik,
+  type RoleSloupce,
+  type SeznamUcastniku,
+  type Ucastnik,
+} from '../core/ucastnici';
+import { obchod } from '../data/obchod';
+import { ChybaSouboru, nactiSoubor } from '../data/soubory';
+import { kdySmazat, prazdnySeznam, smazSeznam, ulozSeznam, useUcastnici } from '../data/ucastnici';
+import { hodiny, Ikona, potvrd } from '../ui/spolecne';
+import { akce, oznam } from './akce';
+import { useObchod } from './useObchod';
+
+function nahoda(): number {
+  const a = new Uint32Array(1);
+  crypto.getRandomValues(a);
+  return a[0] / 2 ** 32;
+}
+
+const soutezBezi = (s: Soutez) => !!s.zahajeno || s.kola.some((k) => k.stav !== 'planovano');
+
+interface Nacitani {
+  radky: string[][];
+  zahlavi: number | null;
+  role: RoleSloupce[];
+  zdroj: string;
+}
+
+/** Přidá nové lidi. Když už jsou týmy rozdělené, každého hned zařadí jako opozdilce. */
+function pridejDoSeznamu(seznam: SeznamUcastniku, novi: NovyUcastnik[], s: Soutez): { seznam: SeznamUcastniku; zarazeni: string[] } {
+  const ucastnici = [...seznam.ucastnici];
+  const zarazeni: string[] = [];
+  for (const n of novi) {
+    const u: Ucastnik = { id: P.noveId(), jmeno: n.jmeno, pobocka: n.pobocka, pozice: n.pozice, pritomen: true, tym: null };
+    if (seznam.rozdeleno) {
+      const tymy = s.jednotky.map((j) => ({ cislo: j.cislo, clenove: ucastnici.filter((x) => x.pritomen && x.tym === j.cislo) }));
+      u.tym = kamOpozdilce(u, tymy, seznam.podle, nahoda);
+      zarazeni.push(u.tym === null ? `${u.jmeno}: všechny týmy jsou plné` : `${u.jmeno} → tým ${u.tym}`);
+    }
+    ucastnici.push(u);
+  }
+  return { seznam: { ...seznam, ucastnici }, zarazeni };
+}
+
+/** Počty členů v soutěži srovná s rozdělením (jen počty, jména zůstávají mimo soutěž). */
+async function srovnejPocty(seznam: SeznamUcastniku) {
+  const s = obchod.soutez;
+  if (!s || !seznam.rozdeleno || obchod.jenCteni) return;
+  const pocty = poctyVTymech(seznam.ucastnici);
+  const zmena: Record<number, number> = {};
+  for (const j of s.jednotky) {
+    const n = pocty.get(j.cislo) ?? 0;
+    if (n >= 1 && n !== j.clenu) zmena[j.cislo] = n;
+  }
+  if (Object.keys(zmena).length) await akce((x, c) => P.nastavClenyTymu(x, c, zmena));
+}
+
+async function uloz(seznam: SeznamUcastniku) {
+  try {
+    await ulozSeznam(seznam);
+    await srovnejPocty(seznam);
+  } catch (e) {
+    console.error(e);
+    oznam('Seznam účastníků se nepodařilo uložit.', 'chyba');
+  }
+}
+
+export function UcastniciSekce() {
+  const o = useObchod();
+  const s = o.soutez!;
+  const { seznam: ulozeny, nacteno } = useUcastnici(s.id);
+  const [nacitani, setNacitani] = useState<Nacitani | null>(null);
+  const [import_, setImport] = useState(false);
+  const [text, setText] = useState('');
+  const [chyba, setChyba] = useState<string | null>(null);
+  const [cte, setCte] = useState(false);
+  const [hledat, setHledat] = useState('');
+  const [novy, setNovy] = useState<NovyUcastnik>({ jmeno: '', pobocka: '', pozice: '' });
+  const [dvojice, setDvojice] = useState<[string, string]>(['', '']);
+
+  if (!nacteno) return null;
+  const seznam = ulozeny ?? prazdnySeznam(s.id);
+  const lidi = seznam.ucastnici;
+  const pritomni = lidi.filter((u) => u.pritomen);
+  const bezi = soutezBezi(s);
+  const ro = o.jenCteni;
+  const ukazImport = import_ || lidi.length === 0;
+
+  const pripravRadky = (radky: string[][], zdroj: string) => {
+    if (!radky.length) {
+      setChyba('V seznamu nejsou žádné řádky.');
+      return;
+    }
+    const n = navrhniSloupce(radky);
+    setNacitani({ radky, zahlavi: n.zahlavi, role: n.role, zdroj });
+    setChyba(null);
+  };
+
+  const nactiSouborVstup = async (f: File | undefined) => {
+    if (!f) return;
+    setCte(true);
+    setChyba(null);
+    try {
+      pripravRadky(await nactiSoubor(f), f.name);
+    } catch (e) {
+      console.error(e);
+      setChyba(e instanceof ChybaSouboru ? e.message : 'Soubor se nepodařilo přečíst. Zkuste tabulku zkopírovat a vložit do pole.');
+    } finally {
+      setCte(false);
+    }
+  };
+
+  const dokonciNacteni = async (nahradit: boolean) => {
+    if (!nacitani) return;
+    const novi = ucastniciZRadku(nacitani.radky, nacitani.zahlavi, nacitani.role);
+    if (!novi.length) {
+      setChyba('Nenašel jsem žádná jména. Zkontrolujte, který sloupec je Jméno.');
+      return;
+    }
+    let zaklad = seznam;
+    if (nahradit && lidi.length) {
+      const ok = await potvrd({ nadpis: 'Nahradit seznam?', text: `Současných ${lidi.length} účastníků i jejich rozdělení se zahodí.`, ano: 'Nahradit', nebezpeci: true });
+      if (ok === null) return;
+      zaklad = { ...seznam, ucastnici: [], rozdeleno: null, nesmiSpolu: [] };
+    }
+    const r = pridejDoSeznamu(zaklad, novi, s);
+    // Pobočku a pozici míchej jen podle sloupců, které v seznamu opravdu jsou.
+    const podle = KRITERIA.filter((k) => r.seznam.ucastnici.some((u) => u[k].trim()));
+    await uloz({ ...r.seznam, podle: zaklad.ucastnici.length ? r.seznam.podle : podle });
+    setNacitani(null);
+    setImport(false);
+    setText('');
+    oznam(`Načteno ${novi.length} účastníků.${r.zarazeni.length ? ` ${r.zarazeni.join(', ')}.` : ''}`, 'ok');
+  };
+
+  const rozdel = async () => {
+    const n = pritomni.length;
+    if (n < 4) {
+      oznam('Do týmů jde rozdělit aspoň 4 přítomné.', 'chyba');
+      return;
+    }
+    if (bezi) {
+      oznam('Soutěž už běží. Opozdilce přidejte dole, týmy už znovu nemíchejte.', 'chyba');
+      return;
+    }
+    if (seznam.rozdeleno) {
+      const ok = await potvrd({ nadpis: 'Zamíchat týmy znovu?', text: 'Současné rozdělení se zahodí. Vytištěné karty týmů pak už nebudou platit.', ano: 'Zamíchat znovu' });
+      if (ok === null) return;
+    }
+    let soutez = obchod.soutez!;
+    const soucet = soutez.jednotky.reduce((a, j) => a + j.clenu, 0);
+    let prepocteno = false;
+    if (!soutez.plan || soucet !== n) {
+      if (soutez.plan?.potvrzeno) {
+        const ok = await potvrd({
+          nadpis: 'Počet lidí se změnil',
+          text: `Přítomných je ${n}, plán počítá s ${soucet}. Plán se odemkne a přepočítá. Pak ho v sekci Plán znovu potvrďte.`,
+          ano: 'Přepočítat plán',
+        });
+        if (ok === null) return;
+        if (!(await akce((x, c) => P.odemkniPlan(x, c))).ok) return;
+      }
+      if (!(await akce((x, c) => P.nastavLidiZPrezence(x, c, n))).ok) return;
+      soutez = obchod.soutez!;
+      prepocteno = true;
+    }
+    const velikosti = soutez.jednotky.map((j) => j.clenu);
+    const idPritomnych = new Set(pritomni.map((u) => u.id));
+    const tymy = rozdelDoTymu(pritomni, velikosti, {
+      podle: seznam.podle,
+      nesmiSpolu: seznam.nesmiSpolu.filter(([a, b]) => idPritomnych.has(a) && idPritomnych.has(b)),
+      nahoda,
+    });
+    const kam = new Map<string, number>();
+    tymy.forEach((t, i) => t.forEach((id) => kam.set(id, soutez.jednotky[i].cislo)));
+    await uloz({ ...seznam, ucastnici: lidi.map((u) => ({ ...u, tym: u.pritomen ? kam.get(u.id) ?? null : null })), rozdeleno: Date.now() });
+    oznam(`Rozděleno do ${velikosti.length} týmů.${prepocteno ? ' Plán se přepočítal podle prezence, zkontrolujte ho.' : ''}`, 'ok');
+  };
+
+  const zmenUcastnika = async (id: string, zmena: Partial<Ucastnik>) => {
+    const u = lidi.find((x) => x.id === id);
+    if (!u) return;
+    const nova = { ...u, ...zmena };
+    if (zmena.pritomen === false) nova.tym = null;
+    let hlaseni = '';
+    if (zmena.pritomen === true && seznam.rozdeleno && nova.tym === null) {
+      const tymy = s.jednotky.map((j) => ({ cislo: j.cislo, clenove: lidi.filter((x) => x.pritomen && x.tym === j.cislo) }));
+      nova.tym = kamOpozdilce(nova, tymy, seznam.podle, nahoda);
+      hlaseni = nova.tym === null ? 'Všechny týmy jsou plné.' : `${nova.jmeno} jde do týmu ${nova.tym}.`;
+    }
+    if (zmena.tym !== undefined && zmena.tym !== null) {
+      const v = lidi.filter((x) => x.pritomen && x.tym === zmena.tym && x.id !== id).length;
+      if (v >= MAX_V_TYMU) {
+        oznam(`Tým ${zmena.tym} už má ${MAX_V_TYMU} lidí.`, 'chyba');
+        return;
+      }
+    }
+    await uloz({ ...seznam, ucastnici: lidi.map((x) => (x.id === id ? nova : x)) });
+    if (hlaseni) oznam(hlaseni, nova.tym === null ? 'chyba' : 'ok');
+  };
+
+  const vsichniPritomni = async () => {
+    const ucastnici = lidi.map((u) => ({ ...u }));
+    const zarazeni: string[] = [];
+    for (const u of ucastnici) {
+      if (u.pritomen) continue;
+      u.pritomen = true;
+      if (seznam.rozdeleno) {
+        const tymy = s.jednotky.map((j) => ({ cislo: j.cislo, clenove: ucastnici.filter((x) => x.pritomen && x.tym === j.cislo) }));
+        u.tym = kamOpozdilce(u, tymy, seznam.podle, nahoda);
+        if (u.tym !== null) zarazeni.push(`${u.jmeno} → tým ${u.tym}`);
+      }
+    }
+    await uloz({ ...seznam, ucastnici });
+    if (zarazeni.length) oznam(zarazeni.join(', '), 'ok');
+  };
+
+  const odeber = async (u: Ucastnik) => {
+    const ok = await potvrd({ nadpis: `Odebrat ${u.jmeno}?`, text: 'Člověk zmizí ze seznamu. Když jen nepřišel, stačí odškrtnout přítomnost.', ano: 'Odebrat' });
+    if (ok === null) return;
+    await uloz({ ...seznam, ucastnici: lidi.filter((x) => x.id !== u.id), nesmiSpolu: seznam.nesmiSpolu.filter((p) => !p.includes(u.id)) });
+  };
+
+  const smazJmena = async () => {
+    const ok = await potvrd({ nadpis: 'Smazat jména?', text: 'Seznam účastníků i rozdělení se smaže z tohoto MacBooku. Týmy, počty členů a výsledky v soutěži zůstanou.', ano: 'Smazat jména', nebezpeci: true });
+    if (ok === null) return;
+    await smazSeznam(s.id);
+    oznam('Jména účastníků jsou smazaná.', 'ok');
+  };
+
+  // ---------- přehled ----------
+  const dupl = duplicity(lidi);
+  const podleId = new Map(lidi.map((u) => [u.id, u]));
+  const soucet = s.jednotky.reduce((a, j) => a + j.clenu, 0);
+  const vTymech = s.jednotky.map((j) => ({ j, clenove: seradJmena(pritomni.filter((u) => u.tym === j.cislo)) }));
+  const nezarazeni = pritomni.filter((u) => u.tym === null || !s.jednotky.some((j) => j.cislo === u.tym));
+  const statistika = seznam.rozdeleno ? statistikaRozdeleni(pritomni, vTymech.map((t) => t.clenove.map((u) => u.id)), seznam.podle) : [];
+  const maSloupec = (k: Kriterium) => lidi.some((u) => u[k].trim());
+  const h = hledat.trim().toLowerCase();
+  const zobrazeni = seradJmena(lidi).filter((u) => !h || `${u.jmeno} ${u.pobocka} ${u.pozice}`.toLowerCase().includes(h) || String(u.tym) === h);
+  const smazaniKdy = ulozeny ? kdySmazat(ulozeny, s.ukonceno) : null;
+
+  return (
+    <>
+      <div class="karta" data-testid="ucastnici">
+        <div class="radek mezera">
+          <h2>Účastníci</h2>
+          {lidi.length > 0 && (
+            <span class="stitek svetly" data-testid="ucastnici-pocet">
+              Přítomno {pritomni.length} z {lidi.length}
+            </span>
+          )}
+        </div>
+        <p class="pozn">
+          Jména zůstávají jen v tomto MacBooku, do zálohy, exportu ani historie se nedostanou.
+          {smazaniKdy && s.ukonceno ? ` Smažou se samy v ${hodiny(smazaniKdy)}.` : ' Smažou se samy 2 hodiny po konci soutěže.'}
+        </p>
+
+        {ukazImport && !nacitani && (
+          <div class="ucastnici-import">
+            <div
+              class="pretazeni"
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={(e) => {
+                e.preventDefault();
+                void nactiSouborVstup(e.dataTransfer?.files[0]);
+              }}
+            >
+              <Ikona nazev="nahrat" />
+              <div>
+                <b>Prezenční listina ze souboru</b>
+                <div class="pozn">Excel (.xlsx), CSV nebo PDF. Soubor sem přetáhněte, nebo ho vyberte.</div>
+              </div>
+              <label class="tl male">
+                {cte ? 'Čtu…' : 'Vybrat soubor'}
+                <input
+                  type="file"
+                  accept=".xlsx,.csv,.txt,.pdf,.xls,.ods,image/*"
+                  hidden
+                  disabled={ro || cte}
+                  data-testid="ucastnici-soubor"
+                  onChange={(e) => {
+                    const i = e.target as HTMLInputElement;
+                    void nactiSouborVstup(i.files?.[0]);
+                    i.value = '';
+                  }}
+                />
+              </label>
+            </div>
+            <label class="pole" style="margin-top:10px">
+              Nebo seznam vložte: jedno jméno na řádek, pobočku a pozici můžete připsat za středník. Z Excelu stačí označit sloupce a zkopírovat.
+              <textarea rows={5} value={text} disabled={ro} placeholder={'Novák Jan; Brno; skladník\nSvobodová Eva; Praha; účetní'} onInput={(e) => setText((e.target as HTMLTextAreaElement).value)} data-testid="ucastnici-text" />
+            </label>
+            <div class="radek" style="margin-top:6px">
+              <button class="tl" disabled={ro || !text.trim()} onClick={() => pripravRadky(rozdelText(text), 'vložený text')} data-testid="ucastnici-nacist-text">
+                Načíst vložený text
+              </button>
+              {lidi.length > 0 && (
+                <button class="tl male" onClick={() => setImport(false)}>
+                  Zpět
+                </button>
+              )}
+            </div>
+            <details class="pozn" style="margin-top:8px">
+              <summary>Mám jen fotku nebo naskenovanou prezenčku</summary>
+              Fotku otevřete na Macu v aplikaci Náhled. Označte text myší jako v dokumentu, zkopírujte ho (Cmd+C) a vložte do pole výše (Cmd+V). Mac text přečte sám a bez internetu. Ručně psaná jména čte hůř, po načtení je projděte.
+            </details>
+          </div>
+        )}
+        {chyba && <div class="zprava chyba">{chyba}</div>}
+
+        {nacitani && (
+          <NahledSloupcu
+            n={nacitani}
+            onZmena={setNacitani}
+            maSeznam={lidi.length > 0}
+            onZrus={() => setNacitani(null)}
+            onHotovo={(nahradit) => void dokonciNacteni(nahradit)}
+          />
+        )}
+
+        {lidi.length > 0 && !nacitani && (
+          <>
+            {dupl.length > 0 && (
+              <div class="zprava varovani">
+                Na seznamu jsou stejná jména: {dupl.map((g) => podleId.get(g[0])?.jmeno).join(', ')}. Pokud jde o jednoho člověka, jeden řádek odeberte.
+              </div>
+            )}
+            <div class="radek" style="margin:8px 0">
+              <label class="radek" style="flex:1;min-width:200px">
+                <Ikona nazev="hledat" />
+                <input type="search" placeholder="Hledat jméno, pobočku nebo číslo týmu" value={hledat} onInput={(e) => setHledat((e.target as HTMLInputElement).value)} style="flex:1" />
+              </label>
+              <button class="tl male" disabled={ro} onClick={() => void vsichniPritomni()}>
+                Všichni přítomni
+              </button>
+              {!seznam.rozdeleno && (
+                <button class="tl male" disabled={ro} onClick={() => void uloz({ ...seznam, ucastnici: lidi.map((u) => ({ ...u, pritomen: false })) })}>
+                  Nikdo
+                </button>
+              )}
+              {!import_ && (
+                <button class="tl male" disabled={ro} onClick={() => setImport(true)}>
+                  Načíst další
+                </button>
+              )}
+            </div>
+            <div class="ucastnici-tabulka">
+              <table class="tab" data-testid="ucastnici-tabulka">
+                <thead>
+                  <tr>
+                    <th title="Přítomen">Je tu</th>
+                    <th>Jméno</th>
+                    <th>Pobočka</th>
+                    <th>Pozice</th>
+                    <th>Tým</th>
+                    <th />
+                  </tr>
+                </thead>
+                <tbody>
+                  {zobrazeni.map((u) => (
+                    <tr key={u.id} class={u.pritomen ? '' : 'nepritomen'}>
+                      <td>
+                        <input type="checkbox" checked={u.pritomen} disabled={ro} aria-label={`${u.jmeno} je přítomen`} onChange={(e) => void zmenUcastnika(u.id, { pritomen: (e.target as HTMLInputElement).checked })} />
+                      </td>
+                      {(['jmeno', 'pobocka', 'pozice'] as const).map((k) => (
+                        <td key={k}>
+                          <input type="text" value={u[k]} disabled={ro} maxLength={80} onChange={(e) => void zmenUcastnika(u.id, { [k]: (e.target as HTMLInputElement).value.trim() })} />
+                        </td>
+                      ))}
+                      <td>
+                        <select
+                          value={u.tym ?? ''}
+                          disabled={ro || !u.pritomen || !seznam.rozdeleno}
+                          aria-label={`Tým pro ${u.jmeno}`}
+                          onChange={(e) => {
+                            const v = (e.target as HTMLSelectElement).value;
+                            void zmenUcastnika(u.id, { tym: v ? Number(v) : null });
+                          }}
+                        >
+                          <option value="">žádný</option>
+                          {s.jednotky.map((j) => (
+                            <option key={j.cislo} value={j.cislo}>
+                              {j.cislo}
+                            </option>
+                          ))}
+                        </select>
+                      </td>
+                      <td>
+                        <button class="tl male" disabled={ro} title="Odebrat ze seznamu" aria-label={`Odebrat ${u.jmeno}`} onClick={() => void odeber(u)}>
+                          ×
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <form
+              class="radek pridat-ucastnika"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!novy.jmeno.trim()) return;
+                const r = pridejDoSeznamu(seznam, [{ jmeno: novy.jmeno.trim(), pobocka: novy.pobocka.trim(), pozice: novy.pozice.trim() }], s);
+                void uloz(r.seznam).then(() => oznam(r.zarazeni.length ? r.zarazeni.join(', ') : `${novy.jmeno.trim()} přidán.`, 'ok'));
+                setNovy({ jmeno: '', pobocka: '', pozice: '' });
+              }}
+            >
+              <b>Opozdilec nebo chybí na seznamu:</b>
+              <input type="text" placeholder="Jméno" value={novy.jmeno} disabled={ro} onInput={(e) => setNovy({ ...novy, jmeno: (e.target as HTMLInputElement).value })} data-testid="novy-jmeno" />
+              <input type="text" placeholder="Pobočka" value={novy.pobocka} disabled={ro} onInput={(e) => setNovy({ ...novy, pobocka: (e.target as HTMLInputElement).value })} data-testid="novy-pobocka" />
+              <input type="text" placeholder="Pozice" value={novy.pozice} disabled={ro} onInput={(e) => setNovy({ ...novy, pozice: (e.target as HTMLInputElement).value })} />
+              <button class="tl" type="submit" disabled={ro || !novy.jmeno.trim()} data-testid="novy-pridat">
+                Přidat
+              </button>
+            </form>
+            {seznam.rozdeleno && <p class="pozn">Když jsou týmy rozdělené, přidaný člověk jde do nejmenšího týmu s nejmenším zastoupením jeho pobočky a pozice.</p>}
+          </>
+        )}
+      </div>
+
+      {pritomni.length > 0 && !nacitani && (
+        <div class="karta" data-testid="michani">
+          <div class="radek mezera">
+            <h2>Rozdělení do týmů</h2>
+            {seznam.rozdeleno && <span class="stitek ok">Rozděleno v {hodiny(seznam.rozdeleno)}</span>}
+          </div>
+          <div class="radek" style="margin:6px 0">
+            <b>Míchat podle:</b>
+            {KRITERIA.map((k) => (
+              <label key={k} class="radek" style="gap:4px">
+                <input
+                  type="checkbox"
+                  checked={seznam.podle.includes(k)}
+                  disabled={ro || bezi || !maSloupec(k)}
+                  data-testid={`michat-${k}`}
+                  onChange={(e) => {
+                    const zap = (e.target as HTMLInputElement).checked;
+                    void uloz({ ...seznam, podle: KRITERIA.filter((x) => (x === k ? zap : seznam.podle.includes(x))) });
+                  }}
+                />
+                {NAZEV_KRITERIA[k]}
+                {!maSloupec(k) && <span class="pozn">(v seznamu chybí)</span>}
+              </label>
+            ))}
+          </div>
+          <p class="pozn">Bez zaškrtnutí aplikace míchá čistě náhodně. Se zaškrtnutím rozprostře každou pobočku a pozici do co nejvíc týmů.</p>
+
+          <details style="margin:8px 0">
+            <summary>
+              <b>Nesmí být spolu</b> {seznam.nesmiSpolu.length > 0 && `(${seznam.nesmiSpolu.length})`}
+            </summary>
+            <p class="pozn">Třeba vedoucí a jeho podřízený. Aplikace je dá do různých týmů.</p>
+            {seznam.nesmiSpolu.map(([a, b], i) => (
+              <div class="radek" key={i}>
+                {podleId.get(a)?.jmeno} a {podleId.get(b)?.jmeno}
+                <button class="tl male" disabled={ro} onClick={() => void uloz({ ...seznam, nesmiSpolu: seznam.nesmiSpolu.filter((_, x) => x !== i) })}>
+                  ×
+                </button>
+              </div>
+            ))}
+            <div class="radek">
+              {[0, 1].map((i) => (
+                <select key={i} value={dvojice[i]} disabled={ro} onChange={(e) => setDvojice(i === 0 ? [(e.target as HTMLSelectElement).value, dvojice[1]] : [dvojice[0], (e.target as HTMLSelectElement).value])}>
+                  <option value="">Vyberte</option>
+                  {seradJmena(lidi).map((u) => (
+                    <option key={u.id} value={u.id}>
+                      {u.jmeno}
+                    </option>
+                  ))}
+                </select>
+              ))}
+              <button
+                class="tl male"
+                disabled={ro || !dvojice[0] || !dvojice[1] || dvojice[0] === dvojice[1]}
+                onClick={() => {
+                  void uloz({ ...seznam, nesmiSpolu: [...seznam.nesmiSpolu, dvojice] });
+                  setDvojice(['', '']);
+                }}
+              >
+                Přidat dvojici
+              </button>
+            </div>
+          </details>
+
+          {!seznam.rozdeleno && s.plan && soucet !== pritomni.length && (
+            <div class="zprava info">
+              Přítomných je {pritomni.length}, plán počítá s {soucet} lidmi. Při rozdělení se plán přepočítá podle prezence.
+            </div>
+          )}
+          <div class="radek" style="margin:8px 0">
+            <button class="tl hlavni velke" disabled={ro || bezi || pritomni.length < 4} onClick={() => void rozdel()} data-testid="rozdelit">
+              {seznam.rozdeleno ? 'Zamíchat znovu' : `Rozdělit ${pritomni.length} lidí do týmů`}
+            </button>
+          </div>
+          {bezi && <p class="pozn">Soutěž běží, týmy už se nemíchají. Přesouvat jde jen jednotlivce v seznamu výše.</p>}
+
+          {seznam.rozdeleno && (
+            <>
+              {nezarazeni.length > 0 && (
+                <div class="zprava varovani">
+                  Bez týmu: {nezarazeni.map((u) => u.jmeno).join(', ')}. {bezi ? 'Přiřaďte je v seznamu ručně.' : 'Rozdělení nesedí s plánem, zamíchejte znovu.'}
+                </div>
+              )}
+              {statistika.map((x) => (
+                <p key={x.kriterium} class="pozn" data-testid={`statistika-${x.kriterium}`}>
+                  {NAZEV_KRITERIA[x.kriterium]}: v jednom týmu {x.nejvic === 1 ? 'je nejvýš 1 člověk' : `jsou nejvýš ${x.nejvic} ${x.nejvic < 5 ? 'lidé' : 'lidí'}`} ze stejné {x.kriterium === 'pobocka' ? 'pobočky' : 'pozice'}
+                  {x.nejvic <= x.nejmene ? ', lépe to nejde.' : `, nejlépe by šlo ${x.nejmene}. Zkuste zamíchat znovu nebo ubrat podmínky.`}
+                </p>
+              ))}
+              <div class="tymy-mrizka" data-testid="tymy-mrizka">
+                {vTymech.map(({ j, clenove }) => (
+                  <div key={j.id} class="tym-box">
+                    <div class="tym-box-hlava">{oznaceni(j)}</div>
+                    {clenove.map((u) => (
+                      <div key={u.id} class="tym-clen">
+                        {u.jmeno}
+                        {(u.pobocka || u.pozice) && <span class="pozn"> {[u.pobocka, u.pozice].filter(Boolean).join(', ')}</span>}
+                      </div>
+                    ))}
+                  </div>
+                ))}
+              </div>
+              <div class="radek" style="margin-top:10px">
+                <button class="tl tmave" disabled={ro} onClick={() => akce((x, c) => P.nastavObrazovku(x, c, 'tymy'), { hotovo: 'Obrazovka ukazuje rozdělení do týmů.' })} data-testid="tymy-na-obrazovku">
+                  <Ikona nazev="obrazovka" /> Ukázat na obrazovce
+                </button>
+                <button class="tl" onClick={() => window.open(`./tisk.html?co=karty&id=${s.id}`, '_blank')} data-testid="tisk-karet">
+                  <Ikona nazev="tisk" /> Karty týmů se jmény
+                </button>
+                <button class="tl" onClick={() => window.open(`./tisk.html?co=seznam&id=${s.id}`, '_blank')} data-testid="tisk-seznamu">
+                  <Ikona nazev="tisk" /> Seznam podle abecedy
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      )}
+
+      {lidi.length > 0 && (
+        <div class="radek" style="justify-content:flex-end;margin:-4px 0 12px">
+          <button class="tl male nebezpeci" disabled={ro} onClick={() => void smazJmena()} data-testid="smazat-jmena">
+            Smazat jména teď
+          </button>
+        </div>
+      )}
+    </>
+  );
+}
+
+function NahledSloupcu({
+  n,
+  onZmena,
+  maSeznam,
+  onZrus,
+  onHotovo,
+}: {
+  n: Nacitani;
+  onZmena: (n: Nacitani) => void;
+  maSeznam: boolean;
+  onZrus: () => void;
+  onHotovo: (nahradit: boolean) => void;
+}) {
+  const sirka = Math.max(...n.radky.map((r) => r.length));
+  const novi = ucastniciZRadku(n.radky, n.zahlavi, n.role);
+  const ukazka = n.radky.slice(0, 8);
+  const role: RoleSloupce[] = ['jmeno', 'prijmeni', 'pobocka', 'pozice', 'nic'];
+  return (
+    <div class="nahled-sloupcu" data-testid="nahled-sloupcu">
+      <h3>Co je ve kterém sloupci</h3>
+      <p class="pozn">
+        Zdroj: {n.zdroj}, {n.radky.length} řádků. Zkontrolujte, že sloupec Jméno sedí. Řádek se záhlavím se nenačte.
+      </p>
+      <label class="radek" style="margin:6px 0">
+        Záhlaví:
+        <select value={n.zahlavi ?? ''} onChange={(e) => onZmena({ ...n, zahlavi: (e.target as HTMLSelectElement).value === '' ? null : Number((e.target as HTMLSelectElement).value) })}>
+          <option value="">žádné</option>
+          {ukazka.map((_, i) => (
+            <option key={i} value={i}>
+              {i === 0 ? 'první řádek' : `řádky 1 až ${i + 1}`}
+            </option>
+          ))}
+        </select>
+      </label>
+      <div class="ucastnici-tabulka">
+        <table class="tab">
+          <thead>
+            <tr>
+              {Array.from({ length: sirka }, (_, c) => (
+                <th key={c}>
+                  <select
+                    value={n.role[c] ?? 'nic'}
+                    data-testid={`role-${c}`}
+                    onChange={(e) => {
+                      const r = [...n.role];
+                      r[c] = (e.target as HTMLSelectElement).value as RoleSloupce;
+                      onZmena({ ...n, role: r });
+                    }}
+                  >
+                    {role.map((x) => (
+                      <option key={x} value={x}>
+                        {NAZEV_ROLE[x]}
+                      </option>
+                    ))}
+                  </select>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {ukazka.map((r, i) => (
+              <tr key={i} class={n.zahlavi !== null && i <= n.zahlavi ? 'nepritomen' : ''}>
+                {Array.from({ length: sirka }, (_, c) => (
+                  <td key={c}>{r[c] ?? ''}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p style="margin:8px 0" data-testid="nahled-pocet">
+        Načte se <b>{novi.length}</b> lidí{novi.length ? `, například ${novi.slice(0, 3).map((x) => x.jmeno).join(', ')}` : ''}.
+      </p>
+      <div class="radek">
+        <button class="tl hlavni" disabled={!novi.length} onClick={() => onHotovo(true)} data-testid="nacist-ucastniky">
+          {maSeznam ? 'Nahradit seznam' : `Načíst ${novi.length} lidí`}
+        </button>
+        {maSeznam && (
+          <button class="tl" disabled={!novi.length} onClick={() => onHotovo(false)}>
+            Přidat k seznamu
+          </button>
+        )}
+        <button class="tl male" onClick={onZrus}>
+          Zrušit
+        </button>
+      </div>
+    </div>
+  );
+}

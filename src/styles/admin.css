@@ -782,3 +782,100 @@ table.tab th.cislo {
     display: none;
   }
 }
+
+/* ---------- účastníci ---------- */
+.pretazeni {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  border: 2px dashed var(--seda-3);
+  border-radius: var(--radius);
+  padding: 12px;
+  background: var(--seda);
+}
+.pretazeni > div {
+  flex: 1;
+  min-width: 180px;
+}
+.pretazeni label.tl {
+  cursor: pointer;
+}
+.ucastnici-import textarea {
+  width: 100%;
+  resize: vertical;
+}
+.ucastnici-tabulka {
+  max-height: 460px;
+  overflow: auto;
+  border: 1px solid var(--seda-2);
+  border-radius: var(--radius);
+}
+.ucastnici-tabulka thead th {
+  position: sticky;
+  top: 0;
+  background: var(--bila);
+  z-index: 1;
+}
+.ucastnici-tabulka input[type='text'] {
+  width: 100%;
+  min-width: 90px;
+  min-height: 34px;
+  padding: 3px 6px;
+  font-size: 14px;
+}
+.ucastnici-tabulka select {
+  min-height: 34px;
+  padding: 2px 4px;
+  font-size: 14px;
+}
+.ucastnici-tabulka input[type='checkbox'] {
+  width: 20px;
+  height: 20px;
+}
+tr.nepritomen td {
+  opacity: 0.45;
+}
+.pridat-ucastnika {
+  margin-top: 10px;
+}
+.pridat-ucastnika input {
+  flex: 1;
+  min-width: 120px;
+}
+.tymy-mrizka {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+.tym-box {
+  border: 1px solid var(--seda-3);
+  border-top: 4px solid var(--modra);
+  border-radius: var(--radius);
+  padding: 6px 8px;
+  font-size: 13px;
+}
+.tym-box-hlava {
+  font-family: var(--nadpis);
+  font-weight: 800;
+  text-transform: uppercase;
+  margin-bottom: 3px;
+}
+.tym-clen {
+  padding: 1px 0;
+}
+.tym-clen .pozn {
+  font-size: 12px;
+}
+.nahled-sloupcu {
+  border: 2px solid var(--modra);
+  border-radius: var(--radius);
+  padding: 10px;
+  margin-top: 8px;
+}
+.nahled-sloupcu th select {
+  min-height: 32px;
+  font-size: 13px;
+  padding: 2px 4px;
+}

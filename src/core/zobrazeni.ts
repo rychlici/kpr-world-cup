@@ -24,6 +24,7 @@ export const NAZEV_REZIMU_OBRAZOVKY: Record<RezimObrazovky, string> = {
   konecne: 'KONEČNÉ POŘADÍ',
   zpracovani: 'VÝSLEDKY SE ZPRACOVÁVAJÍ',
   cekame: 'ČEKÁME NA DALŠÍ KOLO',
+  tymy: 'ROZDĚLENÍ DO TÝMŮ',
 };
 
 /** Rozjížďka je hotová, když jsou všechny pokusy zveřejněné nebo neplatné. */

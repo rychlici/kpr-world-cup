@@ -12,6 +12,8 @@ import * as db from '../data/db';
 import { posli, poslouchej } from '../data/sync';
 import { hodiny, pricistMinuty, useTed } from '../ui/spolecne';
 import { oznaceniId } from '../core/jmena';
+import { seradJmena } from '../core/ucastnici';
+import { useUcastnici } from '../data/ucastnici';
 
 const NAHLED = new URLSearchParams(location.search).has('nahled');
 
@@ -555,6 +557,52 @@ function KonecnePohled({ s, ted }: { s: Soutez; ted: number }) {
   );
 }
 
+const NA_STRANU_TYMU = 76; // 4 sloupce po 19 řádcích
+const STRANA_TYMU_MS = 15000;
+
+/** Najděte svůj tým: abecední seznam jmen s číslem týmu, při velkém počtu lidí se stránky střídají. */
+function TymyPohled({ s, ted }: { s: Soutez; ted: number }) {
+  const { seznam } = useUcastnici(s.id);
+  const lidi = seradJmena((seznam?.ucastnici ?? []).filter((u) => u.pritomen && u.tym !== null));
+  const stran = Math.max(1, Math.ceil(lidi.length / NA_STRANU_TYMU));
+  const strana = Math.floor(ted / STRANA_TYMU_MS) % stran;
+  const vyrez = lidi.slice(strana * NA_STRANU_TYMU, (strana + 1) * NA_STRANU_TYMU);
+  const tymu = new Set(lidi.map((u) => u.tym)).size;
+  // Málo lidí: méně řádků a větší písmo, ať je seznam čitelný i zezadu.
+  const radku = Math.min(19, Math.max(8, Math.ceil(vyrez.length / 4)));
+  const sloupcu = Math.max(1, Math.min(4, Math.ceil(vyrez.length / radku)));
+  return (
+    <>
+      <Hlava s={s} titul="NAJDĚTE SVŮJ TÝM" podtitul={lidi.length ? `${lidi.length} LIDÍ, ${tymu} TÝMŮ${stran > 1 ? `, STRANA ${strana + 1} Z ${stran}` : ''}` : s.nazev} ted={ted} />
+      {lidi.length === 0 ? (
+        <div class="o-stred">
+          <div class="o-velky-text">TÝMY SE PRÁVĚ MÍCHAJÍ</div>
+        </div>
+      ) : (
+        <div
+          class={`o-tymy ${radku <= 12 ? 'velke' : ''}`}
+          data-testid="o-tymy"
+          style={{ gridTemplateRows: `repeat(${radku}, minmax(0, ${radku <= 12 ? 66 : 42}px))`, gridTemplateColumns: `repeat(${sloupcu}, minmax(0, 1fr))` }}
+        >
+          {vyrez.map((u) => (
+            <div key={u.id} class="o-tymy-radek">
+              <span class="o-tymy-jmeno">{u.jmeno}</span>
+              <span class="o-tymy-cislo">{u.tym}</span>
+            </div>
+          ))}
+        </div>
+      )}
+      {stran > 1 && (
+        <div class="o-tymy-strany">
+          {Array.from({ length: stran }, (_, i) => (
+            <span key={i} class={i === strana ? 'aktivni' : ''} />
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
 function Zpracovani({ s, ted }: { s: Soutez; ted: number }) {
   return (
     <div class="o-stred">
@@ -652,6 +700,9 @@ export function Obrazovka() {
         break;
       case 'zpracovani':
         obsah = <Zpracovani s={s} ted={ted} />;
+        break;
+      case 'tymy':
+        obsah = <TymyPohled s={s} ted={ted} />;
         break;
       default:
         obsah = <Cekame s={s} z={z} ted={ted} />;

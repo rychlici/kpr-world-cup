@@ -14,6 +14,7 @@ import { PoradiSekce } from './Poradi';
 import { Start } from './Start';
 import { TymySekce } from './Tymy';
 import { useObchod } from './useObchod';
+import { uklidUcastniky } from '../data/ucastnici';
 import { Zvuk } from './Zvuk';
 
 export type Sekce = 'plan' | 'tymy' | 'kolo' | 'poradi' | 'obrazovka' | 'historie';
@@ -49,6 +50,9 @@ export function App() {
         await obchod.nactiAktivni();
         obchod.sleduj();
         void trvaleUloziste();
+        // Jména účastníků: smazat po konci soutěže, i když aplikace zůstane otevřená.
+        void uklidUcastniky().catch(console.error);
+        setInterval(() => void uklidUcastniky().catch(console.error), 5 * 60 * 1000);
         setStav('ok');
       } catch (e) {
         console.error(e);

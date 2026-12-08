@@ -135,3 +135,177 @@ body.tisk {
     margin: 12mm;
   }
 }
+
+/* ---------- karty týmů se jmény ---------- */
+.karty-tymu {
+  max-width: 186mm;
+  margin: 0 auto;
+  padding: 12mm 0;
+}
+.k-karta {
+  height: 134mm;
+  display: flex;
+  gap: 7mm;
+  padding: 4mm 0;
+  break-inside: avoid;
+  border-bottom: 0.4mm dashed var(--seda-3);
+}
+.k-karta:nth-of-type(2n) {
+  border-bottom: 0;
+  break-after: page;
+}
+.k-pas {
+  width: 42mm;
+  background: var(--modra);
+  color: var(--bila);
+  border-radius: 2mm;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6mm 3mm 5mm;
+  font-family: var(--nadpis);
+  font-weight: 800;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.k-tym {
+  font-size: 19pt;
+  letter-spacing: 0.14em;
+}
+.k-cislo {
+  font-size: 80pt;
+  line-height: 1;
+}
+.k-wc {
+  font-size: 8pt;
+  letter-spacing: 0.08em;
+  text-align: center;
+  line-height: 1.25;
+}
+.k-wc span {
+  display: block;
+  width: 10mm;
+  height: 1mm;
+  background: var(--limetka);
+  margin: 0 auto 2mm;
+}
+.k-telo {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.k-telo h3 {
+  font-family: var(--nadpis);
+  font-weight: 800;
+  text-transform: uppercase;
+  font-size: 9pt;
+  letter-spacing: 0.06em;
+  margin: 0 0 1.5mm;
+}
+.k-nazev {
+  border: 0.4mm solid var(--modra);
+  border-radius: 1.2mm;
+  height: 13mm;
+  margin-bottom: 4mm;
+  padding: 0 3mm;
+  display: flex;
+  align-items: center;
+  font-size: 15pt;
+  font-weight: 700;
+}
+.k-clen {
+  display: flex;
+  align-items: flex-end;
+  gap: 3mm;
+  height: 9mm;
+  padding-bottom: 1mm;
+  border-bottom: 0.3mm solid var(--seda-3);
+  font-size: 12.5pt;
+}
+.k-clen span {
+  font-family: var(--nadpis);
+  font-weight: 800;
+  font-size: 10pt;
+  width: 5mm;
+}
+.k-vysledky {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 2mm;
+  margin-top: 4mm;
+}
+.k-vysledky div {
+  border: 0.35mm solid var(--seda-3);
+  border-radius: 1mm;
+  height: 14mm;
+  padding: 1.2mm 1.6mm;
+  font-family: var(--nadpis);
+  font-weight: 800;
+  font-size: 6.6pt;
+  text-transform: uppercase;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.k-vysledky i {
+  font-style: normal;
+  text-align: right;
+  font-family: var(--text);
+  font-weight: 400;
+  font-size: 9pt;
+  color: var(--text-2);
+}
+.k-tip {
+  margin-top: auto;
+  font-size: 8.5pt;
+}
+
+/* ---------- seznam podle abecedy ---------- */
+.s-abeceda {
+  columns: 3;
+  column-gap: 7mm;
+  font-size: 10pt;
+}
+.s-abeceda div {
+  display: flex;
+  justify-content: space-between;
+  gap: 3mm;
+  break-inside: avoid;
+  border-bottom: 0.25mm solid var(--seda-2);
+  padding: 0.8mm 0;
+}
+.s-abeceda b {
+  font-family: var(--nadpis);
+  font-weight: 800;
+}
+.s-zlom {
+  break-before: page;
+  margin-top: 8mm;
+}
+.s-tymy {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4mm 6mm;
+  font-size: 9.5pt;
+}
+.s-tymy > div {
+  break-inside: avoid;
+  border-top: 0.6mm solid var(--modra);
+  padding-top: 1mm;
+}
+.s-tymy h3 {
+  font-family: var(--nadpis);
+  font-size: 10.5pt;
+  margin: 0 0 1mm;
+}
+.s-tymy small {
+  color: var(--text-2);
+}
+@media print {
+  .karty-tymu {
+    padding: 0;
+    max-width: none;
+  }
+}
