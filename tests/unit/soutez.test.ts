@@ -6,6 +6,7 @@ import {
   aktivniKola, coBlokujeUzavreni, konecnePoradi, kvalVysledek, otevreneShody, poradiKola, rozdelHadem, slozeniKola, tabulkaLigy, vyrovnaneRozjizdky,
 } from '../../src/core/poradi';
 import { vysledekRozstrelu, ZOBRAZIT_VYSLEDEK_ROZSTRELU_MS } from '../../src/core/rozstrel';
+import { stavVyhlaseni } from '../../src/core/vyhlaseni';
 import { urciZobrazeni } from '../../src/core/zobrazeni';
 import { cislo, hodnoty, idCisla, koloDruhu, novaSim, odehrajCelou, odehrajKolo, rozhodniShody, spust, type FunkceSkore } from './pomocnik';
 
@@ -763,5 +764,41 @@ describe('oprava výsledku po dalších krocích', () => {
     expect(sim.s.obrazovka.odhaleno).toBe(0);
     expect(sim.s.kola.find((k) => k.id === fin.id)!.stav).toBe('pripraveno');
     expect(sim.historie.some((h) => h.akce === 'Soutěž znovu otevřena po opravě')).toBe(true);
+  });
+});
+
+describe('slavnostní vyhlášení', () => {
+  it('6 míst: tabulka 6. až 4., přepnutí, stupně 3., 2., 1.', () => {
+    const kroky = Array.from({ length: 9 }, (_, i) => stavVyhlaseni(6, i));
+    expect(kroky[0].max).toBe(7);
+    expect(kroky.map((v) => [v.pohled, v.odkrytoTabulka, v.odkrytoStupne])).toEqual([
+      ['tabulka', 0, 0],
+      ['tabulka', 1, 0],
+      ['tabulka', 2, 0],
+      ['tabulka', 3, 0],
+      ['stupne', 3, 0],
+      ['stupne', 3, 1],
+      ['stupne', 3, 2],
+      ['stupne', 3, 3],
+      ['stupne', 3, 3],
+    ]);
+    expect(kroky[3].dalsi!.tlacitko).toBe('Další: stupně vítězů');
+    expect(kroky[4].dalsi!.napoveda).toContain('3. místo');
+    expect(kroky[6].dalsi!.tlacitko).toBe('Další: odkrýt vítěze');
+    expect(kroky[7].hotovo).toBe(true);
+    expect(kroky[7].dalsi).toBeNull();
+  });
+
+  it('4 týmy: v tabulce jen 4. místo, 3 a méně rovnou stupně', () => {
+    expect(stavVyhlaseni(4, 0).dalsi!.tlacitko).toBe('Další: odkrýt 4. místo');
+    expect(stavVyhlaseni(4, 1).pohled).toBe('tabulka');
+    expect(stavVyhlaseni(4, 2).pohled).toBe('stupne');
+    expect(stavVyhlaseni(4, 0).max).toBe(5);
+    const tri = stavVyhlaseni(3, 0);
+    expect(tri.pohled).toBe('stupne');
+    expect(tri.max).toBe(3);
+    expect(tri.dalsi!.tlacitko).toBe('Další: odkrýt 3. místo');
+    const dva = stavVyhlaseni(2, 0);
+    expect([dva.pohled, dva.naStupnich, dva.max]).toEqual(['stupne', 2, 2]);
   });
 });

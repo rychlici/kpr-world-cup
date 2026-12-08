@@ -5,6 +5,7 @@ import { figurina, KRATKY_NAZEV_POLE, NAZEV_REZIMU } from '../core/konstanty';
 import { aktivniKola, konecnePoradi, nazevSkupiny, poradiKola, rozjizdkyKola, slozeniKola, tabulkaLigy } from '../core/poradi';
 import { hodnotyProShodu } from '../core/prikazy';
 import { cerstvyVysledekRozstrelu } from '../core/rozstrel';
+import { NA_STUPNICH, stavVyhlaseni } from '../core/vyhlaseni';
 import { casovaOsa } from '../core/skluz';
 import type { Kolo, Rozjizdka, Soutez } from '../core/types';
 import { POLE } from '../core/types';
@@ -562,25 +563,104 @@ function LosPohled({ s, ted }: { s: Soutez; ted: number }) {
 function KonecnePohled({ s, ted }: { s: Soutez; ted: number }) {
   const kon = konecnePoradi(s);
   const n = Math.min(6, kon.length);
+  const v = stavVyhlaseni(n, s.obrazovka.odhaleno);
+  if (v.pohled === 'stupne') return <StupneVitezu s={s} ted={ted} radky={kon.slice(0, v.naStupnich)} odkryto={v.odkrytoStupne} />;
   const top = kon.slice(0, n);
-  const odhaleno = Math.min(s.obrazovka.odhaleno, n);
+  const odhaleno = v.odkrytoTabulka;
   const liga = s.plan?.format === 'liga';
   return (
     <>
       <Hlava s={s} titul="KONEČNÉ POŘADÍ" podtitul={s.nazev} ted={ted} />
       <div class="o-konecne">
         {top.map((r, i) => {
-          const videt = i >= n - odhaleno;
+          const bedna = i < NA_STUPNICH;
+          const videt = !bedna && i >= n - odhaleno;
           const posledni = videt && i === n - odhaleno;
           return (
-            <div key={r.jednotkaId} class={`o-konecne-radek misto-${i + 1} ${videt ? 'videt' : 'skryto'} ${posledni ? 'nove' : ''}`} data-testid={videt ? 'o-odhaleno' : undefined}>
+            <div
+              key={r.jednotkaId}
+              class={`o-konecne-radek misto-${i + 1} ${bedna ? 'bedna' : ''} ${videt ? 'videt' : 'skryto'} ${posledni ? 'nove' : ''}`}
+              data-testid={videt ? 'o-odhaleno' : undefined}
+            >
               <span class="o-konecne-misto">{r.misto}.</span>
-              <span class="o-konecne-jmeno">{videt ? jmeno(s, r.jednotkaId) : ''}</span>
+              <span class="o-konecne-jmeno">{videt ? jmeno(s, r.jednotkaId) : bedna ? 'NA STUPNÍCH VÍTĚZŮ' : ''}</span>
               <span class="o-konecne-skore">{videt ? (liga ? `${r.body} B` : r.skore !== null ? `${r.skore} %` : '') : ''}</span>
             </div>
           );
         })}
       </div>
+    </>
+  );
+}
+
+/** Konfety při odkrytí vítěze: čisté CSS, funguje offline. Pozice jsou pevné, ne náhodné, ať se obrazovka nepřekresluje jinak. */
+function Konfety() {
+  const barvy = ['#dcef24', '#ffffff', '#c9ced6', '#c98a4b', '#e81685', '#1356c4', '#ff7900', '#079a38'];
+  return (
+    <div class="o-konfety" aria-hidden="true">
+      {Array.from({ length: 90 }, (_, i) => (
+        <span
+          key={i}
+          style={{
+            left: `${(i * 37) % 100}%`,
+            background: barvy[i % barvy.length],
+            animationDelay: `${((i * 53) % 30) / 10}s`,
+            animationDuration: `${3.5 + ((i * 17) % 20) / 10}s`,
+            transform: `rotate(${(i * 47) % 360}deg)`,
+          }}
+        />
+      ))}
+    </div>
+  );
+}
+
+function StupneVitezu({ s, ted, radky, odkryto }: { s: Soutez; ted: number; radky: ReturnType<typeof konecnePoradi>; odkryto: number }) {
+  const { seznam } = useUcastnici(s.id);
+  const vitez = odkryto >= radky.length && radky.length > 0;
+  // Pořadí na stupních zleva: 2., 1., 3.
+  const poradiZleva = [1, 0, 2].filter((i) => i < radky.length);
+  const clenove = (jednotkaId: string) => {
+    const j = s.jednotky.find((x) => x.id === jednotkaId);
+    if (!j || s.rezim !== 'tymy') return [];
+    return seradJmena((seznam?.ucastnici ?? []).filter((u) => u.pritomen && u.tym === j.cislo)).map((u) => u.jmeno);
+  };
+  return (
+    <>
+      <Hlava s={s} titul="STUPNĚ VÍTĚZŮ" podtitul={s.nazev} ted={ted} />
+      <div class="o-stupne" data-testid="o-stupne">
+        {poradiZleva.map((i) => {
+          const r = radky[i];
+          // Odkrývá se od nejnižšího stupně: s 3 místy nejdřív 3., pak 2., pak 1.
+          const videt = i >= radky.length - odkryto;
+          const lidi = videt ? clenove(r.jednotkaId) : [];
+          return (
+            <div key={r.jednotkaId} class={`o-stupen misto-${i + 1} ${videt ? 'videt' : 'skryto'}`} data-testid={videt ? `o-stupen-${i + 1}` : undefined}>
+              <div class="o-stupen-tym">
+                {videt && (
+                  <>
+                    <div class="o-stupen-jmeno">{jmeno(s, r.jednotkaId)}</div>
+                    {lidi.length > 0 && (
+                      <div class={`o-stupen-clenove ${lidi.length > 5 ? 'mnoho' : ''}`}>
+                        {lidi.map((x) => (
+                          <span key={x}>{x}</span>
+                        ))}
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+              <div class="o-stupen-blok">{r.misto}</div>
+            </div>
+          );
+        })}
+      </div>
+      {vitez && (
+        <div class="o-zaver" data-testid="o-zaver">
+          <div class="o-zaver-titul">GRATULUJEME VÍTĚZŮM, DĚKUJEME VŠEM</div>
+          <div class="o-zaver-text">Než dorazí záchranka, o životě rozhoduje ten, kdo stojí vedle. Dnes jste to byli vy.</div>
+        </div>
+      )}
+      {vitez && <Konfety />}
     </>
   );
 }

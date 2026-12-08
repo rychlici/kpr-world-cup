@@ -808,18 +808,6 @@ body.obrazovka.bez-kurzoru * {
 .o-konecne-radek.skryto .o-konecne-misto {
   opacity: 0.35;
 }
-.o-konecne-radek.misto-1 {
-  height: 140px;
-}
-.o-konecne-radek.misto-1.videt {
-  background: var(--limetka);
-  color: var(--modra);
-  font-size: 72px;
-}
-.o-konecne-radek.misto-1.videt .o-konecne-misto {
-  color: var(--modra);
-  font-size: 84px;
-}
 .o-konecne-radek.nove {
   animation: o-odhal 0.8s cubic-bezier(0.2, 1.3, 0.4, 1) both;
 }
@@ -1007,4 +995,162 @@ body.obrazovka.bez-kurzoru * {
   letter-spacing: 0.06em;
   white-space: nowrap;
   overflow: visible;
+}
+
+/* ---------- vyhlášení: bedna v tabulce a stupně vítězů ---------- */
+.o-konecne-radek.bedna {
+  height: 120px;
+  border-width: 3px;
+}
+.o-konecne-radek.bedna .o-konecne-jmeno {
+  font-size: 36px;
+  letter-spacing: 0.08em;
+}
+.o-konecne-radek.bedna.misto-1 {
+  border-color: var(--limetka);
+  color: var(--limetka);
+}
+.o-konecne-radek.bedna.misto-2 {
+  border-color: #c9ced6;
+  color: #c9ced6;
+}
+.o-konecne-radek.bedna.misto-3 {
+  border-color: #c98a4b;
+  color: #c98a4b;
+}
+.o-konecne-radek.bedna .o-konecne-misto {
+  color: inherit;
+  opacity: 1;
+}
+
+.o-stupne {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  gap: 32px;
+  margin-top: 16px;
+}
+.o-stupen {
+  width: 520px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  height: 100%;
+}
+.o-stupen-tym {
+  text-align: center;
+  padding: 0 8px 18px;
+  min-height: 0;
+}
+.o-stupen.videt .o-stupen-tym {
+  animation: o-odhal 0.8s cubic-bezier(0.2, 1.3, 0.4, 1) both;
+}
+.o-stupen-jmeno {
+  font-family: var(--nadpis);
+  font-weight: 800;
+  font-size: 54px;
+  line-height: 1.05;
+  text-transform: uppercase;
+  color: var(--bila, #fff);
+}
+.o-stupen.misto-1 .o-stupen-jmeno {
+  font-size: 66px;
+  color: var(--limetka);
+}
+.o-stupen-clenove {
+  margin-top: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 18px;
+  font-size: 28px;
+  line-height: 1.2;
+  color: rgba(255, 255, 255, 0.88);
+}
+.o-stupen-clenove.mnoho {
+  font-size: 22px;
+}
+.o-stupen-blok {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 18px;
+  font-family: var(--nadpis);
+  font-weight: 800;
+  font-size: 130px;
+  line-height: 1;
+  color: var(--modra);
+  border-radius: 8px 8px 0 0;
+}
+.o-stupen.misto-1 .o-stupen-blok {
+  height: 330px;
+  background: var(--limetka);
+  font-size: 170px;
+}
+.o-stupen.misto-2 .o-stupen-blok {
+  height: 240px;
+  background: #c9ced6;
+}
+.o-stupen.misto-3 .o-stupen-blok {
+  height: 170px;
+  background: #c98a4b;
+}
+.o-stupen.skryto .o-stupen-blok {
+  opacity: 0.45;
+}
+
+.o-zaver {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 4px solid var(--limetka);
+  text-align: center;
+  animation: o-prechod 0.8s ease-out 0.6s both;
+}
+.o-zaver-titul {
+  font-family: var(--nadpis);
+  font-weight: 800;
+  font-size: 60px;
+  letter-spacing: 0.04em;
+  color: var(--limetka);
+}
+.o-zaver-text {
+  margin-top: 10px;
+  font-size: 32px;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.o-konfety {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.o-konfety span {
+  position: absolute;
+  top: -40px;
+  width: 16px;
+  height: 26px;
+  border-radius: 3px;
+  opacity: 0;
+  animation-name: o-konfeta;
+  animation-timing-function: linear;
+  animation-iteration-count: 2;
+  animation-fill-mode: both;
+}
+@keyframes o-konfeta {
+  0% {
+    opacity: 1;
+    translate: 0 0;
+    rotate: 0deg;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    translate: 60px 1140px;
+    rotate: 540deg;
+  }
 }

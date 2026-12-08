@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { konecnePoradi } from '../core/poradi';
 import * as P from '../core/prikazy';
 import type { RezimObrazovky } from '../core/types';
+import { stavVyhlaseni } from '../core/vyhlaseni';
 import { NAZEV_REZIMU_OBRAZOVKY, urciZobrazeni } from '../core/zobrazeni';
 import { obchod } from '../data/obchod';
 import { Ikona, potvrd, useTed } from '../ui/spolecne';
@@ -22,7 +23,7 @@ export function ObrazovkaSekce() {
   const ted = useTed(1000);
   const z = urciZobrazeni(s, ted);
   const st = stavObrazovky(ted, s.id, s.rev);
-  const pocetOdhaleni = Math.min(6, konecnePoradi(s).length);
+  const vyhl = stavVyhlaseni(Math.min(6, konecnePoradi(s).length), s.obrazovka.odhaleno);
   const ram = useRef<HTMLDivElement>(null);
   const [meritko, setMeritko] = useState(0.3);
   useEffect(() => {
@@ -78,22 +79,29 @@ export function ObrazovkaSekce() {
       </div>
 
       <div class="karta">
-        <h3>Vyhlášení: konečné pořadí</h3>
-        <p class="pozn">Odhalení od {pocetOdhaleni}. místa k 1. Každé kliknutí odhalí další místo.</p>
+        <h3>Vyhlášení: konečné pořadí a stupně vítězů</h3>
+        <p class="pozn">
+          Tabulka odkryje místa od posledního po 4., týmy zůstanou u stolů. Místa 1 až 3 odkryjí až stupně vítězů, tým po týmu. Každý tým se odkryje jen jednou.
+        </p>
+        {s.ukonceno && (
+          <p class="zprava info" data-testid="napoveda-vyhlaseni">
+            {vyhl.dalsi ? vyhl.dalsi.napoveda : 'Vyhlášení je hotové. Obrazovka zůstane na stupních vítězů, dokud ji nepřepnete.'}
+          </p>
+        )}
         <div class="radek">
           <button
             class="tl hlavni velke"
-            disabled={o.jenCteni || !s.ukonceno || s.obrazovka.odhaleno >= pocetOdhaleni}
-            onClick={() => akce((x, c) => P.odhalDalsiMisto(x, c, pocetOdhaleni))}
+            disabled={o.jenCteni || !s.ukonceno || vyhl.hotovo}
+            onClick={() => akce((x, c) => P.odhalDalsiMisto(x, c, vyhl.max))}
             data-testid="odhalit"
           >
-            {s.obrazovka.odhaleno === 0 ? `Odhalit ${pocetOdhaleni}. místo` : s.obrazovka.odhaleno >= pocetOdhaleni ? 'Vše odhaleno' : `Odhalit ${pocetOdhaleni - s.obrazovka.odhaleno}. místo`}
+            {vyhl.dalsi ? vyhl.dalsi.tlacitko : 'Vše odhaleno'}
           </button>
           <button
             class="tl male"
             disabled={o.jenCteni || s.obrazovka.odhaleno === 0}
             onClick={async () => {
-              const ok = await potvrd({ nadpis: 'Začít odhalování znovu?', text: 'Obrazovka skryje odhalená místa.', ano: 'Znovu' });
+              const ok = await potvrd({ nadpis: 'Začít vyhlášení znovu?', text: 'Obrazovka skryje odhalená místa a vrátí se na tabulku.', ano: 'Znovu' });
               if (ok !== null) await akce((x, c) => P.nastavOdhaleni(x, c, 0));
             }}
           >

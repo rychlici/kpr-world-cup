@@ -55,12 +55,29 @@ test('celá soutěž ve dvou oknech: zápis je na obrazovce do 1 s, vyhlášení
   await expect(page.getByText('Soutěž je dokončená')).toBeVisible();
   await expect(obr.locator('[data-rezim="zpracovani"]')).toBeVisible();
 
-  // Vyhlášení od 6. místa.
+  // Vyhlášení: tabulka odkryje 6. až 4. místo, bedna zůstane na stupně vítězů.
   await sekce(page, 'obrazovka');
-  for (let i = 0; i < 6; i++) await page.getByTestId('odhalit').click();
-  await expect(page.getByTestId('odhalit')).toBeDisabled();
-  await expect(obr.getByTestId('o-odhaleno')).toHaveCount(6);
+  for (let i = 0; i < 3; i++) await page.getByTestId('odhalit').click();
+  await expect(obr.getByTestId('o-odhaleno')).toHaveCount(3);
+  await expect(obr.getByText('NA STUPNÍCH VÍTĚZŮ')).toHaveCount(3);
   await snimek(obr, `${info.project.name}-5-konecne`);
+  // Stupně vítězů: prázdné, pak 3., 2. a vítěz se závěrečnou hláškou.
+  await expect(page.getByTestId('odhalit')).toHaveText('Další: stupně vítězů');
+  await page.getByTestId('odhalit').click();
+  await expect(obr.getByTestId('o-stupne')).toBeVisible();
+  await expect(obr.locator('.o-stupen.videt')).toHaveCount(0);
+  await page.getByTestId('odhalit').click();
+  await expect(obr.getByTestId('o-stupen-3')).toBeVisible();
+  await expect(obr.getByTestId('o-stupen-1')).toHaveCount(0);
+  await page.getByTestId('odhalit').click();
+  await expect(obr.getByTestId('o-stupen-2')).toBeVisible();
+  await expect(page.getByTestId('odhalit')).toHaveText('Další: odkrýt vítěze');
+  await page.getByTestId('odhalit').click();
+  await expect(obr.getByTestId('o-stupen-1')).toBeVisible();
+  await expect(obr.getByTestId('o-zaver')).toContainText('GRATULUJEME VÍTĚZŮM, DĚKUJEME VŠEM');
+  await expect(page.getByTestId('odhalit')).toBeDisabled();
+  await obr.waitForTimeout(1500);
+  await snimek(obr, `${info.project.name}-6-stupne`);
 
   // Export a záloha.
   await sekce(page, 'historie');
