@@ -9,7 +9,8 @@
     "preview": "vite preview --port 8765 --strictPort",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "balicek": "npm run build && node scripts/balicek.mjs"
+    "balicek": "npm run build && node scripts/balicek.mjs",
+    "podklady": "vite-node scripts/podklady.ts"
   },
   "dependencies": {
     "preact": "^10.29.8"
