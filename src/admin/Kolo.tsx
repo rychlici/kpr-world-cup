@@ -146,7 +146,7 @@ export function KoloSekce({ onSekce }: { onSekce: (s: Sekce) => void }) {
         <Zapis key={pokus.id} s={s} pokus={pokus} rozjizdka={rozjPokusu} kolo={koloPokusu} onDalsi={dalsi} onZverejneno={poZverejneni} />
       )}
 
-      {kolo.stav === 'planovano' && <PripravaKola s={s} kolo={kolo} />}
+      {kolo.stav === 'planovano' && <PripravaKola s={s} kolo={kolo} vybrany={pokusId} onVyber={setPokusId} />}
 
       {kolo.stav !== 'planovano' && blokovatStart && (
         <div class="karta" style="border:3px solid var(--limetka)">
@@ -225,7 +225,7 @@ export function KoloSekce({ onSekce }: { onSekce: (s: Sekce) => void }) {
   );
 }
 
-function PripravaKola({ s, kolo }: { s: Soutez; kolo: Kolo }) {
+function PripravaKola({ s, kolo, vybrany, onVyber }: { s: Soutez; kolo: Kolo; vybrany: string | null; onVyber: (pokusId: string) => void }) {
   const sl = slozeniKola(s, kolo);
   const ro = obchod.jenCteni;
   const ted = useTed(500);
@@ -236,12 +236,12 @@ function PripravaKola({ s, kolo }: { s: Soutez; kolo: Kolo }) {
         <h2>Nasazení do rozstřelů</h2>
         <p class="pozn">Přímo postupující se do rozstřelů rozdělí hadem podle procent z kvalifikace. Stejné procento mění rozdělení, rozhodněte proto pořadí.</p>
         {nasazeni.map((x) => (
-          <KartaShody key={x.klic + x.jednotky.join()} s={s} o={x} ted={ted} vybrany={null} onVyber={() => undefined} />
+          <KartaShody key={x.klic + x.jednotky.join()} s={s} o={x} ted={ted} vybrany={vybrany} onVyber={onVyber} />
         ))}
       </div>
     );
   if (sl.chyba) return <div class="zprava info">{sl.chyba}</div>;
-  if (sl.potrebujeLos) return <Losovani s={s} kolo={kolo} kandidati={sl.kandidatiLosu} />;
+  if (sl.potrebujeLos) return <Losovani s={s} kolo={kolo} kandidati={sl.kandidatiLosu} vybrany={vybrany} onVyber={onVyber} />;
   const liga = s.plan?.format === 'liga';
   return (
     <div class="karta">
@@ -269,7 +269,7 @@ function LigaTabulkaMala({ s }: { s: Soutez }) {
   );
 }
 
-function Losovani({ s, kolo, kandidati }: { s: Soutez; kolo: Kolo; kandidati: string[] }) {
+function Losovani({ s, kolo, kandidati, vybrany, onVyber }: { s: Soutez; kolo: Kolo; kandidati: string[]; vybrany: string | null; onVyber: (pokusId: string) => void }) {
   const los = s.losy.find((l) => l.koloId === kolo.id);
   const had = s.nastaveni.semifinaleZpusob === 'had';
   const ro = obchod.jenCteni;
@@ -283,7 +283,7 @@ function Losovani({ s, kolo, kandidati }: { s: Soutez; kolo: Kolo; kandidati: st
       </p>
       <p class="pozn">{had ? 'Rozdělení podle kvalifikačního pořadí.' : 'Náhodný los do dvou skupin po 6, nezávislý na skóre. Po potvrzení se uzamkne.'}</p>
       {shody.map((x) => (
-        <KartaShody key={x.klic} s={s} o={x} ted={ted} vybrany={null} onVyber={() => undefined} />
+        <KartaShody key={x.klic} s={s} o={x} ted={ted} vybrany={vybrany} onVyber={onVyber} />
       ))}
       {los && (
         <div class="mrizka2" data-testid="los">

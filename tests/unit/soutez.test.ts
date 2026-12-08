@@ -136,6 +136,31 @@ describe('celá simulovaná soutěž', () => {
     expect(sl.skupiny[1][0]).toBe(idCisla(sim.s, 1));
   });
 
+  it('24 týmů: shoda v nasazení do rozstřelů jde rozhodnout rozstřelem, výsledky jdou zapsat i po uzavření kvalifikace', () => {
+    const sim = novaSim(110, 'tymy', 120);
+    const sk: Record<number, number> = {};
+    for (let c = 1; c <= 24; c++) sk[c] = 30 + c;
+    sk[1] = 95; sk[7] = 95;
+    const kval = koloDruhu(sim.s, 'kval');
+    odehrajKolo(sim, kval, (id) => hodnoty(sk[cislo(sim.s, id)]));
+    spust(sim, (s, c) => P.uzavriKolo(s, c, kval.id));
+    const boj = koloDruhu(sim.s, 'boj');
+    odehrajKolo(sim, boj, ruzne);
+    spust(sim, (s, c) => P.uzavriKolo(s, c, boj.id));
+    const o = otevreneShody(sim.s).find((x) => x.kontext === 'nasazeni')!;
+    spust(sim, (s, c) => P.zalozRozstrelZeShody(s, c, o));
+    const r = sim.s.rozjizdky.find((x) => x.typ === 'shoda')!;
+    spust(sim, (s, c) => P.spustCasovac(s, c, r.id, null));
+    sim.h.posun(65000);
+    for (const p of sim.s.pokusy.filter((x) => x.rozjizdkaId === r.id)) {
+      spust(sim, (s, c) => P.ulozAZverejni(s, c, p.id, hodnoty(cislo(s, p.jednotkaId) === 7 ? 88 : 77)));
+    }
+    spust(sim, (s, c) => P.potvrdRozstrel(s, c, r.id));
+    const sl = slozeniKola(sim.s, koloDruhu(sim.s, 'rozstrel'));
+    expect(sl.ok).toBe(true);
+    expect(sl.skupiny[0][0]).toBe(idCisla(sim.s, 7));
+  });
+
   it('24 týmů: shoda na hranici 4. a 5. místa v rozjížďce musí rozhodnout lektor', () => {
     const sim = novaSim(110, 'tymy', 120);
     const kval = koloDruhu(sim.s, 'kval');
