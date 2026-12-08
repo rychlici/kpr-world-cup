@@ -62,6 +62,11 @@ export function HorniPruh({ onSekce }: { onSekce: (s: Sekce) => void }) {
             {sk.skluzMin > 0 ? `Pozadu ${sk.skluzMin} min` : sk.skluzMin < 0 ? `Napřed ${-sk.skluzMin} min` : 'Podle plánu'}
           </span>
         )}
+        {sk.zahajeno && sk.pres === 0 && sk.prodlouzeni.length > 0 && (
+          <button class="stitek limetka" onClick={() => onSekce('plan')} title="Návrh prodloužení pokusů najdete v sekci Plán." data-testid="cas-navic">
+            Čas navíc {sk.volno} min
+          </button>
+        )}
         {pr.kolo && (
           <span class={`stitek ${pr.zverejneno === pr.celkem ? 'ok' : ''}`} data-testid="pocet-zverejnenych">
             Zveřejněno {pr.zverejneno} z {pr.celkem}

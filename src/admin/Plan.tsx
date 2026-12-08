@@ -2,7 +2,8 @@ import { DELKY_QCPR, KRATKY_NAZEV_POLE, NAZEV_FORMATU, NAZEV_REZIMU } from '../c
 import { celkemSRezervou, kolikKolNavic, naplanuj, rucneDelky, vychoziVolby } from '../core/planovac';
 import { aktivniKola, rozjizdkyKola } from '../core/poradi';
 import * as P from '../core/prikazy';
-import { spocitejSkluz } from '../core/skluz';
+import { REZERVA_PRODLOUZENI, spocitejSkluz } from '../core/skluz';
+import { obchod } from '../data/obchod';
 import { rozdelVelikosti } from '../core/tymy';
 import type { Nastaveni, Pole, RezimQcpr, Soutez, VolbyPlanu } from '../core/types';
 import { POLE } from '../core/types';
@@ -521,6 +522,43 @@ function PotvrzenyPlan({ s, onSekce }: { s: Soutez; onSekce: (x: Sekce) => void 
               ) : (
                 'Další kola už nejde zkrátit. Kvalifikaci a finále aplikace nikdy neškrtá.'
               )}
+            </div>
+          )}
+          {sk.pres === 0 && sk.prodlouzeni.length > 0 && (
+            <div class="zprava info" data-testid="navrh-prodlouzeni">
+              Soutěž skončí o {sk.volno} min dřív, než máte čas. Návrh prodloužení:{' '}
+              {sk.prodlouzeni.map((u) => `${u.nazev} ${u.z} na ${u.na} min`).join(', ')}. Přidá {sk.prodlouzeni.reduce((a, u) => a + u.usetri, 0)} min, aspoň {REZERVA_PRODLOUZENI} min zůstane volných.
+              {sk.volno - sk.prodlouzeni.reduce((a, u) => a + u.usetri, 0) >= 15 && s.kola.every((k) => k.stav === 'planovano') && (
+                <> Pak zbude ještě {sk.volno - sk.prodlouzeni.reduce((a, u) => a + u.usetri, 0)} min. Víc času vyplní další kolo. Přidat ho jde jen do přípravy prvního kola: odemkněte plán a v návrhu klikněte na přidání kola.</>
+              )}
+              <div style="margin-top:6px">
+                <button
+                  class="tl male tmave"
+                  disabled={obchod.jenCteni}
+                  data-testid="pouzit-prodlouzeni"
+                  onClick={async () => {
+                    const ok = await potvrd({ nadpis: 'Prodloužit pokusy?', text: `${sk.prodlouzeni.map((u) => `${u.nazev}: ${u.na} min`).join(', ')}. Délky pokusů v QCPR pak nastavte podle nového plánu.`, ano: 'Prodloužit' });
+                    if (ok === null) return;
+                    for (const u of sk.prodlouzeni) await akce((x, c) => P.zmenDelkuKola(x, c, u.koloId, u.na));
+                  }}
+                >
+                  Použít návrh
+                </button>
+                {s.kola.every((k) => k.stav === 'planovano') && (
+                  <button
+                    class="tl male"
+                    style="margin-left:6px"
+                    disabled={obchod.jenCteni}
+                    data-testid="odemknout-pro-kolo"
+                    onClick={async () => {
+                      const ok = await potvrd({ nadpis: 'Odemknout plán?', text: 'Plán půjde upravit a přidat další kolo. Pak ho znovu potvrďte. Měření skluzu běží dál.', ano: 'Odemknout' });
+                      if (ok !== null) await akce((x, c) => P.odemkniPlan(x, c));
+                    }}
+                  >
+                    Odemknout plán a přidat kolo
+                  </button>
+                )}
+              </div>
             </div>
           )}
         </div>

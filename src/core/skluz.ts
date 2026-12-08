@@ -1,6 +1,6 @@
 // Skluz: porovnání skutečného průběhu s plánem, měření přechodů a návrh úprav.
 import { casyRozjizdky, stavCasovace, casovaceRozjizdky } from './casovac';
-import { moznostiDelky } from './planovac';
+import { moznostiDelky, rucneDelky } from './planovac';
 import { aktivniKola, rozjizdkyKola } from './poradi';
 import type { Kolo, Soutez } from './types';
 
@@ -13,13 +13,18 @@ export interface KrokCasu {
 }
 
 export interface Uprava {
-  typ: 'zkratit' | 'vypustit';
+  typ: 'zkratit' | 'vypustit' | 'prodlouzit';
   koloId: string;
   nazev: string;
   z: number;
   na: number;
-  usetri: number;
+  usetri: number; // o kolik minut se soutěž zkrátí (u prodloužení o kolik se prodlouží)
 }
+
+/** Kolik minut nechat volných, i když je čas navíc (vyhlášení a nečekané zdržení). */
+export const REZERVA_PRODLOUZENI = 5;
+/** Nejdelší pokus, který aplikace sama navrhne: finále týmů 10 min, ostatní kola CPR Game 5 min. */
+export const PRODLOUZENI_MAX = { finale: 10, ostatni: 5 };
 
 export interface Skluz {
   zahajeno: boolean;
@@ -33,6 +38,8 @@ export interface Skluz {
   pres: number; // o kolik odhad přesahuje čas na soutěž
   navrh: Uprava[];
   navrhStaci: boolean;
+  volno: number; // o kolik minut skončí soutěž dřív, než je čas
+  prodlouzeni: Uprava[];
 }
 
 function planovanychRozjizdek(s: Soutez, k: Kolo): number {
@@ -61,6 +68,7 @@ export function spocitejSkluz(s: Soutez, ted: number): Skluz {
   const zaklad: Skluz = {
     zahajeno: !!s.zahajeno, skluzMin: 0, odhadKonceMin: planJadro, planKonceMin: planJadro, casMin: s.cas,
     rezervaMin: Math.max(0, s.cas - planJadro), prechodMeren: null, prechodPlan: n.prechod, pres: 0, navrh: [], navrhStaci: true,
+    volno: 0, prodlouzeni: [],
   };
   if (!s.zahajeno || !s.plan) return zaklad;
   const osa = casovaOsa(s);
@@ -162,7 +170,30 @@ export function spocitejSkluz(s: Soutez, ted: number): Skluz {
     }
   }
 
+  // Čas navíc: návrh prodloužit pokusy v dalších kolech CPR Game, od finále dozadu.
+  const volno = Math.floor(s.cas - odhad);
+  const prodlouzeni: Uprava[] = [];
+  let pridano = 0;
+  const kPrid = volno - REZERVA_PRODLOUZENI;
+  if (kPrid > 0) {
+    const dalsi = aktivniKola(s)
+      .filter((k) => k.stav !== 'uzavreno' && k.rezimQcpr === 'hra' && rozjizdkyKola(s, k.id).every((r) => casovaceRozjizdky(r).length === 0))
+      .reverse();
+    const mozne = rucneDelky(n.delkyHra);
+    for (const k of dalsi) {
+      const strop = s.rezim === 'jednotlivci' ? Math.max(k.delka, moznostiDelky('hra', s.rezim, n.delkyHra)[0] ?? k.delka) : k.druh === 'finale' ? PRODLOUZENI_MAX.finale : PRODLOUZENI_MAX.ostatni;
+      const rozj = planovanychRozjizdek(s, k);
+      const na = mozne.find((d) => d > k.delka && d <= strop && (d - k.delka) * rozj <= kPrid - pridano);
+      if (na === undefined) continue;
+      const u = (na - k.delka) * rozj;
+      prodlouzeni.push({ typ: 'prodlouzit', koloId: k.id, nazev: k.nazev, z: k.delka, na, usetri: u });
+      pridano += u;
+    }
+  }
+
   return {
+    volno: Math.max(0, volno),
+    prodlouzeni,
     zahajeno: true,
     skluzMin: Math.round(skluz),
     odhadKonceMin: Math.ceil(odhad),

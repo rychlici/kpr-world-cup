@@ -167,6 +167,8 @@ Tým má nejméně 4 lidi. Při méně než 8 lidech aplikace doporučí jednotl
 
 Na začátku úvodu klikněte na **Zahájit soutěž**. Od té chvíle aplikace měří skluz a v horní liště ukazuje, jestli jste napřed nebo pozadu. Při skluzu nabídne zkrácení nebo vypuštění volitelného kola.
 
+**Čas navíc.** Když soutěž skončí víc než 5 minut před koncem vašeho času, horní lišta ukáže **Čas navíc**. V sekci **Plán** pak aplikace navrhne delší pokusy v kolech, která ještě nezačala, od finále dozadu. Finále týmů prodlouží nejvýš na 10 minut, ostatní kola CPR Game na 5 minut. Kvalifikaci ani pokusy jednotlivců neprodlužuje. Aspoň 5 minut nechá vždy volných. Návrh použijete tlačítkem **Použít návrh**, délku kteréhokoli kola, které ještě nezačalo, jde změnit i ručně v harmonogramu. Novou délku pak nastavte v QCPR. Když zbývá hodně času a žádné kolo ještě nezačalo, jde plán odemknout a přidat další kolo CPR Game. Měření skluzu přitom běží dál.
+
 V sekci **Kolo**:
 
 1. **Připravit kolo.** Aplikace rozdělí soutěžící do rozjížděk. Nahoře je pokyn, co nastavit v QCPR (režim a délka).
