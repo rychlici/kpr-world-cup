@@ -3,7 +3,7 @@
 // Spuštění: npm run podklady  (výstup ve složce podklady/)
 // Barvy figurín, rozdělení do týmů a had se berou přímo z aplikace, aby papír seděl s obrazovkou.
 import { chromium } from '@playwright/test';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { FIGURINY } from '../src/core/konstanty';
@@ -14,6 +14,8 @@ const KOREN = resolve(import.meta.dirname ?? dirname(new URL(import.meta.url).pa
 const VYSTUP = resolve(KOREN, 'podklady');
 const HTML = resolve(VYSTUP, 'html');
 const NAHLED = process.env.NAHLED ?? '';
+// Snímky obrazovky a administrace do provozních pravidel (tests/e2e/podklady-snimky.spec.ts).
+const SNIMKY = resolve(VYSTUP, 'snimky');
 
 // ---------- písma (lokálně, ne z internetu) ----------
 
@@ -213,6 +215,7 @@ function pravidla(): string {
       <div class="box"><b>1.</b>správná hloubka</div><div class="box"><b>2.</b>úplné uvolnění</div><div class="box"><b>3.</b>správná frekvence</div><div class="box"><b>4.</b>správná poloha rukou</div>
       <div class="box limetka"><b>5.</b>rozstřel 1 minuta, jeden člověk bez střídání</div>
     </div>
+    <p style="margin-top:2mm">Po rozstřelu aplikace v administraci i na obrazovce ukáže, jak dopadl a kam kdo jde. Skončí znovu shodou? Rozhodněte podle hodnot z rozstřelu, jinak další rozstřel.</p>
     ${sekce(5, 'Co si pohlídat')}
     <div class="mrizka m2" style="gap:0 8mm"><ul class="odr">
       <li>Pamatujte si číslo a název svého týmu. Kartu týmu mějte u sebe.</li>
@@ -228,22 +231,46 @@ function pravidla(): string {
 
 // ---------- 4. provozní pravidla pro lektory ----------
 
+/** Snímek jako data URL, nebo null, když ještě nebyl pořízen. */
+function snimek(nazev: string): string | null {
+  for (const [typ, mime] of [['jpg', 'image/jpeg'], ['png', 'image/png']] as const) {
+    const cesta = resolve(SNIMKY, `${nazev}.${typ}`);
+    if (existsSync(cesta)) return `data:${mime};base64,${readFileSync(cesta).toString('base64')}`;
+  }
+  return null;
+}
+
+/** Obrázek s popiskem pod ním, nebo vedle něj přes celou šířku. Šířka obrázku v mm, bez snímku nic. */
+function obrazek(nazev: string, popis: string, sirka: number, vedle = false): string {
+  const src = snimek(nazev);
+  if (!src) return '';
+  return vedle
+    ? `<figure class="snimek vedle" style="grid-template-columns:${sirka}mm 1fr"><img src="${src}" alt=""><figcaption>${popis}</figcaption></figure>`
+    : `<figure class="snimek" style="width:${sirka}mm"><img src="${src}" alt=""><figcaption>${popis}</figcaption></figure>`;
+}
+
 function provozni(): string {
   const css = `.kroky2 { display:grid; grid-template-columns:1fr 1fr; gap:1.4mm 7mm; } .kroky2 > div { display:flex; gap:2.5mm; align-items:flex-start; }
   .kroky2 .n { flex:none; width:6mm; height:6mm; background:var(--modra); color:#fff; font-family:Saira; font-weight:800; font-size:9pt; display:flex; align-items:center; justify-content:center; border-radius:1mm; }
   .shoda5 .box { padding:2mm 2.4mm; font-size:8.6pt; line-height:1.25; display:flex; gap:1.6mm; align-items:baseline; } .shoda5 .box b { font-family:Saira; font-size:11pt; }
   .sekce { margin:3.4mm 0 1.8mm; } .obsah { padding-top:4mm; } .box { padding:2.4mm 3mm; } ul.check li { margin:.6mm 0; }
-  .box ul li { font-size:9pt; }`;
+  .box ul li { font-size:9pt; }
+  .snimky { display:flex; flex-wrap:wrap; gap:3.5mm 4mm; justify-content:space-between; margin-top:2mm; }
+  .snimek img { display:block; width:100%; border:.35mm solid var(--linka); border-radius:1mm; }
+  .snimek figcaption { font-size:8.6pt; line-height:1.3; margin-top:1.3mm; }
+  .snimek.vedle { width:100%; display:grid; gap:5mm; align-items:center; } .snimek.vedle figcaption { margin-top:0; font-size:9.4pt; }
+  .snimek figcaption b { font-family:Saira; font-weight:800; text-transform:uppercase; letter-spacing:.03em; }`;
+  const sObr = snimek('obr-rozjizdka') !== null;
   const krok = (n: number, t: string) => `<div><span class="n">${n}</span><span>${t}</span></div>`;
   const s1 = `<section class="strana">${velkaHlava('Provozní pravidla pro lektory')}<div class="obsah" style="padding-top:4mm">
     <div class="zvyrazni"><b>Aplikace plánuje a počítá. Lektoři řídí a rozhodují.</b> Na začátku zadáte počet lidí, režim a čas, aplikace navrhne plán kol a délky pokusů. Plán zkontrolujete a potvrdíte. Během soutěže hlídá skluz a pořadí, rozhodnutí ale vždy dělá lektor. Když selže technika, pokračujete podle papírové zálohy.</div>
     ${sekce(1, 'Kdo co dělá')}
     <div class="mrizka m2">
       <div class="box"><h3>Lektor 1 · stanoviště</h3><ul class="odr">
-        <li>Moderuje a dává pokyny k nástupu.</li><li>Nastavuje režim a délku pokusu v QCPR a pokus v QCPR startuje.</li>
+        <li>Moderuje a dává pokyny k nástupu.</li><li>Nastavuje režim a délku pokusu v QCPR a pokus v QCPR startuje. Čas měří jen QCPR.</li>
         <li>Při jednom projektoru přepíná mezi tabletem a MacBookem.</li><li>Po pokusu čte nahlas výsledky z QCPR.</li></ul></div>
       <div class="box"><h3>Lektor 2 · administrace</h3><ul class="odr">
-        <li>Vyvolá rozjížďku na obrazovku a klikne na Start všem.</li><li>Zapisuje celkové skóre a čtyři dílčí hodnoty.</li>
+        <li>Vyvolá rozjížďku na obrazovku. Nic dalšího nespouští.</li><li>Zapisuje celkové skóre a čtyři dílčí hodnoty.</li>
         <li>Kontroluje, že sedí tým, figurína a barva, a zveřejňuje.</li><li>Svolává další soutěžící předem.</li></ul></div>
     </div>
     ${sekce(2, 'Před akcí')}
@@ -261,10 +288,10 @@ function provozni(): string {
     </div>
     ${sekce(3, 'Nastavení aplikace QCPR')}
     <div class="mrizka m2">
-      <div class="box"><h3>Kvalifikace · režim Trénink</h3><ul class="check"><li>Zvolte Trénink, CPR, pouze masáž.</li><li>Délku nastavte podle plánu kola v naší aplikaci.</li><li>Start všem najednou, odpočet 3, 2, 1.</li></ul></div>
-      <div class="box"><h3>Další kola · režim CPR Game</h3><ul class="check"><li>Zvolte CPR Game.</li><li>Délku nastavte podle plánu kola v naší aplikaci.</li><li>Start všem najednou, odpočet 3, 2, 1.</li></ul></div>
+      <div class="box"><h3>Kvalifikace · režim Trénink</h3><ul class="check"><li>Zvolte Trénink, CPR, pouze masáž.</li><li>Délku nastavte podle plánu kola v naší aplikaci.</li><li>Každý tým startuje v QCPR sám, jakmile je připravený.</li></ul></div>
+      <div class="box"><h3>Další kola · režim CPR Game</h3><ul class="check"><li>Zvolte CPR Game.</li><li>Délku nastavte podle plánu kola v naší aplikaci.</li><li>Společný start v QCPR, Lektor 1 odpočítá nahlas 3, 2, 1.</li></ul></div>
     </div>
-    <p style="margin-top:2.5mm"><b>Figuríny připojujte postupně v pořadí 1 až 6.</b> Jako první připojte figurínu 1, pak 2, 3 a dál. Jen tak čísla v QCPR sedí s cedulemi a s obrazovkou.</p>
+    <p style="margin-top:2.5mm"><b>Figuríny připojujte postupně v pořadí 1 až 6.</b> Jako první připojte figurínu 1, pak 2, 3 a dál. Jen tak čísla v QCPR sedí s cedulemi a s obrazovkou. Rozjížďka s méně než 6 týmy (rozstřel, rozstřel ze shody, opravná rozjížďka): aplikace u ní napíše, které figuríny se použijí. Nepoužité figuríny nechte připojené, neodpojujte je.</p>
     ${sekce(4, 'Úvod a ukázka')}
     <p>Ukažte čtyři hodnocené parametry: hloubku 5 až 6 cm, frekvenci 100 až 120 za minutu, úplné uvolnění a ruce ve středu hrudníku. Předveďte rychlé střídání v týmu. Kdy se kdo vystřídá, je na týmu. Řekněte nahlas, že kdo nemůže klečet nebo má potíže se zády, může fandit nebo zapisovat bez ztráty bodů pro tým. Připomeňte, že soutěž hodnotí jen stlačování hrudníku. Skutečná pomoc začíná bezpečností a voláním 155, celý postup podle ERC Guidelines 2025 trénujeme na kurzu.</p>
   </div>${pata('KPR WORLD CUP · Provozní pravidla pro lektory', 1)}</section>`;
@@ -274,7 +301,7 @@ function provozni(): string {
       ${krok(1, '<b>Lektor 2</b> vyvolá rozjížďku. Obrazovka ukáže týmy, čísla figurín a barvy.')}
       ${krok(2, 'Týmy nastoupí k figurínám podle cedulí.')}
       ${krok(3, '<b>Lektor 1</b> nastaví v QCPR režim a délku. Při jednom projektoru přepne na tablet.')}
-      ${krok(4, 'Start na povel 3, 2, 1. Lektor 1 v QCPR, Lektor 2 tlačítkem Start všem.')}
+      ${krok(4, 'Start jen v QCPR. Obrazovka ukazuje PROBÍHÁ · ČAS MĚŘÍ QCPR.')}
       ${krok(5, 'Po pokusu <b>Lektor 1</b> čte výsledky z QCPR, <b>Lektor 2</b> je zapisuje.')}
       ${krok(6, 'Kontrola ve dvou: tým, figurína, barva, čísla.')}
       ${krok(7, 'Tlačítko Zveřejnit. Zápis sám přejde na další tým.')}
@@ -303,9 +330,73 @@ function provozni(): string {
       <div class="box"><h3>Projektor</h3>Soutěž jede dál. Výsledky jsou uložené v administraci, obrazovka se po obnovení dorovná.</div>
       <div class="box"><h3>MacBook nebo aplikace</h3>Když nejde rychle obnovit, pokračujte na papíře podle papírové zálohy turnaje.</div>
     </div>
-    <div class="box tmavy" style="margin-top:3mm"><h3>Na konci</h3>Vyhlaste pořadí na obrazovce, stáhněte export výsledků a nechte aplikaci uložit zálohu. Teprve potom zavírejte okna.</div>
   </div>${pata('KPR WORLD CUP · Provozní pravidla pro lektory', 2)}</section>`;
-  return dokument('KPR World Cup, provozní pravidla pro lektory', s1 + s2, css);
+  const s3 = `<section class="strana">${hlava()}<div class="obsah">
+    ${sekce(10, 'Jak se počítá pořadí')}
+    <p>Pro dotazy účastníků. Formát volí aplikace podle počtu týmů:</p>
+    <table class="tab mini" style="margin-top:2mm"><thead><tr><th style="width:22mm">Týmů</th><th>Formát</th></tr></thead><tbody>
+      <tr><td>2 až 6</td><td><b>Liga.</b> Všichni v každém kole.</td></tr>
+      <tr><td>7 až 12</td><td>Kvalifikace a finále. Kdo nepostoupí, může hrát malé finále.</td></tr>
+      <tr><td>13 až 18</td><td>Kvalifikace, 2 semifinále, finále.</td></tr>
+      <tr><td>19 až 24</td><td>Kvalifikace, boje o postup, 3 rozstřely, 2 semifinále, finále.</td></tr>
+      <tr><td>25 až 48</td><td>Kvalifikace, 3 rozstřely, 2 semifinále, finále.</td></tr>
+    </tbody></table>
+    <div class="mrizka m2" style="margin-top:3mm">
+      <div class="box"><h3>Vyřazovací kola</h3><ul class="odr">
+        <li>V každém kole rozhoduje celkové skóre v procentech.</li>
+        <li>Postupuje se podle pořadí v tabulce. U 19 až 24 týmů se kvalifikace počítá v každé rozjížďce zvlášť, jinak ze všech rozjížděk dohromady.</li>
+        <li>Pořadí ve finále je konečné pořadí na místech 1 až 6.</li></ul></div>
+      <div class="box"><h3>Liga</h3><ul class="odr">
+        <li>Body za místo v kole: 1. místo tolik bodů, kolik je týmů, poslední 1 bod.</li>
+        <li>Body se sčítají ze všech kol včetně prvního.</li>
+        <li>Při rovnosti bodů rozhoduje místo ve finále, tedy v posledním kole.</li></ul></div>
+      <div class="box"><h3>Sdílené místo</h3><ul class="odr">
+        <li>Stejné procento znamená stejné místo. Další místo se přeskočí: 1., 1., 3.</li>
+        <li>Nikdo tím nic neztrácí. Postup se řídí pořadím v tabulce, ne číslem místa.</li>
+        <li>Rozhoduje se jen shoda na hranici postupu, při rozdělení do dalšího kola nebo o místo ve finále. Postup viz část 7.</li></ul></div>
+      <div class="box"><h3>Malé finále</h3><ul class="odr">
+        <li>Jen u 7 až 12 týmů. Hrají ho týmy, které nepostoupily do finále, o 7. místo a níž.</li>
+        <li>Je volitelné. Při skluzu ho aplikace navrhne vynechat.</li></ul></div>
+    </div>
+    ${sekce(11, 'Vyhlášení')}
+    <p>V sekci Obraz. klikáte na jediné tlačítko <b>Další</b>. Pod ním je vždy napsané, co další klik udělá. Každý tým se odkryje jen jednou.</p>
+    <div class="kroky2" style="margin-top:2mm">
+      ${krok(1, 'Tabulka odkryje 6., 5. a 4. místo. Tyto týmy dostanou potlesk od stolů.')}
+      ${krok(2, 'Místa 1 až 3 zůstanou zakrytá s nápisem NA STUPNÍCH VÍTĚZŮ.')}
+      ${krok(3, 'Další klik přepne na stupně vítězů, zatím prázdné.')}
+      ${krok(4, 'Kliky odkryjí 3., 2. a 1. místo i se jmény členů. Mezi kliky zvěte tým dopředu a předejte cenu.')}
+      ${krok(5, 'Po vítězi konfety a hláška Gratulujeme vítězům, děkujeme všem.')}
+      ${krok(6, 'Obrazovka zůstane na stupních, třeba na společnou fotku.')}
+    </div>
+    <p style="margin-top:2mm">Při 4 týmech tabulka odkryje jen 4. místo, při 3 a méně se jde rovnou na stupně.</p>
+    <div class="box tmavy" style="margin-top:3mm"><h3>Na konci</h3>Vyhlaste pořadí na obrazovce, stáhněte export výsledků a nechte aplikaci uložit zálohu. Teprve potom zavírejte okna.</div>
+  </div>${pata('KPR WORLD CUP · Provozní pravidla pro lektory', sObr ? 4 : 3)}</section>`;
+  // Obrazové strany: každá hned za textem, ke kterému patří. Bez snímků se vynechají.
+  const PATA = 'KPR WORLD CUP · Provozní pravidla pro lektory';
+  const obrA = !sObr ? '' : `<section class="strana">${hlava()}<div class="obsah">
+    ${sekce(5, 'Rozjížďka v obrazech')}
+    <div class="snimky">
+      ${obrazek('admin-qcpr', '<b>Pruh nad rozjížďkami.</b> Co nastavit v QCPR a jak dlouhý je pokus. Lektor 1 podle něj nastaví tablet.', 186)}
+      ${obrazek('admin-rozjizdka', '<b>Karta rozjížďky v administraci.</b> Lektor 2 ji vyvolá na obrazovku, pak klikne na figurínu a zapíše výsledek. Zelený štítek ZVEŘEJNĚNO znamená, že výsledek už je na obrazovce.', 186)}
+      ${obrazek('obr-rozjizdka', '<b>Obrazovka během rozjížďky.</b> Tým, číslo a barva figuríny. Aplikace nic neměří, čas běží jen v QCPR. Výsledky naskočí po zveřejnění.', 91)}
+      ${obrazek('obr-postup', '<b>Obrazovka po uzavření kola.</b> Nadpis říká, kam se postupuje. Pod ním rozdělení týmů do rozjížděk a k figurínám.', 91)}
+      ${obrazek('admin-figuriny', '<b>Rozjížďka s méně než 6 týmy.</b> Aplikace napíše, které figuríny se použijí. Ostatní nechte připojené.', 186)}
+    </div>
+  </div>${pata(PATA, 3)}</section>`;
+  const obrB = !sObr ? '' : `<section class="strana">${hlava()}<div class="obsah">
+    ${sekce(7, 'Shoda v obrazech')}
+    <div class="snimky">
+      ${obrazek('admin-shoda', '<b>Karta shody v administraci.</b> Hodnoty týmů vedle sebe. Lektor klikne na týmy od nejlepšího, vybere rozhodující parametr a uloží. Když rozhodnout nejde, založí rozstřel.', 110, true)}
+      ${obrazek('obr-rozstrel', '<b>Výsledek rozstřelu na obrazovce.</b> Ukáže se sám na 20 sekund po potvrzení rozstřelu. Vpravo je napsané, kam tým jde dál. Stejný výsledek zůstane v administraci nad rozjížďkami, dokud ho neskryjete. Skončí rozstřel znovu shodou? Rozhodněte podle parametrů, jinak založte další rozstřel.', 91, true)}
+    </div>
+    ${sekce(11, 'Vyhlášení v obrazech')}
+    <div class="snimky">
+      ${obrazek('obr-tabulka', '<b>Tabulka.</b> Místa od posledního po 4. s výsledky. První tři zůstanou zakrytá s nápisem NA STUPNÍCH VÍTĚZŮ.', 91)}
+      ${obrazek('obr-stupne', '<b>Stupně vítězů.</b> Odkrývají se 3., 2. a 1. místo. Po vítězi konfety a poděkování všem.', 91)}
+      ${obrazek('admin-vyhlaseni', '<b>Ovládání v sekci Obraz.</b> Jedno tlačítko Další. Nad ním je vždy napsané, co další klik udělá.', 110, true)}
+    </div>
+  </div>${pata(PATA, 5)}</section>`;
+  return dokument('KPR World Cup, provozní pravidla pro lektory', s1 + s2 + obrA + s3 + obrB, css);
 }
 
 // ---------- 5. papírová záloha turnaje ----------
@@ -378,7 +469,7 @@ function zaloha(): string {
     <ul class="check"><li>Tento sešit, dvě propisky, podložku.</li><li>Tablet s QCPR a šest figurín s cedulemi 1 až 6.</li><li>Stopky v telefonu pro hlídání času mezi rozjížďkami.</li><li>Karty týmů. Čísla týmů platí stejně jako v aplikaci.</li></ul>
     ${sekce(3, 'Kdo co dělá')}
     <div class="mrizka m2">
-      <div class="box"><h3>Lektor 1 · stanoviště</h3><ul class="odr"><li>Volá týmy k figurínám a startuje pokus v QCPR povelem 3, 2, 1.</li><li>Po pokusu čte nahlas z QCPR výsledky po figurínách.</li><li>Rozhoduje o neplatném pokusu a o shodě.</li></ul></div>
+      <div class="box"><h3>Lektor 1 · stanoviště</h3><ul class="odr"><li>Volá týmy k figurínám a startuje pokus v QCPR, v CPR Game povelem 3, 2, 1.</li><li>Po pokusu čte nahlas z QCPR výsledky po figurínách.</li><li>Rozhoduje o neplatném pokusu a o shodě.</li></ul></div>
       <div class="box"><h3>Lektor 2 · zapisovatel</h3><ul class="odr"><li>Předem vyplní do archu, kdo jde na kterou figurínu, a přečte to nahlas.</li><li>Zapisuje výsledky, řadí, vyznačí postup.</li><li>Vyhlašuje, kdo jde dál, a připraví arch dalšího kola.</li></ul></div>
     </div>
     ${sekce(4, 'Přechod uprostřed turnaje')}
@@ -420,7 +511,7 @@ function zaloha(): string {
     <ol class="kroky">
       <li>Zapisovatel vyplní do archu čísla a názvy týmů podle figurín a přečte je nahlas. Týmy nastoupí k figurínám podle cedulí.</li>
       <li>Lektor 1 nastaví v QCPR režim a délku z hlavičky archu. Zapisovatel napíše délku a čas začátku.</li>
-      <li>Start povelem 3, 2, 1, všechny figuríny najednou. Čas hlídá QCPR.</li>
+      <li>Start v QCPR. V Tréninku startuje každý tým sám, jakmile je připravený. V CPR Game společný start, Lektor 1 odpočítá nahlas 3, 2, 1. Čas hlídá QCPR.</li>
       <li>Po pokusu Lektor 1 čte z QCPR po figurínách celkové skóre a čtyři dílčí hodnoty. Zapisovatel zapisuje a čte zpátky.</li>
       <li>Zapisovatel seřadí týmy podle celkového skóre a do sloupce Místo napíše 1, 2, 3 a dál.</li>
       <li>Do sloupce Postup napíše, kam tým jde, podle pravidla pod tabulkou. Shoda na hranici postupu? Rozhodněte ji hned.</li>

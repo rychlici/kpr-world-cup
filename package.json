@@ -10,7 +10,8 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "balicek": "npm run build && node scripts/balicek.mjs",
-    "podklady": "vite-node scripts/podklady.ts"
+    "podklady": "vite-node scripts/podklady.ts",
+    "podklady:snimky": "SNIMKY_PODKLADY=podklady/snimky playwright test podklady-snimky --project=chromium"
   },
   "dependencies": {
     "pdfjs-dist": "^5.7.284",

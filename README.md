@@ -26,7 +26,7 @@ Aplikace pro soutěž v resuscitaci na figurínách s QCPR. Lektor v **administr
 2. V adresním řádku klikněte na ikonu instalace a zvolte **Instalovat**. Aplikace se objeví mezi aplikacemi v Docku.
 3. Jednou ji otevřete s internetem. Od té chvíle funguje **úplně offline**.
 
-**Nové verze:** když je MacBook online a vyjde nová verze, aplikace se sama neobnoví. Nahoře v administraci se objeví lišta **Je připravená nová verze aplikace**. Klikněte na **Načíst novou verzi** mezi koly nebo po soutěži, obnoví se administrace i obrazovka a data zůstanou. Když lištu necháte být, nová verze se načte při dalším otevření aplikace.
+**Nové verze:** když je MacBook online a vyjde nová verze, aplikace se sama neobnoví. Otevřená aplikace se po nové verzi ptá sama, při návratu do okna a každých 30 minut. Nahoře v administraci se pak objeví lišta **Je připravená nová verze aplikace**. Klikněte na **Načíst novou verzi** mezi koly nebo po soutěži, obnoví se administrace i obrazovka a data zůstanou. Když lištu necháte být, nová verze se načte při dalším otevření aplikace.
 
 ### Varianta B: záloha z disku
 
@@ -100,11 +100,10 @@ MacBook má dvě plochy. **Displej MacBooku** patří lektorovi: je na něm **ad
 4. **Oddělené plochy pro monitory.** Nastavení systému, **Plocha a Dock**, část **Mission Control**: zapněte **Monitory mají oddělené prostory**. Většinou je zapnuté. Bez toho by po přepnutí obrazovky na celou plochu zčernal displej MacBooku.
 5. **Bez uspávání.** Nastavení systému, **Zamčená obrazovka**: volby pro vypnutí displeje nastavte na **Nikdy**. MacBook mějte celou dobu na nabíječce.
 6. **Nerušit.** V Ovládacím centru vpravo nahoře zapněte **Nerušit**, ať na projektoru nevyskakují upozornění.
-7. **Zvuk.** Časovač na konci pípne. Po připojení přes HDMI může Mac posílat zvuk do projektoru. V Nastavení systému, **Zvuk**, **Výstup** zvolte, odkud má zvuk jít.
 
 ### Otevření obrazovky na projektoru
 
-1. V administraci otevřete sekci **Obraz.** a klikněte na **Otevřít obrazovku**. Otevře se druhé okno. Když ho Chrome zablokuje, povolte v adresním řádku vyskakovací okna pro tuto stránku.
+1. V administraci otevřete sekci **Obraz.** a klikněte na **Otevřít obrazovku**. Otevře se druhé okno. Když ho prohlížeč zablokuje, aplikace to napíše. Povolte v adresním řádku vyskakovací okna pro tuto stránku, nebo použijte odkaz **otevřít obrazovku v nové kartě** a kartu vytáhněte z okna ven.
 2. Okno obrazovky chyťte za horní lištu a přetáhněte ho přes okraj displeje na projektor.
 3. Klikněte do okna na projektoru a stiskněte klávesu **F**. Obrazovka se přepne na celou plochu projektoru.
 4. Kurzor vraťte na MacBook a pracujte jen v administraci. Do okna obrazovky už neklikejte a nezavírejte ho.
@@ -124,7 +123,7 @@ Co potřebujete:
 Průběh jedné rozjížďky:
 
 1. **Projektor na MacBooku.** V administraci vyvolejte rozjížďku. Účastníci vidí, kdo jde ke které figuríně, a rozejdou se k figurínám.
-2. **Přepněte na tablet.** Spusťte pokus v QCPR a zároveň v administraci klikněte na **Start všem**. Účastníci sledují zpětnou vazbu (Trénink) nebo závod sanitek (CPR Game). Časovač aplikace běží dál pro lektora a na konci pípne z MacBooku.
+2. **Přepněte na tablet.** Spusťte pokus v QCPR. V administraci se nic nespouští, čas měří jen QCPR. Účastníci sledují zpětnou vazbu (Trénink) nebo závod sanitek (CPR Game).
 3. **Po skončení** přepište výsledky z QCPR do administrace a zveřejněte je. Administraci vidíte na displeji MacBooku pořád, ať je projektor přepnutý kamkoliv.
 4. **Přepněte zpátky na MacBook.** Obrazovka se mezitím aktualizovala sama a ukazuje výsledky a další rozjížďku.
 
@@ -173,7 +172,7 @@ V sekci **Kolo**:
 
 1. **Připravit kolo.** Aplikace rozdělí soutěžící do rozjížděk. Nahoře je pokyn, co nastavit v QCPR (režim a délka).
 2. **Vyvolat na obrazovku.** Obrazovka ukáže rozjížďku s barvami figurín a jmény. Vyvolání vždy přepne obrazovku zpět na AUTOMATICKY, i když byla předtím ručně přepnutá jinam. Hotovou rozjížďku jde vyvolat znovu tlačítkem **Znovu na obrazovku**.
-3. **Start.** Jedno tlačítko spustí všechny figuríny najednou s odpočtem 3, 2, 1 (CPR Game i Trénink). Stejně tak **Pauza všem** a **Pokračovat všem**. Na konci časovač pípne.
+3. **Start a čas jen v QCPR.** Aplikace nic nespouští ani neodpočítává, dvě ručně spouštěné hodiny by se nikdy nesešly. V Tréninku startuje každý tým v QCPR sám, jakmile je připravený. V CPR Game spustí Lektor 1 společný start v QCPR a odpočítá nahlas 3, 2, 1. Obrazovka během pokusu ukazuje **PROBÍHÁ · ČAS MĚŘÍ QCPR**. Rozjížďka končí posledním zveřejněným výsledkem. Když rozjížďka nevyužije všech 6 figurín (rozstřel, rozstřel ze shody, opravná rozjížďka), aplikace u ní napíše, které figuríny se použijí. Nepoužité figuríny nechte v QCPR připojené, jinak by čísla přestala sedět.
 4. **Zápis výsledku.** Klikněte na figurínu, zapište **celkové skóre** (povinné) a podle chuti dílčí hodnoty. **Zveřejnit** pošle výsledek na obrazovku a zápis se sám přesune na další tým v rozjížďce.
 5. **Uzavřít kolo.** Jde to, až jsou všechny výsledky zveřejněné a shody vyřešené. Když něco chybí, aplikace napíše co.
 
@@ -192,7 +191,7 @@ Klávesy při zápisu:
 
 ### Shoda
 
-Aplikace shodu nikdy nerozhodne sama. Když stejné celkové skóre ovlivní postup nebo pořadí, objeví se karta **SHODA, ROZHODNE LEKTOR** se srovnáním dílčích hodnot (hloubka, uvolnění, frekvence, poloha rukou). Lektor klikne na jednotky od nejlepší a uloží rozhodnutí s parametrem nebo poznámkou. Když rozhodnout nejde, založí **rozstřel ze shody**: CPR Game, 1 minuta, za tým jeden člověk bez střídání.
+Aplikace shodu nikdy nerozhodne sama. Když stejné celkové skóre ovlivní postup nebo pořadí, objeví se karta **SHODA, ROZHODNE LEKTOR** se srovnáním dílčích hodnot (hloubka, uvolnění, frekvence, poloha rukou). Lektor klikne na jednotky od nejlepší a uloží rozhodnutí s parametrem nebo poznámkou. Když rozhodnout nejde, založí **rozstřel ze shody**: CPR Game, 1 minuta, za tým jeden člověk bez střídání. Po **Potvrdit výsledek rozstřelu** aplikace napíše, jak rozstřel dopadl a kam kdo jde, a obrazovka to na 20 sekund ukáže všem. Když rozstřel skončí znovu shodou, rozhodněte podle hodnot z rozstřelu, jinak tlačítkem **Lektor nemůže rozhodnout: další rozstřel**.
 
 ### Losování semifinále
 
@@ -200,9 +199,16 @@ Při 13 a více jednotkách se semifinále losuje. Los se ukáže na obrazovce s
 
 ## Obrazovka
 
-Obrazovka se ovládá jen z administrace, sekce **Obraz.** Režim **AUTOMATICKY** sleduje soutěž sám: úvod, aktuální rozjížďka s časy a s tím, kdo je na řadě, výsledky kola, postupující, los. Ručně lze přepnout třeba na plán soutěže. Horní lišta pak ukazuje **Obrazovka: RUČNĚ** a obrazovka se sama nemění, dokud nevyvoláte rozjížďku nebo nezvolíte AUTOMATICKY. Obrazovka ukazuje **jen zveřejněné výsledky**.
+Obrazovka se ovládá jen z administrace, sekce **Obraz.** Režim **AUTOMATICKY** sleduje soutěž sám: úvod, aktuální rozjížďka a kdo je na řadě, výsledky kola, rozdělení týmů k figurínám pro další kolo, los. Ručně lze přepnout třeba na plán soutěže. Horní lišta pak ukazuje **Obrazovka: RUČNĚ** a obrazovka se sama nemění, dokud nevyvoláte rozjížďku nebo nezvolíte AUTOMATICKY. Obrazovka ukazuje **jen zveřejněné výsledky**.
 
-**Vyhlášení:** po uzavření finále klikejte na **Odhalit místo**. Odhaluje se od 6. místa k vítězi.
+**Vyhlášení:** po uzavření finále klikejte na **Další**. Pod tlačítkem je vždy napsané, co další klik udělá.
+
+1. Tabulka konečného pořadí odkryje 6., 5. a 4. místo. Tyto týmy dostanou potlesk od stolů. Řádky 1 až 3 zůstanou zakryté s nápisem **NA STUPNÍCH VÍTĚZŮ**.
+2. Další klik přepne na **stupně vítězů**, zatím prázdné.
+3. Kliky odkryjí 3., 2. a nakonec 1. místo i se jmény členů týmu. Mezi kliky pozvěte tým dopředu, pogratulujte a předejte cenu.
+4. Po vítězi přijdou konfety a hláška **GRATULUJEME VÍTĚZŮM, DĚKUJEME VŠEM**. Obrazovka zůstane na stupních, dokud ji nepřepnete, třeba na společnou fotku.
+
+Při 4 týmech tabulka odkryje jen 4. místo, při 3 a méně se jde rovnou na stupně.
 
 Klávesa **F** v okně obrazovky přepíná celou obrazovku. Když se okno obrazovky zavře, otevřete ho znovu tlačítkem **Otevřít obrazovku**. Nic se neztratí.
 
@@ -238,7 +244,7 @@ Starší soutěže zůstávají v seznamu a jdou otevřít jen pro čtení. Post
 | Na projektoru je administrace | Projektor zrcadlí MacBook. Nastavení systému, Monitory, Použít jako: Rozšířený monitor. |
 | Kurzor nejde na projektor | Nastavení systému, Monitory, Uspořádat…: posuňte projektor na správnou stranu MacBooku, obdélníky se musí dotýkat. |
 | Displej MacBooku zčernal, když je obrazovka přes celou plochu | Plocha a Dock, Mission Control: zapněte Monitory mají oddělené prostory. |
-| Okno obrazovky se zavřelo | Sekce Obraz., Otevřít obrazovku. Nic se neztratí. |
+| Okno obrazovky se zavřelo, horní lišta ukazuje Obrazovka není otevřená | Sekce Obraz., Otevřít obrazovku. Nic se neztratí. |
 | „Administrace je už otevřená v jiném okně“ | Zapisovat smí jen jedno okno administrace. Pracujte v tom původním. Když ho nemůžete najít, klikněte na **Převzít zápis do tohoto okna**. Nic se neztratí, staré okno se zamkne a ukáže „Zápis převzalo jiné okno“, tlačítkem Převzít zpět ho jde zase použít. |
 | Prohlížeč spadl nebo se restartoval MacBook | Otevřete aplikaci znovu. Soutěž pokračuje tam, kde skončila. |
 | Je potřeba jiný počítač | Na starém stáhněte zálohu (nebo vezměte soubor POSLEDNI ze složky záloh), na novém ji načtěte na úvodní obrazovce. |
