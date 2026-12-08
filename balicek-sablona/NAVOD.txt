@@ -6,6 +6,13 @@ KPR WORLD CUP, záložní spuštění z disku
    zvolte Otevřít a potvrďte Otevřít.
 3. Otevře se Chrome s administrací. Okno Terminálu nechte otevřené.
 4. Obrazovku pro projektor otevřete v administraci: sekce Obraz., Otevřít obrazovku.
+   Okno přetáhněte na projektor, klikněte do něj a stiskněte F (celá plocha).
+
+Projektor: Nastavení systému, Monitory. Použít jako: Rozšířený monitor (ne zrcadlit).
+Tlačítkem Uspořádat… posuňte projektor na stranu, kde skutečně stojí, obdélníky
+se musí dotýkat. Kurzor pak přejde na projektor přes ten okraj displeje.
+Jeden projektor a tablet s QCPR: přepínejte HDMI přepínačem mezi MacBookem a tabletem.
+Dva projektory: jeden k MacBooku (obrazovka soutěže), druhý přímo k tabletu (QCPR).
 
 Data soutěže jsou v tomto prohlížeči na adrese http://127.0.0.1:8765.
 Aplikace nainstalovaná z webu má svoje vlastní data. Mezi nimi se přenáší

@@ -5,7 +5,8 @@ Aplikace pro soutěž v resuscitaci na figurínách s QCPR. Lektor v **administr
 ## Co potřebujete
 
 * MacBook s prohlížečem **Google Chrome** (Safari funguje také, ale automatické zálohy do složky umí jen Chrome).
-* Projektor připojený jako **rozšířená plocha**, ne zrcadlení (Nastavení systému, Monitory).
+* Projektor připojený jako **rozšířená plocha**, ne zrcadlení. Postup je v kapitole **Zapojení MacBooku a projektoru**.
+* Tablet s aplikací QCPR. Když ho chcete ukazovat na projektoru, redukci z tabletu na HDMI a podle počtu projektorů HDMI přepínač (viz níže).
 * 6 figurín připojených v aplikaci QCPR. Pevné barvy a čísla:
 
 | Figurína | Barva |
@@ -46,8 +47,60 @@ Data soutěže se ukládají v prohlížeči, a to zvlášť pro každou variant
 3. **Zkontrolujte plán** v sekci **Plán**. Aplikace navrhne formát, počet a velikost týmů a délky pokusů v QCPR. Když se soutěž nevejde, nabídne zkrácení. Plán potvrďte.
 4. **Pojmenujte týmy** v sekci **Týmy** (nepovinné). Všude, i na obrazovce a v listině, se pak ukazuje číslo i jméno, například „5. Záchranáři“.
 5. **Vyberte složku pro zálohy** v sekci **Historie** (jen Chrome). Aplikace pak po každém zveřejnění a uzavření kola uloží zálohu do této složky sama. Bez složky horní lišta připomene, že je čas stáhnout zálohu.
-6. **Otevřete obrazovku** v sekci **Obraz.** tlačítkem **Otevřít obrazovku**. Okno přetáhněte na projektor, klikněte do něj a stiskněte klávesu **F** pro celou obrazovku. Kurzor vraťte na MacBook.
+6. **Zapojte projektor a otevřete obrazovku** podle kapitoly **Zapojení MacBooku a projektoru**.
 7. **Připojte figuríny v QCPR v pořadí 1 až 6**, aby čísla v QCPR seděla s cedulemi a s obrazovkou. Před první rozjížďkou to aplikace chce potvrdit.
+
+## Zapojení MacBooku a projektoru
+
+MacBook má dvě plochy. **Displej MacBooku** patří lektorovi: je na něm **administrace**, kde se zapisují výsledky, a účastníci ji nevidí. **Projektor** patří účastníkům: je na něm **obrazovka** soutěže, nebo aplikace QCPR z tabletu.
+
+### Nastavení MacBooku (jednou předem)
+
+1. **Připojte projektor** k MacBooku kabelem HDMI přes redukci z USB-C na HDMI. MacBook Air M1 umí jeden externí monitor nebo projektor, to stačí.
+2. **Rozšířená plocha, ne zrcadlení.** Nastavení systému, **Monitory**. Klikněte na projektor a u volby **Použít jako** vyberte **Rozšířený monitor**. Kdyby byl projektor nastavený jako zrcadlení, účastníci by viděli administraci.
+3. **Posuňte projektor vedle MacBooku.** Ve stejném okně klikněte na **Uspořádat…**. Uvidíte dva obdélníky: menší je MacBook, větší projektor. Projektor myší přetáhněte na tu stranu, kde ve skutečnosti stojí, třeba vpravo vedle MacBooku. Obdélníky se musí dotýkat hranou, nejlépe ve stejné výšce. Bílý pruh nahoře (horní lišta) nechte na MacBooku, MacBook tak zůstane hlavní plochou. Klikněte na **Hotovo**.
+   * Kurzor pak přejde na projektor tím okrajem displeje, kam jste projektor posunuli. Když je projektor vpravo, vyjedete myší za pravý okraj MacBooku a jste na projektoru. Zpátky se vrátíte stejnou cestou.
+   * Když kurzor na projektor nejde, nebo vyjíždí jinde, než čekáte, je uspořádání špatně. Otevřete znovu **Uspořádat…** a obdélníky posuňte.
+4. **Oddělené plochy pro monitory.** Nastavení systému, **Plocha a Dock**, část **Mission Control**: zapněte **Monitory mají oddělené prostory**. Většinou je zapnuté. Bez toho by po přepnutí obrazovky na celou plochu zčernal displej MacBooku.
+5. **Bez uspávání.** Nastavení systému, **Zamčená obrazovka**: volby pro vypnutí displeje nastavte na **Nikdy**. MacBook mějte celou dobu na nabíječce.
+6. **Nerušit.** V Ovládacím centru vpravo nahoře zapněte **Nerušit**, ať na projektoru nevyskakují upozornění.
+7. **Zvuk.** Časovač na konci pípne. Po připojení přes HDMI může Mac posílat zvuk do projektoru. V Nastavení systému, **Zvuk**, **Výstup** zvolte, odkud má zvuk jít.
+
+### Otevření obrazovky na projektoru
+
+1. V administraci otevřete sekci **Obraz.** a klikněte na **Otevřít obrazovku**. Otevře se druhé okno. Když ho Chrome zablokuje, povolte v adresním řádku vyskakovací okna pro tuto stránku.
+2. Okno obrazovky chyťte za horní lištu a přetáhněte ho přes okraj displeje na projektor.
+3. Klikněte do okna na projektoru a stiskněte klávesu **F**. Obrazovka se přepne na celou plochu projektoru.
+4. Kurzor vraťte na MacBook a pracujte jen v administraci. Do okna obrazovky už neklikejte a nezavírejte ho.
+
+Kontrola: v horní liště administrace je **Obrazovka: AUTO** a žádné červené upozornění.
+
+### Varianta 1: jeden projektor, přepínání mezi MacBookem a tabletem
+
+Když máte jen jeden projektor a účastníci mají v kvalifikaci vidět zpětnou vazbu z QCPR, projektor přepínáte mezi MacBookem (obrazovka soutěže) a tabletem (QCPR). Obrazovku nedělte na půlky, z dálky by nebylo nic vidět.
+
+Co potřebujete:
+
+* **HDMI přepínač 2 vstupy na 1 výstup**, nejlépe s dálkovým ovladačem. Do vstupu 1 MacBook, do vstupu 2 tablet, výstup do projektoru. Když má projektor dva vstupy HDMI, přepínač není potřeba, přepíná se tlačítkem Source na ovladači projektoru.
+* **Redukci z tabletu na HDMI**: iPad s USB-C redukci USB-C na HDMI, starší iPad Apple Lightning Digital AV adaptér. U tabletu s Androidem předem vyzkoušejte, že obraz přes USB-C vůbec posílá, mnoho levnějších tabletů to neumí.
+* Tablet na nabíječce, pokud to redukce dovolí.
+
+Průběh jedné rozjížďky:
+
+1. **Projektor na MacBooku.** V administraci vyvolejte rozjížďku. Účastníci vidí, kdo jde ke které figuríně, a rozejdou se k figurínám.
+2. **Přepněte na tablet.** Spusťte pokus v QCPR a zároveň v administraci klikněte na **Start všem**. Účastníci sledují zpětnou vazbu (Trénink) nebo závod sanitek (CPR Game). Časovač aplikace běží dál pro lektora a na konci pípne z MacBooku.
+3. **Po skončení** přepište výsledky z QCPR do administrace a zveřejněte je. Administraci vidíte na displeji MacBooku pořád, ať je projektor přepnutý kamkoliv.
+4. **Přepněte zpátky na MacBook.** Obrazovka se mezitím aktualizovala sama a ukazuje výsledky a další rozjížďku.
+
+Úvod a výklad k QCPR můžete ukázat stejně: přepněte na tablet, po úvodu zpátky na MacBook.
+
+### Varianta 2: dva projektory
+
+Projektor A připojte k MacBooku, je na něm obrazovka soutěže. Projektor B připojte přímo k tabletu přes redukci na HDMI, je na něm QCPR. Nic se nepřepíná, účastníci vidí obojí současně. MacBook Air M1 umí jen jeden externí monitor, proto druhý projektor vždy patří tabletu, ne MacBooku.
+
+### Než přijdou účastníci
+
+Celé zapojení jednou vyzkoušejte se **Zkušební soutěží**. U varianty 1 zkontrolujte, že po přepnutí z tabletu zpátky na MacBook obrazovka zůstane přes celou plochu a projektor nezmění rozlišení. Kdyby okno obrazovky celou plochu opustilo, klikněte do něj a stiskněte znovu **F**.
 
 ## Formáty soutěže
 
@@ -131,6 +184,10 @@ Starší soutěže zůstávají v archivu a jdou otevřít jen pro čtení.
 | Co se stalo | Co udělat |
 |---|---|
 | Obrazovka neukazuje změny | Horní lišta ukazuje stav spojení. Klikněte do okna obrazovky a stiskněte Cmd+R. |
+| Na projektoru je administrace | Projektor zrcadlí MacBook. Nastavení systému, Monitory, Použít jako: Rozšířený monitor. |
+| Kurzor nejde na projektor | Nastavení systému, Monitory, Uspořádat…: posuňte projektor na správnou stranu MacBooku, obdélníky se musí dotýkat. |
+| Displej MacBooku zčernal, když je obrazovka přes celou plochu | Plocha a Dock, Mission Control: zapněte Monitory mají oddělené prostory. |
+| Okno obrazovky se zavřelo | Sekce Obraz., Otevřít obrazovku. Nic se neztratí. |
 | „Administrace je už otevřená v jiném okně“ | Zapisovat smí jen jedno okno administrace. Pracujte v tom původním, nebo ho zavřete a klikněte na Zkusit znovu. |
 | Prohlížeč spadl nebo se restartoval MacBook | Otevřete aplikaci znovu. Soutěž pokračuje tam, kde skončila. |
 | Je potřeba jiný počítač | Na starém stáhněte zálohu (nebo vezměte poslední ze složky záloh), na novém ji načtěte na úvodní obrazovce. |
