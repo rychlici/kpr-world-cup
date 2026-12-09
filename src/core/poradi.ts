@@ -638,6 +638,10 @@ export function konecnePoradi(s: Soutez): RadekKonecny[] {
   }
   const boj = koloDruhu(s, 'boj');
   if (boj && boj.stav !== 'planovano') {
+    // Před rozstřely: přímo postupující z kvalifikace jsou nad boji a vítěz boje o 17. (18.) místo je na 17. (18.) místě,
+    // bez ohledu na procenta z CPR Game. Po začátku rozstřelů jsou už všichni zařazení výš a tady se přeskočí.
+    pridejVrstvu(primoPostupujici(s) ?? [], 'KVALIFIKACE', (id) => kvalVysledek(s, id)?.hodnoty.celkem ?? null);
+    (vitezoveBoju(s) ?? []).forEach((id, i) => pridejVrstvu([id], nazevSkupiny(s, boj, i), (x) => vysledekVKole(s, boj.id, x)?.hodnoty.celkem ?? null));
     boj.skupiny.forEach((g, i) => pridejVrstvu(g, nazevSkupiny(s, boj, i), (id) => vysledekVKole(s, boj.id, id)?.hodnoty.celkem ?? null));
   }
   pridejVrstvu(

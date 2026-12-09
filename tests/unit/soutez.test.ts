@@ -100,6 +100,45 @@ describe('celá simulovaná soutěž', () => {
     expect(kon.map((r) => r.misto)).toEqual(Array.from({ length: 24 }, (_, i) => i + 1));
   });
 
+  it('24 týmů (99 lidí): po bojích o postup jsou vítězové na 17. a 18. místě bez ohledu na procenta z CPR Game', () => {
+    const sim = novaSim(99, 'tymy', 120);
+    expect(sim.s.jednotky.length).toBe(24);
+    expect(sim.s.plan!.format).toBe('k24p');
+    let n = 0;
+    const kval = koloDruhu(sim.s, 'kval');
+    odehrajKolo(sim, kval, () => hodnoty(40 + n++));
+    spust(sim, (s, c) => P.uzavriKolo(s, c, kval.id));
+    const poz = (g: { radky: { pozice: number; jednotkaId: string }[] }) => [...g.radky].sort((a, b) => a.pozice - b.pozice).map((r) => r.jednotkaId);
+    const pk = poradiKola(sim.s, koloDruhu(sim.s, 'kval'));
+    const prvni4 = pk.skupiny.flatMap((g) => poz(g).slice(0, 4));
+    expect(prvni4.length).toBe(16);
+
+    // V bojích mají všichni víc procent než kdokoliv v kvalifikaci.
+    let m = 0;
+    const boj = koloDruhu(sim.s, 'boj');
+    odehrajKolo(sim, boj, () => hodnoty(99 - m++));
+    const behem = konecnePoradi(sim.s);
+    expect(new Set(behem.slice(0, 16).map((r) => r.jednotkaId))).toEqual(new Set(prvni4));
+    spust(sim, (s, c) => P.uzavriKolo(s, c, boj.id));
+
+    const pkb = poradiKola(sim.s, koloDruhu(sim.s, 'boj'));
+    const v17 = poz(pkb.skupiny[0])[0];
+    const v18 = poz(pkb.skupiny[1])[0];
+    const kon = konecnePoradi(sim.s);
+    expect(kon.length).toBe(24);
+    expect(kon.map((r) => r.misto)).toEqual(Array.from({ length: 24 }, (_, i) => i + 1));
+    expect(new Set(kon.slice(0, 16).map((r) => r.jednotkaId))).toEqual(new Set(prvni4));
+    expect(kon.slice(0, 16).every((r) => r.faze === 'KVALIFIKACE')).toBe(true);
+    expect(kon[16]).toMatchObject({ misto: 17, jednotkaId: v17, faze: 'BOJ O 17. MÍSTO' });
+    expect(kon[17]).toMatchObject({ misto: 18, jednotkaId: v18, faze: 'BOJ O 18. MÍSTO' });
+    expect(kon.slice(18, 21).every((r) => r.faze === 'BOJ O 17. MÍSTO')).toBe(true);
+    expect(kon.slice(21).every((r) => r.faze === 'BOJ O 18. MÍSTO')).toBe(true);
+
+    // Nasazení do rozstřelů se nemění: 16 přímo podle kvalifikace, pak vítěz boje o 17. a o 18. místo.
+    const roz = koloDruhu(sim.s, 'rozstrel');
+    expect(slozeniKola(sim.s, roz).jednotky.slice(16)).toEqual([v17, v18]);
+  });
+
   it('22 týmů: boj o 18. místo jen ze dvou rozjížděk, kdo je sám, postupuje bez boje', () => {
     const sim = novaSim(0, 'tymy', 200, { velikosti: Array(22).fill(4) });
     expect(sim.s.plan!.format).toBe('k24p');
