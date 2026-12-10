@@ -661,11 +661,25 @@ export function oznacNeplatny(s: Soutez, ctx: Ctx, pokusId: string, poznamka: st
     x.poznamka = poznamka;
     const ko = najdi(k.kola, kolo.id, 'Kolo');
     let cil: Rozjizdka | null = null;
+    // Boje o postup: každý boj zvlášť, opakování nesmí do rozjížďky jiného boje.
+    const gi = ko.druh === 'boj' ? ko.skupiny.findIndex((g) => g.includes(p.jednotkaId)) : -1;
+    const skupina = gi >= 0 ? ko.skupiny[gi] : null;
     if (r.typ === 'shoda') {
-      cil = k.rozjizdky.find((y) => y.shodaId === r.shodaId && y.id !== r.id && stavRozjizdky(k, y) === 'PRIPRAVENO' && y.obsazeni.length < 6) ?? null;
+      // Opakování jen k rozstřelu stejné části shody, nikdy do rozstřelu jiné skupiny.
+      cil =
+        opakovaniRozstrelu(k, hlavniRozstrel(k, r, p.jednotkaId)).find(
+          (y) => y.id !== r.id && stavRozjizdky(k, y) === 'PRIPRAVENO' && y.obsazeni.length < 6 && !y.obsazeni.some((o) => o.jednotkaId === p.jednotkaId),
+        ) ?? null;
     } else {
       const kandidati = rozjizdkyKola(k, ko.id)
-        .filter((y) => y.id !== r.id && (y.cislo > r.cislo || y.typ === 'opravna') && stavRozjizdky(k, y) === 'PRIPRAVENO' && y.obsazeni.length < 6)
+        .filter(
+          (y) =>
+            y.id !== r.id &&
+            (y.cislo > r.cislo || y.typ === 'opravna') &&
+            stavRozjizdky(k, y) === 'PRIPRAVENO' &&
+            y.obsazeni.length < 6 &&
+            (!skupina || y.obsazeni.every((o) => skupina.includes(o.jednotkaId))),
+        )
         .sort((a, b) => a.cislo - b.cislo);
       cil = kandidati[0] ?? null;
     }
@@ -682,7 +696,7 @@ export function oznacNeplatny(s: Soutez, ctx: Ctx, pokusId: string, poznamka: st
       });
     } else {
       const cislo = Math.max(...k.rozjizdky.filter((y) => y.koloId === ko.id).map((y) => y.cislo)) + 1;
-      const nazev = r.typ === 'shoda' ? 'ROZSTŘEL ZE SHODY, OPAKOVÁNÍ' : `${ko.nazev}, OPRAVNÁ ROZJÍŽĎKA`;
+      const nazev = r.typ === 'shoda' ? NAZEV_OPAKOVANI : `${skupina ? nazevSkupiny(k, ko, gi) : ko.nazev}, OPRAVNÁ ROZJÍŽĎKA`;
       cil = novaRozjizdka(k, ko, cislo, nazev, [{ figurina: p.figurina, jednotkaId: p.jednotkaId }], r.typ === 'shoda' ? 'shoda' : 'opravna', r.shodaId);
     }
     h.push({ akce: 'Pokus NEPLATNÝ, jednotka jde znovu', objekt: popisPokusu(k, x), puvodni: x.hodnoty, nova: { poznamka, novaRozjizdka: cil.nazev } });
@@ -690,6 +704,26 @@ export function oznacNeplatny(s: Soutez, ctx: Ctx, pokusId: string, poznamka: st
 }
 
 // ---------- shody ----------
+
+const NAZEV_OPAKOVANI = 'ROZSTŘEL ZE SHODY, OPAKOVÁNÍ';
+/** Rozjížďka shody, kde jdou znovu jednotky po neplatném pokusu v rozstřelu. */
+export const jeOpakovaniRozstrelu = (r: Rozjizdka) => r.typ === 'shoda' && r.nazev === NAZEV_OPAKOVANI;
+
+/** Rozstřel, ke kterému patří rozjížďka shody r pro jednotku: r sám, u opakování poslední rozstřel před ním s touto jednotkou. */
+function hlavniRozstrel(s: Soutez, r: Rozjizdka, jednotkaId: string): Rozjizdka {
+  if (!jeOpakovaniRozstrelu(r)) return r;
+  const pred = s.rozjizdky
+    .filter((y) => y.shodaId === r.shodaId && !jeOpakovaniRozstrelu(y) && y.cislo < r.cislo && y.obsazeni.some((o) => o.jednotkaId === jednotkaId))
+    .sort((a, b) => b.cislo - a.cislo);
+  return pred[0] ?? r;
+}
+
+/** Opakování k rozstřelu h: rozjížďky shody, kde jdou znovu jen jednotky právě z tohoto rozstřelu. */
+export function opakovaniRozstrelu(s: Soutez, h: Rozjizdka): Rozjizdka[] {
+  return s.rozjizdky.filter(
+    (y) => y.shodaId === h.shodaId && jeOpakovaniRozstrelu(y) && y.cislo > h.cislo && y.obsazeni.length > 0 && y.obsazeni.every((o) => hlavniRozstrel(s, y, o.jednotkaId).id === h.id),
+  );
+}
 
 function koloShody(s: Soutez, o: { koloId: string }): Kolo {
   return najdi(s.kola, o.koloId, 'Kolo');
@@ -703,9 +737,11 @@ export function hodnotyProShodu(s: Soutez, o: { koloId: string; kontext: Kontext
   const kolo = koloShody(s, o);
   for (const id of ids) {
     let p: Pokus | null = null;
+    // Poslední rozstřel, ve kterém byly všechny porovnávané jednotky. Po neplatném pokusu platí jeho opakování.
     for (const r of [...rozstrely].reverse()) {
-      const kand = s.pokusy.find((x) => x.rozjizdkaId === r.id && x.jednotkaId === id && x.stav === 'zverejneno');
-      if (kand && ids.every((other) => s.pokusy.some((y) => y.rozjizdkaId === r.id && y.jednotkaId === other))) {
+      if (jeOpakovaniRozstrelu(r) || !ids.every((other) => r.obsazeni.some((x) => x.jednotkaId === other))) continue;
+      const kand = pokusVRozstrelu(s, r, sh!, id);
+      if (kand && kand.stav === 'zverejneno') {
         p = kand;
         break;
       }
@@ -777,9 +813,8 @@ export function zalozRozstrelZeShody(s: Soutez, ctx: Ctx, o: OtevrenaShoda): Vys
   });
 }
 
-/** Pořadí rozstřelu ze shody podle celkového skóre, rovnost zůstává shodou. */
 /** Pokus jednotky, který platí pro rozstřel r: její pokus v r, nebo jeho opakování po neplatném pokusu. */
-function pokusVRozstrelu(s: Soutez, r: Rozjizdka, sh: Shoda, id: string): Pokus | undefined {
+export function pokusVRozstrelu(s: Soutez, r: Rozjizdka, sh: Shoda, id: string): Pokus | undefined {
   const rozjShody = new Set(s.rozjizdky.filter((y) => y.shodaId === sh.id).map((y) => y.id));
   const retez = s.pokusy.filter((x) => x.jednotkaId === id && rozjShody.has(x.rozjizdkaId));
   let i = retez.findIndex((x) => x.rozjizdkaId === r.id);

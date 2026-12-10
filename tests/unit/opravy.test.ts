@@ -279,3 +279,82 @@ describe('Oprava malého finále při připraveném finále', () => {
     expect(() => P.opravVysledek(sim.s, { ted: sim.h.t } as never, pokusVKole(sim, kval.id, 5).id, hodnoty(10))).toThrow('Další kolo už je připravené');
   });
 });
+
+describe('Neplatný pokus v boji o postup zůstane ve svém boji', () => {
+  it('boj o 17. místo nejde do rozjížďky boje o 18. místo', () => {
+    const sim = novaSim(0, 'tymy', 150, { velikosti: Array(24).fill(4) });
+    const kval = koloDruhu(sim.s, 'kval');
+    odehrajKolo(sim, kval, (id, _k, s) => hodnoty(20 + cislo(s.s, id)));
+    spust(sim, (s, c) => P.uzavriKolo(s, c, kval.id));
+    const boj = koloDruhu(sim.s, 'boj');
+    spust(sim, (s, c) => P.pripravKolo(s, c, boj.id));
+    const ko = sim.s.kola.find((k) => k.id === boj.id)!;
+    const [r17, r18] = sim.s.rozjizdky.filter((r) => r.koloId === boj.id).sort((a, b) => a.cislo - b.cislo);
+    expect(r17.obsazeni.every((o) => ko.skupiny[0].includes(o.jednotkaId))).toBe(true);
+    spust(sim, (s, c) => P.vyvolejRozjizdku(s, c, r17.id));
+    const p = sim.s.pokusy.find((x) => x.rozjizdkaId === r17.id)!;
+    spust(sim, (s, c) => P.oznacNeplatny(s, c, p.id, 'figurína nevyhodnotila'));
+    // Boj o 18. místo zůstane jen se svými 4 týmy, opakování jde do opravné rozjížďky boje o 17. místo.
+    expect(sim.s.rozjizdky.find((r) => r.id === r18.id)!.obsazeni.length).toBe(4);
+    const opr = sim.s.rozjizdky.find((r) => r.koloId === boj.id && r.typ === 'opravna')!;
+    expect(opr.nazev).toBe('BOJ O 17. MÍSTO, OPRAVNÁ ROZJÍŽĎKA');
+    expect(opr.obsazeni.map((o) => o.jednotkaId)).toEqual([p.jednotkaId]);
+    // Neplatný pokus v boji o 18. místo nejde do opravné rozjížďky boje o 17. místo.
+    spust(sim, (s, c) => P.vyvolejRozjizdku(s, c, r18.id));
+    const p18 = sim.s.pokusy.find((x) => x.rozjizdkaId === r18.id)!;
+    spust(sim, (s, c) => P.oznacNeplatny(s, c, p18.id, 'chyba'));
+    expect(sim.s.rozjizdky.find((r) => r.id === opr.id)!.obsazeni.length).toBe(1);
+    const opr18 = sim.s.rozjizdky.find((r) => r.koloId === boj.id && r.typ === 'opravna' && r.id !== opr.id)!;
+    expect(opr18.nazev).toBe('BOJ O 18. MÍSTO, OPRAVNÁ ROZJÍŽĎKA');
+    // Druhý neplatný pokus z boje o 17. místo se přidá k opravné rozjížďce svého boje.
+    const p2 = sim.s.pokusy.find((x) => x.rozjizdkaId === r17.id && x.id !== p.id)!;
+    spust(sim, (s, c) => P.oznacNeplatny(s, c, p2.id, 'chyba'));
+    expect(sim.s.rozjizdky.find((r) => r.id === opr.id)!.obsazeni.length).toBe(2);
+  });
+});
+
+describe('Opakování v rozstřelu ze shody zůstane ve své skupině', () => {
+  it('dvě skupiny shody naráz: opakování, hodnoty i potvrzení patří správné skupině', () => {
+    const sim = novaSim(0, 'tymy', 120, { velikosti: Array(8).fill(4), male: false });
+    const kval = koloDruhu(sim.s, 'kval');
+    odehrajKolo(sim, kval, (id, _k, s) => hodnoty(50 + cislo(s.s, id)));
+    spust(sim, (s, c) => P.uzavriKolo(s, c, kval.id));
+    const fin = koloDruhu(sim.s, 'finale');
+    // Ve finále (týmy 2, 3, 4, 6, 7, 8) mají 4, 6, 7 a 8 stejné skóre o 1. místo.
+    odehrajKolo(sim, fin, (id, _k, s) => hodnoty(cislo(s.s, id) >= 6 || cislo(s.s, id) === 4 ? 95 : 60 + cislo(s.s, id)));
+    rozstrel(sim, otevreneShody(sim.s)[0], (c) => (c <= 6 ? 80 : 70)); // zbydou dvě skupiny: 4 a 6, 7 a 8
+    const os = otevreneShody(sim.s);
+    const oA = os.find((x) => x.jednotky.some((id) => cislo(sim.s, id) === 4))!;
+    const oB = os.find((x) => x.jednotky.some((id) => cislo(sim.s, id) === 7))!;
+    expect(oA.jednotky.map((id) => cislo(sim.s, id)).sort()).toEqual([4, 6]);
+    // Oba rozstřely založené, rozstřel skupiny 7 a 8 čeká.
+    const pred = new Set(sim.s.rozjizdky.map((r) => r.id));
+    spust(sim, (s, c) => P.zalozRozstrelZeShody(s, c, oA));
+    const rA = sim.s.rozjizdky.find((x) => !pred.has(x.id))!;
+    spust(sim, (s, c) => P.zalozRozstrelZeShody(s, c, oB));
+    const rB = sim.s.rozjizdky.find((x) => !pred.has(x.id) && x.id !== rA.id)!;
+    spust(sim, (s, c) => P.vyvolejRozjizdku(s, c, rA.id));
+    sim.h.posun(65000);
+    const p4 = sim.s.pokusy.find((p) => p.rozjizdkaId === rA.id && cislo(sim.s, p.jednotkaId) === 4)!;
+    const p6 = sim.s.pokusy.find((p) => p.rozjizdkaId === rA.id && cislo(sim.s, p.jednotkaId) === 6)!;
+    spust(sim, (s, c) => P.ulozAZverejni(s, c, p6.id, hodnoty(60)));
+    spust(sim, (s, c) => P.oznacNeplatny(s, c, p4.id, 'figurína se nepřipojila'));
+    // Tým 4 nejde do rozstřelu 7 a 8, ale do vlastního opakování.
+    expect(sim.s.rozjizdky.find((r) => r.id === rB.id)!.obsazeni.map((o) => cislo(sim.s, o.jednotkaId)).sort()).toEqual([7, 8]);
+    const op = sim.s.rozjizdky.find((r) => P.jeOpakovaniRozstrelu(r))!;
+    expect(op.obsazeni.map((o) => cislo(sim.s, o.jednotkaId))).toEqual([4]);
+    expect(P.opakovaniRozstrelu(sim.s, rA).map((r) => r.id)).toEqual([op.id]);
+    expect(P.opakovaniRozstrelu(sim.s, rB)).toEqual([]);
+    // Opakování: tým 4 má 50. Hodnoty pro shodu 4 a 6 jsou z opakování, ne z prvního rozstřelu.
+    spust(sim, (s, c) => P.vyvolejRozjizdku(s, c, op.id));
+    sim.h.posun(65000);
+    const p4b = sim.s.pokusy.find((p) => p.rozjizdkaId === op.id)!;
+    spust(sim, (s, c) => P.ulozAZverejni(s, c, p4b.id, hodnoty(50)));
+    const h = P.hodnotyProShodu(sim.s, oA, oA.jednotky);
+    expect(h[idCisla(sim.s, 4)]!.celkem).toBe(50);
+    expect(h[idCisla(sim.s, 6)]!.celkem).toBe(60);
+    spust(sim, (s, c) => P.potvrdRozstrel(s, c, rA.id));
+    const sh = sim.s.shody.find((x) => x.kontext === 'finale')!;
+    expect(sh.skupiny.map((g) => g.map((id) => cislo(sim.s, id)).sort())).toEqual([[6], [4], [7, 8]]);
+  });
+});

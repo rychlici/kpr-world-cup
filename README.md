@@ -198,7 +198,7 @@ Klávesy při zápisu:
 ### Oprava, neplatný pokus, poznámka
 
 * **Oprava zveřejněného výsledku**: otevřete figurínu, **Opravit výsledek**. Původní i nová hodnota se uloží do historie.
-* **Neplatný pokus** (technická chyba figuríny nebo QCPR): soutěžící jde znovu v nejbližší rozjížďce téhož kola, jinak v opravné rozjížďce.
+* **Neplatný pokus** (technická chyba figuríny nebo QCPR): soutěžící jde znovu v nejbližší rozjížďce téhož kola, jinak v opravné rozjížďce. V bojích o postup jde znovu jen v rámci svého boje, například BOJ O 17. MÍSTO, OPRAVNÁ ROZJÍŽĎKA. V rozstřelu ze shody jde znovu v opakování svého rozstřelu, nikdy do rozstřelu jiné skupiny.
 * **Poznámka**: například proč chybí dílčí hodnota. Na obrazovce se neukáže.
 
 ### Shoda

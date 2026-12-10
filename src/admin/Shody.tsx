@@ -32,13 +32,10 @@ export function KartaShody({ s, o, vybrany, onVyber }: {
   const sh = najdiRozhodnuti(s.shody, o.koloId, o.kontext, o.klic, o.vsechny);
   const rozstrely = sh ? s.rozjizdky.filter((r) => r.shodaId === sh.id && !sh.kroky.some((k) => k.rozjizdkaId === r.id)) : [];
   // rozstřel této části shody (stejné jednotky)
-  const rozstrel = rozstrely.find((r) => o.jednotky.every((id) => r.obsazeni.some((x) => x.jednotkaId === id)));
-  const opakovani = rozstrely.filter((r) => r !== rozstrel);
-  const rozstrelHotov =
-    !!rozstrel &&
-    o.jednotky.every((id) =>
-      s.pokusy.some((p) => p.jednotkaId === id && p.stav === 'zverejneno' && (p.rozjizdkaId === rozstrel.id || opakovani.some((r) => r.id === p.rozjizdkaId))),
-    );
+  const rozstrel = rozstrely.find((r) => !P.jeOpakovaniRozstrelu(r) && o.jednotky.every((id) => r.obsazeni.some((x) => x.jednotkaId === id)));
+  // Jen opakování po neplatném pokusu v tomto rozstřelu, ne rozstřel jiné skupiny.
+  const opakovani = rozstrel ? P.opakovaniRozstrelu(s, rozstrel) : [];
+  const rozstrelHotov = !!rozstrel && !!sh && o.jednotky.every((id) => P.pokusVRozstrelu(s, rozstrel, sh, id)?.stav === 'zverejneno');
   const jm = (id: string) => oznaceniId(s, id);
   const lisi = (p: Pole) => new Set(o.jednotky.map((id) => hodnoty[id]?.[p] ?? null)).size > 1;
   const pocitano = o.kontext === 'liga' ? 'Body a umístění ve finále jsou stejné. Porovnávají se hodnoty z finále.' : null;
