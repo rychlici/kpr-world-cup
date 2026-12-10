@@ -81,6 +81,7 @@ const STAV_POKUSU: Record<string, string> = {
   zadano: 'ZADÁNO',
   zverejneno: 'ZVEŘEJNĚNO',
   neplatny: 'NEPLATNÝ',
+  nenastoupil: 'NENASTOUPIL',
 };
 
 export function csvPokusy(s: Soutez): string {

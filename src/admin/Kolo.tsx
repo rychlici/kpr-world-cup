@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'preact/hooks';
 import { NAZEV_REZIMU } from '../core/konstanty';
 import {
-  aktivniKola, coBlokujeUzavreni, nazevSkupiny, otevreneShody, poradiKola, rozjizdkyKola, slozeniKola, tabulkaLigy, type OtevrenaShoda,
+  aktivniKola, chybejiciVysledky, coBlokujeUzavreni, nazevSkupiny, otevreneShody, poradiKola, rozjizdkyKola, slozeniKola, tabulkaLigy, type OtevrenaShoda,
 } from '../core/poradi';
 import * as P from '../core/prikazy';
 import type { Kolo, Soutez } from '../core/types';
+import { figurina } from '../core/konstanty';
 import { aktualniKolo, dalsiKolo, posledniUzavreneKolo } from '../core/zobrazeni';
 import { obchod } from '../data/obchod';
 import { potvrd } from '../ui/spolecne';
@@ -108,6 +109,10 @@ export function KoloSekce({ onSekce }: { onSekce: (s: Sekce) => void }) {
   const rozj = rozjizdkyKola(s, kolo.id).sort((a, b) => a.cislo - b.cislo);
   const shody = shodyKola(s, kolo);
   const duvody = kolo.stav === 'pripraveno' ? coBlokujeUzavreni(s, kolo) : [];
+  const chybi = kolo.stav === 'pripraveno' ? chybejiciVysledky(s, kolo) : [];
+  const rozjIdsKola = new Set(s.rozjizdky.filter((r) => r.koloId === kolo.id).map((r) => r.id));
+  const bezVysledku = kolo.stav === 'pripraveno' && !s.pokusy.some((p) => rozjIdsKola.has(p.rozjizdkaId) && p.stav !== 'nezadano');
+  const nezverejnene = s.pokusy.filter((p) => rozjIdsKola.has(p.rozjizdkaId) && p.stav === 'zadano');
   const neshodyInfo = kolo.stav !== 'planovano' && s.plan.format !== 'liga'
     ? poradiKola(s, kolo).skupiny.flatMap((g) => g.shody.filter((x) => !x.relevantni && g.kompletni))
     : [];
@@ -188,6 +193,29 @@ export function KoloSekce({ onSekce }: { onSekce: (s: Sekce) => void }) {
               ) : (
                 <div class="pozn">Všechny výsledky jsou zveřejněné a shody vyřešené.</div>
               )}
+              {(chybi.length > 0 || nezverejnene.length > 0) && (
+                <ul class="chybi-seznam" data-testid="chybi-seznam">
+                  {chybi.map((c) => (
+                    <li key={c.jednotkaId}>
+                      <b>{jm(s, c.jednotkaId)}</b>
+                      {c.pokusId ? `: figurína ${c.figurina} ${figurina(c.figurina!)?.nazev ?? ''}, ${c.rozjizdka}, ${c.stav === 'zadano' ? 'zadáno, nezveřejněno' : 'nezadáno'} ` : ': nemá otevřený pokus '}
+                      {c.pokusId && (
+                        <button class="tl male tmave" onClick={() => setPokusId(c.pokusId)} data-testid="otevrit-chybejici">
+                          Otevřít zápis
+                        </button>
+                      )}
+                    </li>
+                  ))}
+                  {nezverejnene.filter((p) => !chybi.some((c) => c.pokusId === p.id)).map((p) => (
+                    <li key={p.id}>
+                      <b>{jm(s, p.jednotkaId)}</b>: figurína {p.figurina}, {s.rozjizdky.find((r) => r.id === p.rozjizdkaId)?.nazev}, zadáno, nezveřejněno{' '}
+                      <button class="tl male tmave" onClick={() => setPokusId(p.id)}>
+                        Otevřít zápis
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
             <button
               class={`tl velke ${duvody.length === 0 ? 'hlavni' : ''}`}
@@ -201,6 +229,57 @@ export function KoloSekce({ onSekce }: { onSekce: (s: Sekce) => void }) {
               Uzavřít kolo
             </button>
           </div>
+          {duvody.length > 0 && chybi.length > 0 && (
+            <div class="radek mezera" style="margin-top:10px;border-top:1px solid var(--seda-2);padding-top:10px">
+              <span class="pozn">
+                Tým výsledek mít nebude (odstoupil, nedostavil se, nechce dál)? Pořadatel může kolo uzavřít: týmy bez výsledku dostanou NENASTOUPIL a budou v kole pod všemi s výsledkem.
+              </span>
+              <button
+                class="tl nebezpeci"
+                disabled={o.jenCteni}
+                data-testid="uzavrit-poradatel"
+                onClick={async () => {
+                  const duvod = await potvrd({
+                    nadpis: `Uzavřít kolo ${kolo.nazev} rozhodnutím pořadatele?`,
+                    text: (
+                      <>
+                        NENASTOUPIL dostanou: {chybi.map((c) => jm(s, c.jednotkaId)).join(', ')}. Žádná procenta se jim nevymýšlí, v kole budou pod všemi s výsledkem. Pozor, může to ovlivnit postup.
+                        {nezverejnene.length > 0 ? ' Zadané, ale nezveřejněné výsledky nejdřív zveřejněte.' : ''}
+                        {' '}Nevyřešenou shodu je potřeba rozhodnout zvlášť. Zapíše se do historie.
+                      </>
+                    ),
+                    ano: 'Uzavřít rozhodnutím pořadatele',
+                    nebezpeci: true,
+                    vstup: { popis: 'Důvod (zapíše se do historie)', povinny: true },
+                  });
+                  if (duvod === null) return;
+                  const r = await akce((x, c) => P.uzavriKoloPoradatelem(x, c, kolo.id, duvod));
+                  if (r.ok) {
+                    const k2 = obchod.soutez?.kola.find((x) => x.id === kolo.id);
+                    oznam(k2?.stav === 'uzavreno' ? 'Kolo je uzavřené rozhodnutím pořadatele.' : 'Týmy bez výsledku mají NENASTOUPIL. Kolo čeká na zbylé body výše.', k2?.stav === 'uzavreno' ? 'ok' : 'varovani');
+                  }
+                }}
+              >
+                Uzavřít kolo rozhodnutím pořadatele
+              </button>
+            </div>
+          )}
+          {bezVysledku && kola.findIndex((x) => x.id === kolo.id) > 0 && (
+            <div class="radek mezera" style="margin-top:10px;border-top:1px solid var(--seda-2);padding-top:10px">
+              <span class="pozn">V kole ještě není žádný výsledek. Zrušením přípravy se kolo vrátí do plánu a předchozí kolo jde znovu opravit.</span>
+              <button
+                class="tl male"
+                disabled={o.jenCteni}
+                data-testid="zrusit-pripravu"
+                onClick={async () => {
+                  const ok = await potvrd({ nadpis: `Zrušit přípravu kola ${kolo.nazev}?`, text: 'Rozjížďky tohoto kola se zruší (nemají žádný výsledek). Kolo se pak připraví znovu podle aktuálních výsledků. Zapíše se do historie.', ano: 'Zrušit přípravu' });
+                  if (ok !== null) await akce((x, c) => P.zrusPripravuKola(x, c, kolo.id), { hotovo: 'Příprava kola je zrušená.' });
+                }}
+              >
+                Zrušit přípravu kola
+              </button>
+            </div>
+          )}
         </div>
       )}
       {kolo.stav === 'uzavreno' && dalsiKolo(s) && (
@@ -273,6 +352,7 @@ function Losovani({ s, kolo, kandidati, vybrany, onVyber }: { s: Soutez; kolo: K
   const los = s.losy.find((l) => l.koloId === kolo.id);
   const had = s.nastaveni.semifinaleZpusob === 'had';
   const ro = obchod.jenCteni;
+  const o = useObchod();
   const shody = otevreneShody(s).filter((x) => x.kontext === 'semifinale');
   return (
     <div class="karta">
@@ -298,14 +378,22 @@ function Losovani({ s, kolo, kandidati, vybrany, onVyber }: { s: Soutez; kolo: K
           ))}
         </div>
       )}
+      {los?.uzamceno && (
+        <div class="zprava varovani radek mezera">
+          Uzamčený los už nesedí s postupujícími (například po opravě výsledku). Losujte znovu.
+          <button class="tl male nebezpeci" disabled={ro || o.zapisuje} onClick={() => akce((x, c) => P.resetujLos(x, c, kolo.id), { hotovo: 'Los je zrušený, losujte znovu.' })}>
+            Resetovat a znovu vylosovat
+          </button>
+        </div>
+      )}
       <div class="radek" style="margin-top:10px">
-        <button class={`tl ${los ? '' : 'hlavni velke'}`} disabled={ro || shody.length > 0} onClick={() => akce((x, c) => P.losujSemifinale(x, c, kolo.id))} data-testid="losovat">
+        <button class={`tl ${los ? '' : 'hlavni velke'}`} disabled={ro || o.zapisuje || shody.length > 0 || !!los?.uzamceno} onClick={() => akce((x, c) => P.losujSemifinale(x, c, kolo.id))} data-testid="losovat">
           {los ? (had ? 'Rozdělit znovu' : 'Losovat znovu') : had ? 'Rozdělit hadem' : 'Vylosovat'}
         </button>
         {los && (
           <button
             class="tl hlavni velke"
-            disabled={ro}
+            disabled={ro || o.zapisuje || !!los.uzamceno}
             data-testid="uzamknout-los"
             onClick={async () => {
               const ok = await potvrd({ nadpis: 'Potvrdit a uzamknout los?', text: 'Los se uzamkne. Opakovat ho půjde jen přes RESETOVAT A ZNOVU VYLOSOVAT se záznamem v historii.', ano: 'Uzamknout' });

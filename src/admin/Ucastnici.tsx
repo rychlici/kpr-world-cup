@@ -4,6 +4,7 @@ import { oznaceni } from '../core/jmena';
 import * as P from '../core/prikazy';
 import type { Soutez } from '../core/types';
 import {
+  dorovnejTymy,
   duplicity,
   kamOpozdilce,
   kontrolaRozdeleniZeSouboru,
@@ -288,6 +289,53 @@ export function UcastniciSekce() {
     tymy.forEach((t, i) => t.forEach((id) => kam.set(id, soutez.jednotky[i].cislo)));
     await uloz({ ...seznam, ucastnici: lidi.map((u) => ({ ...u, tym: u.pritomen ? kam.get(u.id) ?? null : null })), rozdeleno: Date.now() });
     oznam(`Rozděleno do ${velikosti.length} týmů.${prepocteno ? ' Plán se přepočítal podle prezence, zkontrolujte ho.' : ''}`, 'ok');
+  };
+
+  /** Dorovná týmy po odhlášení nebo přidání lidí: přesune co nejméně lidí, ostatní týmy nechá být. */
+  const dorovnej = async () => {
+    const idPritomnych = new Set(pritomni.map((u) => u.id));
+    let presuny;
+    try {
+      presuny = dorovnejTymy(pritomni, s.jednotky.map((j) => j.cislo), {
+        rozdelit: nastaveni,
+        nesmiSpolu: seznam.nesmiSpolu.filter(([a, b]) => idPritomnych.has(a) && idPritomnych.has(b)),
+        nahoda,
+      });
+    } catch (e) {
+      oznam(e instanceof Error ? e.message : 'Týmy nejde dorovnat.', 'chyba');
+      return;
+    }
+    if (presuny.length === 0) {
+      oznam('Týmy jsou vyrovnané, nikoho není potřeba přesouvat.', 'ok');
+      return;
+    }
+    const jmeno = (id: string) => lidi.find((u) => u.id === id)?.jmeno ?? '';
+    const kam = new Map(presuny.map((x) => [x.id, x.do]));
+    const pocty = new Map<number, number>();
+    for (const u of pritomni) {
+      const t = kam.get(u.id) ?? u.tym;
+      if (t !== null) pocty.set(t, (pocty.get(t) ?? 0) + 1);
+    }
+    const dotcene = [...new Set(presuny.flatMap((x) => [x.z, x.do]).filter((x): x is number => x !== null))].sort((a, b) => a - b);
+    const ok = await potvrd({
+      nadpis: `Dorovnat týmy: ${presuny.length} ${presuny.length === 1 ? 'přesun' : presuny.length < 5 ? 'přesuny' : 'přesunů'}?`,
+      text: (
+        <>
+          <ul style="margin:4px 0;padding-left:20px">
+            {presuny.map((x) => (
+              <li key={x.id}>
+                <b>{jmeno(x.id)}</b>: {x.z === null ? 'bez týmu' : `tým ${x.z}`} → tým {x.do}
+              </li>
+            ))}
+          </ul>
+          Mění se jen týmy {dotcene.join(', ')}. Ostatní zůstávají, jak byly. Velikosti po změně: {dotcene.map((c) => `tým ${c}: ${pocty.get(c) ?? 0}`).join(', ')}.
+        </>
+      ),
+      ano: 'Dorovnat',
+    });
+    if (ok === null) return;
+    await uloz({ ...seznam, ucastnici: lidi.map((u) => (kam.has(u.id) ? { ...u, tym: kam.get(u.id)! } : u)) });
+    oznam(`Přesunuto ${presuny.length}. Mění se jen týmy ${dotcene.join(', ')}.`, 'ok');
   };
 
   const zmenUcastnika = async (id: string, zmena: Partial<Ucastnik>) => {
@@ -647,7 +695,17 @@ export function UcastniciSekce() {
             <button class="tl hlavni velke" disabled={ro || bezi || pritomni.length < 4} onClick={() => void rozdel()} data-testid="rozdelit">
               {seznam.rozdeleno ? 'Zamíchat znovu' : `Rozdělit ${pritomni.length} lidí do týmů`}
             </button>
+            {seznam.rozdeleno && (
+              <button class="tl velke tmave" disabled={ro || pritomni.length < s.jednotky.length} onClick={() => void dorovnej()} data-testid="dorovnat">
+                Dorovnat týmy
+              </button>
+            )}
           </div>
+          {seznam.rozdeleno && (
+            <p class="pozn" style="margin-top:0">
+              DOROVNAT TÝMY: po odškrtnutí nebo přidání lidí přesune co nejméně lidí, aby byly týmy stejně velké a sedělo pohlaví, pobočka a pozice podle nastavení. Ostatní dvojice a týmy zůstanou. Před potvrzením uvidíte všechny přesuny. ZAMÍCHAT ZNOVU rozdělí všechny od začátku.
+            </p>
+          )}
           {bezi && <p class="pozn">Soutěž běží, týmy už se nemíchají. Přesouvat jde jen jednotlivce v seznamu výše.</p>}
 
           {seznam.rozdeleno && (

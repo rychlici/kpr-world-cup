@@ -94,7 +94,8 @@ export interface Rozjizdka {
   ukonceno: number | null; // ruční ukončení, když výsledky nedorazí
 }
 
-export type StavPokusu = 'nezadano' | 'zadano' | 'zverejneno' | 'neplatny';
+// nenastoupil: tým pokus neodjel (odstoupil, nedostavil se, odmítl). Nejde znovu, nemá procenta.
+export type StavPokusu = 'nezadano' | 'zadano' | 'zverejneno' | 'neplatny' | 'nenastoupil';
 
 export interface Hodnoty {
   celkem: number | null;

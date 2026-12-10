@@ -278,6 +278,8 @@ function Dlazdice({ s, r, n }: { s: Soutez; r: Rozjizdka; n: number }) {
           </span>
         ) : pokus?.stav === 'neplatny' ? (
           <span class="o-dl-neplatny">POKUS SE OPAKUJE</span>
+        ) : pokus?.stav === 'nenastoupil' ? (
+          <span class="o-dl-neplatny">NENASTOUPIL</span>
         ) : null}
       </div>
     </div>
@@ -371,7 +373,7 @@ function VysledkyPohled({ s, z, ted }: { s: Soutez; z: Zobrazeni; ted: number })
                       <span class="o-jmeno">{jmeno(s, r.jednotkaId)}</span>
                       {shoda && <span class="o-shoda-znak">SHODA</span>}
                       {osud?.stitek && !vice && <span class="o-stitek">{osud.stitek}</span>}
-                      <span class="o-skore">{r.skore} %</span>
+                      <span class="o-skore">{r.nenastoupil ? 'NENASTOUPIL' : `${r.skore} %`}</span>
                     </div>
                   );
                 })}

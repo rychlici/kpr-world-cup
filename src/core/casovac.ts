@@ -8,10 +8,10 @@ function pokusyRozjizdky(s: Soutez, r: Rozjizdka) {
   return s.pokusy.filter((p) => p.rozjizdkaId === r.id);
 }
 
-/** Rozjížďka je hotová, když jsou všechny pokusy zveřejněné nebo neplatné. */
+/** Rozjížďka je hotová, když jsou všechny pokusy zveřejněné, neplatné nebo nenastoupené. */
 export function rozjizdkaHotova(s: Soutez, r: Rozjizdka): boolean {
   const p = pokusyRozjizdky(s, r);
-  return p.length > 0 && p.every((x) => x.stav === 'zverejneno' || x.stav === 'neplatny');
+  return p.length > 0 && p.every((x) => x.stav === 'zverejneno' || x.stav === 'neplatny' || x.stav === 'nenastoupil');
 }
 
 export function stavRozjizdky(s: Soutez, r: Rozjizdka): StavRozjizdky {

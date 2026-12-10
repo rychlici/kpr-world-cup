@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
-import { nactiZalohu } from '../core/export';
+import { nactiZalohu, nazevSouboru, vytvorZalohu } from '../core/export';
+import { stahni } from '../data/zaloha';
 import { NAZEV_FORMATU, vychoziNastaveni } from '../core/konstanty';
 import { naplanuj, vychoziVolby } from '../core/planovac';
 import * as P from '../core/prikazy';
@@ -46,13 +47,17 @@ export function NacistZalohu({ onHotovo }: { onHotovo: () => void }) {
       const z = nactiZalohu(await soubor.text());
       const existuje = await db.nactiSoutez(z.soutez.id);
       if (existuje) {
+        const starsi = z.soutez.rev < existuje.rev;
         const ok = await potvrd({
-          nadpis: 'Přepsat soutěž?',
-          text: `Soutěž „${z.soutez.nazev || 'bez názvu'}“ už v tomto počítači je (verze ${existuje.rev}, v záloze verze ${z.soutez.rev}). Načtením se nahradí stavem ze zálohy.`,
-          ano: 'Načíst zálohu',
+          nadpis: starsi ? 'POZOR: záloha je STARŠÍ než stav v počítači' : 'Přepsat soutěž?',
+          text: `Soutěž „${z.soutez.nazev || 'bez názvu'}“ už v tomto počítači je (verze ${existuje.rev}, změna ${new Date(existuje.zmeneno).toLocaleString('cs-CZ')}). V záloze je verze ${z.soutez.rev} (${new Date(z.soutez.zmeneno).toLocaleString('cs-CZ')}). ${starsi ? 'Novější výsledky v počítači by se přepsaly. ' : ''}Před načtením se současný stav automaticky stáhne jako záloha, takže o nic nepřijdete.`,
+          ano: starsi ? 'Přesto načíst starší zálohu' : 'Načíst zálohu',
           nebezpeci: true,
         });
         if (ok === null) return;
+        // Pojistka: současný stav se stáhne dřív, než se přepíše.
+        const ted = Date.now();
+        stahni(nazevSouboru(existuje, 'zaloha-pred-obnovou', ted, 'json'), JSON.stringify(vytvorZalohu(existuje, await db.nactiHistorii(existuje.id), ted), null, 1));
       }
       await db.importujSoutez(z.soutez, z.historie);
       await obchod.aktivuj(z.soutez);

@@ -5,6 +5,7 @@ import { NAZEV_POLE, ROZSAH, vychoziNastaveni } from './konstanty';
 import { naplanuj, rucneDelky, vychoziVolby, type VstupPlanu } from './planovac';
 import {
   aktivniKola,
+  chybejiciVysledky,
   coBlokujeUzavreni,
   had,
   koloDruhu,
@@ -559,7 +560,7 @@ export function opravVysledek(s: Soutez, ctx: Ctx, pokusId: string, hodnoty: Hod
   // Na malém finále žádné další kolo nestojí: jeho oprava postupy nezmění, jde i při připraveném finále.
   const dalsiPripravene = kolo.druh !== 'male' && kola.slice(kola.findIndex((x) => x.id === kolo.id) + 1).some((x) => x.stav !== 'planovano');
   if (kolo.stav === 'uzavreno' && dalsiPripravene && r.typ !== 'shoda') {
-    throw new ChybaPrikazu('Další kolo už je připravené. Oprava by změnila postupy, proto ji nejde provést.');
+    throw new ChybaPrikazu('Další kolo už je připravené. Oprava by mohla změnit postupy. Dokud v dalším kole není žádný výsledek, zrušte jeho přípravu (tlačítko ZRUŠIT PŘÍPRAVU KOLA) a opravu proveďte potom.');
   }
   // Oprava v rozstřelu ze shody: když změní jeho pořadí, shoda se přepočítá.
   let rozstrel: { shodaId: string; krok: number; skupiny: string[][]; hodnoty: Record<string, Hodnoty>; zmena: boolean } | null = null;
@@ -700,6 +701,126 @@ export function oznacNeplatny(s: Soutez, ctx: Ctx, pokusId: string, poznamka: st
       cil = novaRozjizdka(k, ko, cislo, nazev, [{ figurina: p.figurina, jednotkaId: p.jednotkaId }], r.typ === 'shoda' ? 'shoda' : 'opravna', r.shodaId);
     }
     h.push({ akce: 'Pokus NEPLATNÝ, jednotka jde znovu', objekt: popisPokusu(k, x), puvodni: x.hodnoty, nova: { poznamka, novaRozjizdka: cil.nazev } });
+  });
+}
+
+/**
+ * Tým pokus neodjel (odstoupil, nedostavil se, odmítl). Nejde znovu, nedostane žádná procenta,
+ * v pořadí kola je pod všemi s výsledkem. Jde vrátit (vratNenastoupil).
+ */
+export function oznacNenastoupil(s: Soutez, ctx: Ctx, pokusId: string, duvod: string): Vysledek {
+  const p = najdi(s.pokusy, pokusId, 'Pokus');
+  if (p.stav === 'nenastoupil') return beze(s);
+  if (!duvod.trim()) throw new ChybaPrikazu('Napište důvod (zapíše se do historie).');
+  if (p.stav === 'zverejneno') throw new ChybaPrikazu('Výsledek je zveřejněný. Když tým nesoutěžil, nejdřív výsledek opravte, nebo ho nechte platit.');
+  if (p.stav === 'neplatny') throw new ChybaPrikazu('Pokus je NEPLATNÝ. Označte jeho opakování.');
+  const r = najdi(s.rozjizdky, p.rozjizdkaId, 'Rozjížďka');
+  if (r.typ === 'shoda') throw new ChybaPrikazu('V rozstřelu ze shody použijte ZRUŠIT ROZSTŘEL a rozhodněte shodu jinak.');
+  if (koloPokusu(s, p).stav === 'uzavreno') throw new ChybaPrikazu('Kolo je uzavřené.');
+  return zmen(s, ctx, (k, h) => {
+    const x = najdi(k.pokusy, pokusId, 'Pokus');
+    const pred = { stav: x.stav, hodnoty: { ...x.hodnoty } };
+    x.stav = 'nenastoupil';
+    x.hodnoty = { celkem: null, hloubka: null, uvolneni: null, frekvence: null, poloha: null };
+    x.poznamka = duvod.trim();
+    h.push({ akce: 'NENASTOUPIL (bez opakování, bez procent)', objekt: popisPokusu(k, x), puvodni: pred, nova: { duvod: duvod.trim() } });
+  });
+}
+
+export function vratNenastoupil(s: Soutez, ctx: Ctx, pokusId: string): Vysledek {
+  const p = najdi(s.pokusy, pokusId, 'Pokus');
+  if (p.stav !== 'nenastoupil') return beze(s);
+  if (koloPokusu(s, p).stav === 'uzavreno') throw new ChybaPrikazu('Kolo je uzavřené. Nejdřív zrušte přípravu dalšího kola a kolo znovu otevřete.');
+  return zmen(s, ctx, (k, h) => {
+    const x = najdi(k.pokusy, pokusId, 'Pokus');
+    x.stav = 'nezadano';
+    h.push({ akce: 'Zrušeno NENASTOUPIL, tým může soutěžit', objekt: popisPokusu(k, x), puvodni: x.poznamka, nova: 'nezadáno' });
+    x.poznamka = '';
+  });
+}
+
+/** Zavře kolo a případně celou soutěž. Volá se uvnitř zmen. */
+function zavriKolo(k: Soutez, ctx: Ctx, koloId: string, h: ZapisHistorie[], akce = 'Kolo uzavřeno') {
+  const ko = najdi(k.kola, koloId, 'Kolo');
+  ko.stav = 'uzavreno';
+  ko.uzavreno = { kdy: ctx.ted, kdo: ctx.kdo };
+  for (const r of k.rozjizdky.filter((x) => x.koloId === koloId && !x.ukonceno)) r.ukonceno = ctx.ted;
+  h.push({ akce, objekt: ko.nazev, puvodni: 'otevřené', nova: 'uzavřené' });
+  if (!aktivniKola(k).some((x) => x.stav !== 'uzavreno')) {
+    k.ukonceno = ctx.ted;
+    h.push({ akce: 'Soutěž dokončena', objekt: 'soutěž', puvodni: null, nova: ctx.ted });
+  }
+}
+
+/**
+ * UZAVŘÍT KOLO ROZHODNUTÍM POŘADATELE: týmy bez výsledku dostanou NENASTOUPIL s důvodem
+ * a kolo se uzavře. Nevyřešenou shodu ani zadaný nezveřejněný výsledek za lektora nerozhodne:
+ * ty zůstanou jako důvod a kolo počká.
+ */
+export function uzavriKoloPoradatelem(s: Soutez, ctx: Ctx, koloId: string, duvod: string): Vysledek {
+  const kolo = najdi(s.kola, koloId, 'Kolo');
+  if (kolo.stav === 'uzavreno') return beze(s);
+  if (kolo.stav !== 'pripraveno') throw new ChybaPrikazu('Kolo ještě není připravené.');
+  if (!duvod.trim()) throw new ChybaPrikazu('Napište důvod (zapíše se do historie).');
+  const chybi = chybejiciVysledky(s, kolo);
+  return zmen(s, ctx, (k, h) => {
+    const rozj = new Set(rozjizdkyKola(k, koloId).map((r) => r.id));
+    const oznaceno: string[] = [];
+    for (const c of chybi) {
+      for (const x of k.pokusy.filter((p) => rozj.has(p.rozjizdkaId) && p.jednotkaId === c.jednotkaId && p.stav === 'nezadano')) {
+        x.stav = 'nenastoupil';
+        x.poznamka = duvod.trim();
+        if (!oznaceno.includes(c.jednotkaId)) oznaceno.push(c.jednotkaId);
+      }
+    }
+    if (oznaceno.length) h.push({ akce: 'NENASTOUPIL rozhodnutím pořadatele', objekt: najdi(k.kola, koloId, 'Kolo').nazev, puvodni: null, nova: { tymy: oznaceno.map((id) => jmeno(k, id)), duvod: duvod.trim() } });
+    const ko = najdi(k.kola, koloId, 'Kolo');
+    if (coBlokujeUzavreni(k, ko).length === 0) zavriKolo(k, ctx, koloId, h, 'Kolo uzavřeno rozhodnutím pořadatele');
+  });
+}
+
+/**
+ * Zruší přípravu kola, dokud v něm není žádný výsledek. Kolo se vrátí do plánu a předchozí kolo
+ * jde zase opravit. Uzamčený los semifinále zůstává.
+ */
+export function zrusPripravuKola(s: Soutez, ctx: Ctx, koloId: string): Vysledek {
+  const kolo = najdi(s.kola, koloId, 'Kolo');
+  if (kolo.stav !== 'pripraveno') throw new ChybaPrikazu(kolo.stav === 'uzavreno' ? 'Kolo je uzavřené.' : 'Kolo není připravené.');
+  const rozjIds = new Set(s.rozjizdky.filter((r) => r.koloId === koloId).map((r) => r.id));
+  if (s.pokusy.some((p) => rozjIds.has(p.rozjizdkaId) && p.stav !== 'nezadano')) {
+    throw new ChybaPrikazu('V kole už je zapsaný výsledek nebo stav pokusu. Přípravu nejde zrušit.');
+  }
+  const kola = aktivniKola(s);
+  if (kola.slice(kola.findIndex((x) => x.id === koloId) + 1).some((x) => x.stav !== 'planovano')) throw new ChybaPrikazu('Další kolo už je připravené.');
+  return zmen(s, ctx, (k, h) => {
+    k.rozjizdky = k.rozjizdky.filter((r) => !rozjIds.has(r.id));
+    k.pokusy = k.pokusy.filter((p) => !rozjIds.has(p.rozjizdkaId));
+    k.shody = k.shody.filter((x) => !(x.koloId === koloId && x.kroky.length === 0));
+    if (k.obrazovka.vyvolana && rozjIds.has(k.obrazovka.vyvolana.rozjizdkaId)) k.obrazovka.vyvolana = null;
+    const ko = najdi(k.kola, koloId, 'Kolo');
+    const pred = ko.skupiny.map((g) => g.map((id) => jmeno(k, id)));
+    ko.stav = 'planovano';
+    ko.jednotky = [];
+    ko.skupiny = [];
+    if (k.ukonceno) k.ukonceno = null;
+    h.push({ akce: 'Příprava kola zrušena (bez výsledků)', objekt: ko.nazev, puvodni: pred, nova: 'v plánu' });
+  });
+}
+
+/** Zruší rozstřel ze shody, který ještě nerozhodl (například ho týmy odmítly). Shoda zůstane otevřená. */
+export function zrusRozstrelZeShody(s: Soutez, ctx: Ctx, rozjId: string): Vysledek {
+  const r = najdi(s.rozjizdky, rozjId, 'Rozjížďka');
+  if (r.typ !== 'shoda' || !r.shodaId) throw new ChybaPrikazu('Nejde o rozstřel ze shody.');
+  const sh = najdi(s.shody, r.shodaId, 'Shoda');
+  if (sh.kroky.some((kr) => kr.rozjizdkaId === rozjId)) throw new ChybaPrikazu('Rozstřel už rozhodl, nejde zrušit.');
+  const hlavni = hlavniRozstrel(s, r, r.obsazeni[0]?.jednotkaId ?? '');
+  const ids = new Set([hlavni.id, ...opakovaniRozstrelu(s, hlavni).map((x) => x.id)]);
+  return zmen(s, ctx, (k, h) => {
+    const zapsane = k.pokusy.filter((p) => ids.has(p.rozjizdkaId) && p.hodnoty.celkem !== null).map((p) => ({ tym: jmeno(k, p.jednotkaId), celkem: p.hodnoty.celkem }));
+    k.rozjizdky = k.rozjizdky.filter((x) => !ids.has(x.id));
+    k.pokusy = k.pokusy.filter((p) => !ids.has(p.rozjizdkaId));
+    if (k.obrazovka.vyvolana && ids.has(k.obrazovka.vyvolana.rozjizdkaId)) k.obrazovka.vyvolana = null;
+    h.push({ akce: 'ROZSTŘEL ZE SHODY zrušen, shoda zůstává k rozhodnutí', objekt: hlavni.obsazeni.map((o) => jmeno(k, o.jednotkaId)).join(', '), puvodni: zapsane, nova: null });
   });
 }
 
@@ -896,18 +1017,7 @@ export function uzavriKolo(s: Soutez, ctx: Ctx, koloId: string): Vysledek {
   if (kolo.stav === 'uzavreno') return beze(s);
   const duvody = coBlokujeUzavreni(s, kolo);
   if (duvody.length > 0) throw new ChybaPrikazu(`Kolo nejde uzavřít. ${duvody.join(' ')}`);
-  return zmen(s, ctx, (k, h) => {
-    const ko = najdi(k.kola, koloId, 'Kolo');
-    ko.stav = 'uzavreno';
-    ko.uzavreno = { kdy: ctx.ted, kdo: ctx.kdo };
-    for (const r of k.rozjizdky.filter((x) => x.koloId === koloId && !x.ukonceno)) r.ukonceno = ctx.ted;
-    h.push({ akce: 'Kolo uzavřeno', objekt: ko.nazev, puvodni: 'otevřené', nova: 'uzavřené' });
-    const zbyva = aktivniKola(k).some((x) => x.stav !== 'uzavreno');
-    if (!zbyva) {
-      k.ukonceno = ctx.ted;
-      h.push({ akce: 'Soutěž dokončena', objekt: 'soutěž', puvodni: null, nova: ctx.ted });
-    }
-  });
+  return zmen(s, ctx, (k, h) => zavriKolo(k, ctx, koloId, h));
 }
 
 export function zmenDelkuKola(s: Soutez, ctx: Ctx, koloId: string, delka: number): Vysledek {
@@ -979,8 +1089,10 @@ export function spustStridani(s: Soutez, ctx: Ctx): Vysledek {
   });
 }
 
-export function odhalDalsiMisto(s: Soutez, ctx: Ctx, max: number): Vysledek {
+/** od: kolik bylo odhaleno, když lektor klikl. Dvojklik tak neodhalí dvě místa najednou. */
+export function odhalDalsiMisto(s: Soutez, ctx: Ctx, max: number, od?: number): Vysledek {
   if (s.obrazovka.odhaleno >= max) return beze(s);
+  if (od !== undefined && s.obrazovka.odhaleno !== od) return beze(s);
   return zmen(s, ctx, (k, h) => {
     k.obrazovka.rezim = 'konecne';
     k.obrazovka.odhaleno += 1;

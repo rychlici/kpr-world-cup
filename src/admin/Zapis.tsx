@@ -42,7 +42,8 @@ export function Zapis({ s, pokus, rozjizdka, kolo, onDalsi, onZverejneno }: {
   const vstupy = useRef<Record<string, HTMLInputElement | null>>({});
   const zverejneno = pokus.stav === 'zverejneno';
   const neplatny = pokus.stav === 'neplatny';
-  const lzeUpravit = !neplatny && (!zverejneno || oprava) && !obchod.jenCteni;
+  const nenastoupil = pokus.stav === 'nenastoupil';
+  const lzeUpravit = !neplatny && !nenastoupil && (!zverejneno || oprava) && !obchod.jenCteni;
 
   useEffect(() => {
     if (lzeUpravit) setTimeout(() => vstupy.current.celkem?.focus(), 0);
@@ -135,7 +136,7 @@ export function Zapis({ s, pokus, rozjizdka, kolo, onDalsi, onZverejneno }: {
   const neplatnyPokus = async () => {
     const pozn = await potvrd({
       nadpis: 'Označit pokus jako NEPLATNÝ?',
-      text: `${oznaceni(jednotka)} půjde znovu v nejbližší rozjížďce tohoto kola. Použijte jen při technické chybě figuríny nebo QCPR.`,
+      text: `${oznaceni(jednotka)} půjde znovu v nejbližší rozjížďce tohoto kola. Použijte jen při technické chybě figuríny nebo QCPR. Když tým nesoutěží (odstoupil, nedostavil se), použijte NENASTOUPIL.`,
       ano: 'Pokus je neplatný',
       nebezpeci: true,
       vstup: { popis: 'Co se stalo (zapíše se do historie)', povinny: true },
@@ -143,6 +144,28 @@ export function Zapis({ s, pokus, rozjizdka, kolo, onDalsi, onZverejneno }: {
     if (pozn === null) return;
     const r = await obchod.proved((x, c) => P.oznacNeplatny(x, c, pokus.id, pozn));
     if (r.ok) oznam('Pokus je neplatný. Jednotka jde znovu.', 'varovani');
+    else if (r.chyba) setZprava({ text: r.chyba, typ: 'chyba' });
+  };
+
+  const nenastoupilPokus = async () => {
+    const pozn = await potvrd({
+      nadpis: 'Tým NENASTOUPIL?',
+      text: `${oznaceni(jednotka)} tento pokus neodjede (odstoupil, nedostavil se, odmítl). Nejde znovu a nedostane žádná procenta. V pořadí kola bude pod všemi s výsledkem. Jde to vrátit.`,
+      ano: 'Nenastoupil',
+      nebezpeci: true,
+      vstup: { popis: 'Důvod (zapíše se do historie)', povinny: true },
+    });
+    if (pozn === null) return;
+    const r = await obchod.proved((x, c) => P.oznacNenastoupil(x, c, pokus.id, pozn));
+    if (r.ok) {
+      oznam(`${oznaceni(jednotka)}: NENASTOUPIL.`, 'varovani');
+      onZverejneno(pokus.id);
+    } else if (r.chyba) setZprava({ text: r.chyba, typ: 'chyba' });
+  };
+
+  const vratitNenastoupil = async () => {
+    const r = await obchod.proved((x, c) => P.vratNenastoupil(x, c, pokus.id));
+    if (r.ok) setZprava({ text: 'Tým může soutěžit, zapište výsledek.', typ: 'ok' });
     else if (r.chyba) setZprava({ text: r.chyba, typ: 'chyba' });
   };
 
@@ -168,6 +191,14 @@ export function Zapis({ s, pokus, rozjizdka, kolo, onDalsi, onZverejneno }: {
       </div>
       <div class="zapis-telo">
         {neplatny && <div class="zprava chyba">Pokus je NEPLATNÝ. {pokus.poznamka}</div>}
+        {nenastoupil && (
+          <div class="zprava varovani radek mezera" data-testid="zapis-nenastoupil">
+            <span>Tým NENASTOUPIL. {pokus.poznamka}</span>
+            <button class="tl male" disabled={obchod.jenCteni} onClick={vratitNenastoupil} data-testid="vratit-nenastoupil">
+              Zrušit, tým soutěží
+            </button>
+          </div>
+        )}
         {zverejneno && !oprava && <div class="zprava ok">Výsledek je zkontrolovaný a zveřejněný.</div>}
         <form
           class="zapis-pole"
@@ -217,9 +248,9 @@ export function Zapis({ s, pokus, rozjizdka, kolo, onDalsi, onZverejneno }: {
             {zprava.text}
           </div>
         )}
-        {pokus.poznamka && !neplatny && <p class="pozn">Poznámka: {pokus.poznamka}</p>}
+        {pokus.poznamka && !neplatny && !nenastoupil && <p class="pozn">Poznámka: {pokus.poznamka}</p>}
         <div class="radek" style="margin-top:10px">
-          {!zverejneno && !neplatny && (
+          {!zverejneno && !neplatny && !nenastoupil && (
             <>
               <button class="tl hlavni velke" disabled={bezi || obchod.jenCteni} onClick={() => uloz(true)} data-testid="zverejnit">
                 Zveřejnit
@@ -242,7 +273,12 @@ export function Zapis({ s, pokus, rozjizdka, kolo, onDalsi, onZverejneno }: {
             </>
           )}
           <span style="flex:1" />
-          {!zverejneno && !neplatny && (
+          {!zverejneno && !neplatny && !nenastoupil && rozjizdka.typ !== 'shoda' && (
+            <button class="tl male" disabled={obchod.jenCteni} onClick={nenastoupilPokus} data-testid="nenastoupil">
+              Nenastoupil
+            </button>
+          )}
+          {!zverejneno && !neplatny && !nenastoupil && (
             <button class="tl male nebezpeci" disabled={obchod.jenCteni} onClick={neplatnyPokus}>
               Neplatný pokus
             </button>

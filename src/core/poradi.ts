@@ -15,6 +15,7 @@ export interface Radek {
   sdilene: boolean;
   skore: number | null;
   klic: string | null;
+  nenastoupil?: boolean; // tým pokus neodjel: pod všemi s výsledkem, bez procent
 }
 
 export interface OtevrenaShoda {
@@ -108,6 +109,41 @@ export function vysledekVKole(s: Soutez, koloId: string, jednotkaId: string): Po
   );
   if (kandidati.length === 0) return null;
   return kandidati.sort((a, b) => (b.zverejneno ?? 0) - (a.zverejneno ?? 0))[0];
+}
+
+/** Tým v kole nemá výsledek, protože nenastoupil (odstoupil, nedostavil se), a nemá ani otevřený pokus. */
+export function nenastoupilVKole(s: Soutez, koloId: string, jednotkaId: string): boolean {
+  if (vysledekVKole(s, koloId, jednotkaId)) return false;
+  const rozj = new Set(rozjizdkyKola(s, koloId).map((r) => r.id));
+  const jeho = s.pokusy.filter((p) => rozj.has(p.rozjizdkaId) && p.jednotkaId === jednotkaId);
+  return jeho.some((p) => p.stav === 'nenastoupil') && !jeho.some((p) => p.stav === 'nezadano' || p.stav === 'zadano');
+}
+
+/** Co chybí k uzavření kola: tým, jeho otevřený pokus (kde ho zapsat) a stav. */
+export interface ChybejiciVysledek {
+  jednotkaId: string;
+  pokusId: string | null;
+  rozjizdka: string | null;
+  figurina: number | null;
+  stav: Pokus['stav'] | null;
+}
+
+export function chybejiciVysledky(s: Soutez, kolo: Kolo): ChybejiciVysledek[] {
+  const rozj = rozjizdkyKola(s, kolo.id).sort((a, b) => a.cislo - b.cislo);
+  const out: ChybejiciVysledek[] = [];
+  for (const id of kolo.jednotky) {
+    if (vysledekVKole(s, kolo.id, id) || nenastoupilVKole(s, kolo.id, id)) continue;
+    let nalez: ChybejiciVysledek = { jednotkaId: id, pokusId: null, rozjizdka: null, figurina: null, stav: null };
+    for (const r of rozj) {
+      const p = s.pokusy.find((x) => x.rozjizdkaId === r.id && x.jednotkaId === id && (x.stav === 'nezadano' || x.stav === 'zadano'));
+      if (p) {
+        nalez = { jednotkaId: id, pokusId: p.id, rozjizdka: r.nazev, figurina: p.figurina, stav: p.stav };
+        break;
+      }
+    }
+    out.push(nalez);
+  }
+  return out;
 }
 
 export function koloDruhu(s: Soutez, druh: Kolo['druh']): Kolo | null {
@@ -328,15 +364,21 @@ export function poradiKola(s: Soutez, kolo: Kolo): PoradiKola {
   const skupiny: SkupinaPoradi[] = skupinyIds.map((ids, gi) => {
     const polozky: Polozka[] = [];
     const bez: string[] = [];
+    const nenastoupili = new Set<string>();
     for (const id of ids) {
       const p = jeKvalKontext ? kvalVysledek(s, id) : vysledekVKole(s, kolo.id, id);
       if (p && p.hodnoty.celkem !== null) polozky.push({ jednotkaId: id, skore: p.hodnoty.celkem, klic: `skore:${p.hodnoty.celkem}` });
-      else bez.push(id);
+      else if (nenastoupilVKole(s, kolo.id, id)) {
+        // Nenastoupil: pod všemi s výsledkem, mezi sebou sdílené místo. Žádná vymyšlená procenta.
+        nenastoupili.add(id);
+        polozky.push({ jednotkaId: id, skore: -1, klic: 'nenastoupil' });
+      } else bez.push(id);
     }
     const kompletni = bez.length === 0;
     const r = seradSeShodami(polozky, s.shody, kolo.id, kontext, slot, kompletni);
+    const radky = r.radky.map((x) => (nenastoupili.has(x.jednotkaId) ? { ...x, skore: null, nenastoupil: true } : x));
     const nazev = skupinove ? nazevSkupiny(s, kolo, gi) : kolo.nazev;
-    return { nazev, jednotky: ids, radky: r.radky, shody: r.shody, kompletni, bezVysledku: bez };
+    return { nazev, jednotky: ids, radky, shody: r.shody, kompletni, bezVysledku: bez };
   });
   return { kolo, skupiny };
 }
@@ -369,7 +411,7 @@ export function bodyKola(s: Soutez, kolo: Kolo): { body: Record<string, number>;
   const body: Record<string, number> = {};
   const mista: Record<string, number> = {};
   for (const r of pk.skupiny[0]?.radky ?? []) {
-    body[r.jednotkaId] = J - r.misto + 1;
+    body[r.jednotkaId] = r.nenastoupil ? 0 : J - r.misto + 1;
     mista[r.jednotkaId] = r.misto;
   }
   return { body, mista };
@@ -395,7 +437,7 @@ export function tabulkaLigy(s: Soutez): TabulkaLigy {
     if (finale && k.id === finale.id) mistaFinale = mista;
   }
   const kompletni = !!finale && finale.stav !== 'planovano' && kola.every((k) => k.stav !== 'planovano') &&
-    kola.every((k) => k.jednotky.every((id) => vysledekVKole(s, k.id, id) !== null));
+    kola.every((k) => k.jednotky.every((id) => vysledekVKole(s, k.id, id) !== null || nenastoupilVKole(s, k.id, id)));
   const J = s.jednotky.length;
   // Klíč: body, pak umístění ve finále (lepší = menší číslo).
   const polozky: Polozka[] = s.jednotky.map((j) => {
@@ -609,7 +651,7 @@ export function coBlokujeUzavreni(s: Soutez, kolo: Kolo): string[] {
   if (kolo.stav === 'planovano') duvody.push('Kolo ještě není připravené.');
   if (kolo.stav === 'uzavreno') duvody.push('Kolo je už uzavřené.');
   const rozj = new Set(rozjizdkyKola(s, kolo.id, true).map((r) => r.id));
-  const chybi = kolo.jednotky.filter((id) => vysledekVKole(s, kolo.id, id) === null);
+  const chybi = kolo.jednotky.filter((id) => vysledekVKole(s, kolo.id, id) === null && !nenastoupilVKole(s, kolo.id, id));
   if (chybi.length > 0) duvody.push(`Chybí zveřejněný výsledek: ${chybi.length}.`);
   const nezverejnene = s.pokusy.filter((p) => rozj.has(p.rozjizdkaId) && p.stav === 'zadano').length;
   if (nezverejnene > 0) duvody.push(`Zadané, ale nezveřejněné výsledky: ${nezverejnene}.`);
@@ -754,4 +796,51 @@ export function konecnePoradi(s: Soutez): RadekKonecny[] {
     pridejVrstvu(ucastnici, nazevEtapy(pred), vKole(pred));
   }
   return out;
+}
+
+// ---------- pojistka při shodě ----------
+
+export interface PojistkaRadek {
+  jednotkaId: string;
+  kval: number | null; // celkové % z kvalifikace
+  hloubka: number | null; // správná hloubka (%) z téhož kvalifikačního pokusu
+}
+
+export interface Pojistka {
+  radky: PojistkaRadek[];
+  skupiny: string[][]; // návrh pořadí, nejlepší první; skupina s více jednotkami = pojistka nerozhodla
+  rozhodla: boolean;
+  popis: string;
+}
+
+/**
+ * Pojistka při shodě, když se rozstřel nejede: 1. celkové % z kvalifikace, 2. správná hloubka (%) z kvalifikace.
+ * Chybějící hodnota se nikdy nepočítá jako nula: kde chybí, pojistka mezi těmi týmy nerozhodne.
+ * Jen návrh, potvrzuje lektor.
+ */
+export function pojistkaShody(s: Soutez, ids: string[]): Pojistka {
+  const radky: PojistkaRadek[] = ids.map((id) => {
+    const p = kvalVysledek(s, id);
+    return { jednotkaId: id, kval: p?.hodnoty.celkem ?? null, hloubka: p?.hodnoty.hloubka ?? null };
+  });
+  const rozdel = (g: PojistkaRadek[], klic: 'kval' | 'hloubka'): PojistkaRadek[][] => {
+    if (g.length < 2 || g.some((r) => r[klic] === null)) return [g];
+    const ser = [...g].sort((a, b) => (b[klic] as number) - (a[klic] as number));
+    const out: PojistkaRadek[][] = [];
+    for (const r of ser) {
+      const posl = out[out.length - 1];
+      if (posl && posl[0][klic] === r[klic]) posl.push(r);
+      else out.push([r]);
+    }
+    return out;
+  };
+  const skupiny = rozdel(radky, 'kval').flatMap((g) => rozdel(g, 'hloubka')).map((g) => g.map((r) => r.jednotkaId));
+  const rozhodla = skupiny.every((g) => g.length === 1);
+  const chybiKval = radky.some((r) => r.kval === null);
+  const popis = rozhodla
+    ? 'Pojistka rozhodla podle kvalifikace (celkové %, pak správná hloubka).'
+    : chybiKval
+      ? 'Pojistka nerozhodla: některý tým nemá výsledek z kvalifikace.'
+      : 'Pojistka nerozhodla úplně: stejné celkové % z kvalifikace a správná hloubka chybí nebo je stejná.';
+  return { radky, skupiny, rozhodla, popis };
 }

@@ -8,7 +8,7 @@ import { akce } from './akce';
 import { oznaceni } from '../core/jmena';
 
 const NAZEV_STAVU = { PRIPRAVENO: 'PŘIPRAVENO', PROBIHA: 'PROBÍHÁ', DOKONCENO: 'DOKONČENO' } as const;
-const NAZEV_VYSLEDKU = { nezadano: 'NEZADÁNO', zadano: 'ZADÁNO', zverejneno: 'ZVEŘEJNĚNO', neplatny: 'NEPLATNÝ' } as const;
+const NAZEV_VYSLEDKU = { nezadano: 'NEZADÁNO', zadano: 'ZADÁNO', zverejneno: 'ZVEŘEJNĚNO', neplatny: 'NEPLATNÝ', nenastoupil: 'NENASTOUPIL' } as const;
 
 export function KartaRozjizdky({ s, r, vybrany, onVyber, blokovatVyvolani }: {
   s: Soutez;
@@ -57,7 +57,26 @@ export function KartaRozjizdky({ s, r, vybrany, onVyber, blokovatVyvolani }: {
       )}
       {blokovatVyvolani && stav === 'PRIPRAVENO' && <div class="zprava varovani" style="margin:8px 10px">Nejdřív potvrďte kontrolu připojení figurín výše.</div>}
       <div class="figuriny">
-        {pokusy.map((p) => {
+        {[1, 2, 3, 4, 5, 6].flatMap((n): (Pokus | { prazdna: number })[] => {
+          const naFigurine = pokusy.filter((p) => p.figurina === n);
+          return naFigurine.length > 0 ? naFigurine : [{ prazdna: n }];
+        }).map((p) => {
+          if ('prazdna' in p) {
+            // Všech 6 figurín je vždy vidět. Nepoužitá figurína nic nevyžaduje.
+            return (
+              <div key={`volna-${p.prazdna}`} class={`fkarta f-${p.prazdna} nepouzita`} data-testid={`nepouzita-figurina-${p.prazdna}`}>
+                <div class="fkarta-hlava">
+                  <span class="sanitka" />
+                  <span class="cislo">{p.prazdna}</span>
+                  <span class="barva">{figurina(p.prazdna)?.nazev}</span>
+                </div>
+                <div class="fkarta-telo">
+                  <div class="tym">NEPOUŽITA</div>
+                  <div class="pozn">V této rozjížďce nikdo, výsledek se nezadává.</div>
+                </div>
+              </div>
+            );
+          }
           const j = jmeno(p);
           return (
             <div

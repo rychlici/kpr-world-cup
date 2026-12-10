@@ -118,7 +118,7 @@ function Listina({ s }: { s: Soutez }) {
                           <tr key={r.jednotkaId}>
                             <td class="c">{r.misto}.</td>
                             <td>{jm(s, r.jednotkaId)}</td>
-                            <td class="c">{r.skore} %</td>
+                            <td class="c">{r.nenastoupil ? 'NENASTOUPIL' : `${r.skore} %`}</td>
                             {POLE.map((p) => (
                               <td key={p} class="c">
                                 {h?.[p] ?? ''}

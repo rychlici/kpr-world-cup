@@ -37,7 +37,7 @@ function TabulkaKola({ s, k }: { s: Soutez; k: Kolo }) {
                     <tr key={r.jednotkaId} class={hranice !== null && r.pozice === hranice - 1 ? 'hranice' : ''}>
                       <td class="cislo">{r.misto}.</td>
                       <td>{jm(s, r.jednotkaId)}</td>
-                      <td class="cislo">{r.skore} %</td>
+                      <td class="cislo">{r.nenastoupil ? 'NENASTOUPIL' : `${r.skore} %`}</td>
                       <td>
                         {otevrena?.relevantni && <span class="stitek limetka">SHODA, ROZHODNE LEKTOR</span>}
                         {otevrena && !otevrena.relevantni && <span class="pozn">sdílené místo</span>}

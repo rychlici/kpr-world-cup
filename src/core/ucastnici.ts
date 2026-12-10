@@ -452,6 +452,100 @@ export function kamOpozdilce(clovek: Clovek, tymy: { cislo: number; clenove: Clo
   return kandidati[Math.floor(nahoda() * kandidati.length)].cislo;
 }
 
+export interface Presun {
+  id: string;
+  z: number | null; // původní tým (null = bez týmu, třeba opozdilec)
+  do: number;
+}
+
+/**
+ * DOROVNAT TÝMY: po odhlášení nebo přidání lidí přesune co nejméně lidí tak, aby se velikosti týmů
+ * lišily nejvýš o 1 a co nejlépe seděla pravidla (pohlaví, pobočka, pozice, kdo nesmí spolu).
+ * Týmy, které jsou v pořádku, zůstanou beze změny. Nic neukládá, vrací jen návrh přesunů.
+ */
+export function dorovnejTymy(pritomni: (Clovek & { tym: number | null })[], cislaTymu: number[], v: VolbyMichani): Presun[] {
+  const T = cislaTymu.length;
+  if (T === 0) return [];
+  if (pritomni.length < T) throw new Error(`Přítomných je ${pritomni.length}, týmů ${T}. Do každého týmu musí jít aspoň jeden člověk.`);
+  const pr = pravidla(v.rozdelit ?? v.podle ?? []);
+  const zakazane = new Set(v.nesmiSpolu.map(([a, b]) => par(a, b)));
+  const cena = (clenove: Clovek[]) => cenaTymu(clenove, pr, zakazane);
+  const tymy = new Map<number, Clovek[]>(cislaTymu.map((c) => [c, []]));
+  const puvodni = new Map<string, number | null>();
+  const volni: Clovek[] = [];
+  for (const u of pritomni) {
+    puvodni.set(u.id, u.tym);
+    if (u.tym !== null && tymy.has(u.tym)) tymy.get(u.tym)!.push(u);
+    else volni.push(u);
+  }
+  // Cílové velikosti: větší cíl dostanou týmy, které jsou už teď větší (méně přesunů).
+  const cile = rovnomerneVelikosti(pritomni.length, T).sort((a, b) => b - a);
+  const podleVelikosti = [...cislaTymu].sort((a, b) => tymy.get(b)!.length - tymy.get(a)!.length || a - b);
+  const cil = new Map(podleVelikosti.map((c, i) => [c, cile[i]]));
+  const chybi = (c: number) => cil.get(c)! - tymy.get(c)!.length;
+
+  // Po jednom: kdo bez týmu nebo z přeplněného týmu, kam s nejmenší změnou ceny.
+  for (let krok = 0; krok < pritomni.length * 2; krok++) {
+    const kam = cislaTymu.filter((c) => chybi(c) > 0);
+    if (kam.length === 0) break;
+    let nej: { c: Clovek; z: number | null; do: number; delta: number } | null = null;
+    const kandidati: { c: Clovek; z: number | null; odebrani: number }[] = volni.length
+      ? volni.map((c) => ({ c, z: null, odebrani: 0 }))
+      : cislaTymu
+          .filter((z) => chybi(z) < 0)
+          .flatMap((z) => {
+            const g = tymy.get(z)!;
+            const pred = cena(g);
+            return g.map((c) => ({ c, z, odebrani: cena(g.filter((x) => x !== c)) - pred }));
+          });
+    for (const k of kandidati) {
+      for (const d of kam) {
+        const g = tymy.get(d)!;
+        const delta = k.odebrani + cena([...g, k.c]) - cena(g);
+        if (!nej || delta < nej.delta || (delta === nej.delta && v.nahoda() < 0.5)) nej = { c: k.c, z: k.z, do: d, delta };
+      }
+    }
+    if (!nej) break;
+    if (nej.z === null) volni.splice(volni.indexOf(nej.c), 1);
+    else tymy.set(nej.z, tymy.get(nej.z)!.filter((x) => x !== nej!.c));
+    tymy.get(nej.do)!.push(nej.c);
+  }
+
+  // Vylepšení jen výměnou mezi přesunutými lidmi: nikoho dalšího to nezasáhne.
+  const presunuti = () => pritomni.filter((u) => {
+    const t = [...tymy.entries()].find(([, g]) => g.some((x) => x.id === u.id))?.[0] ?? null;
+    return t !== puvodni.get(u.id);
+  });
+  const tymCloveka = (id: string) => [...tymy.entries()].find(([, g]) => g.some((x) => x.id === id))![0];
+  for (let kolo = 0; kolo < 5; kolo++) {
+    let zlepseno = false;
+    const m = presunuti();
+    for (let i = 0; i < m.length; i++) {
+      for (let j = i + 1; j < m.length; j++) {
+        const a = tymCloveka(m[i].id);
+        const b = tymCloveka(m[j].id);
+        if (a === b) continue;
+        const ga = tymy.get(a)!;
+        const gb = tymy.get(b)!;
+        const ca = ga.find((x) => x.id === m[i].id)!;
+        const cb = gb.find((x) => x.id === m[j].id)!;
+        const na = [...ga.filter((x) => x !== ca), cb];
+        const nb = [...gb.filter((x) => x !== cb), ca];
+        if (cena(na) + cena(nb) < cena(ga) + cena(gb)) {
+          tymy.set(a, na);
+          tymy.set(b, nb);
+          zlepseno = true;
+        }
+      }
+    }
+    if (!zlepseno) break;
+  }
+
+  const out: Presun[] = [];
+  for (const [c, g] of tymy) for (const x of g) if (puvodni.get(x.id) !== c) out.push({ id: x.id, z: puvodni.get(x.id) ?? null, do: c });
+  return out;
+}
+
 /** Počty členů podle čísla týmu z rozdělení (jen přítomní). */
 export function poctyVTymech(ucastnici: Ucastnik[]): Map<number, number> {
   const m = new Map<number, number>();

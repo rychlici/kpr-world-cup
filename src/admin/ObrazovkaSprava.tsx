@@ -141,8 +141,11 @@ export function ObrazovkaSekce() {
         <div class="radek">
           <button
             class="tl hlavni velke"
-            disabled={o.jenCteni || !s.ukonceno || vyhl.hotovo}
-            onClick={() => akce((x, c) => P.odhalDalsiMisto(x, c, vyhl.max))}
+            disabled={o.jenCteni || o.zapisuje || !s.ukonceno || vyhl.hotovo}
+            onClick={() => {
+              const od = s.obrazovka.odhaleno;
+              void akce((x, c) => P.odhalDalsiMisto(x, c, vyhl.max, od));
+            }}
             data-testid="odhalit"
           >
             {vyhl.dalsi ? vyhl.dalsi.tlacitko : 'Vše odhaleno'}

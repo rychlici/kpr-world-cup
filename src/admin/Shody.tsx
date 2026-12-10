@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
 import { vysledekRozstrelu } from '../core/rozstrel';
 import { KRATKY_NAZEV_POLE } from '../core/konstanty';
-import { najdiRozhodnuti, type OtevrenaShoda } from '../core/poradi';
+import { najdiRozhodnuti, pojistkaShody, type OtevrenaShoda } from '../core/poradi';
 import * as P from '../core/prikazy';
 import type { Pole, Soutez } from '../core/types';
 import { POLE } from '../core/types';
@@ -102,6 +102,11 @@ export function KartaShody({ s, o, vybrany, onVyber }: {
         </table>
         <p class="pozn">Pořadí porovnání: hloubka, uvolnění, frekvence, poloha rukou. Zvýrazněné hodnoty se liší. Aplikace sama nerozhoduje.</p>
 
+        {!rozstrel && <PojistkaPanel s={s} o={o} ro={ro} onNavrh={(ids, text) => {
+          setPoradi(ids);
+          setParametr('');
+          setPoznamka(text);
+        }} />}
         {!rozstrel && (
           <div class="sloupec">
             <b>Klikněte na jednotky od nejlepší:</b>
@@ -175,9 +180,68 @@ export function KartaShody({ s, o, vybrany, onVyber }: {
               Potvrdit výsledek rozstřelu
             </button>
             {!rozstrelHotov && <p class="pozn">Nejdřív zapište a zveřejněte výsledky rozstřelu.</p>}
+            <div class="radek" style="margin-top:8px">
+              <button
+                class="tl male nebezpeci"
+                disabled={ro}
+                data-testid="zrusit-rozstrel"
+                onClick={async () => {
+                  const ok = await potvrd({
+                    nadpis: 'Zrušit rozstřel ze shody?',
+                    text: 'Například když ho týmy odmítnou nebo není čas. Rozstřel se zruší, případně zapsané výsledky rozstřelu se uloží jen do historie. Shoda zůstane otevřená a rozhodnete ji pojistkou nebo rozhodnutím lektora.',
+                    ano: 'Zrušit rozstřel',
+                    nebezpeci: true,
+                  });
+                  if (ok !== null) await akce((x, c) => P.zrusRozstrelZeShody(x, c, rozstrel.id), { hotovo: 'Rozstřel je zrušený. Rozhodněte shodu.' });
+                }}
+              >
+                Zrušit rozstřel (odmítli ho nebo není čas)
+              </button>
+            </div>
           </>
         )}
       </div>
+    </div>
+  );
+}
+
+/** Pojistka při shodě: celkové % z kvalifikace, pak správná hloubka z kvalifikace. Jen návrh, potvrzuje lektor. */
+function PojistkaPanel({ s, o, ro, onNavrh }: { s: Soutez; o: OtevrenaShoda; ro: boolean; onNavrh: (ids: string[], text: string) => void }) {
+  const p = pojistkaShody(s, o.jednotky);
+  const jm = (id: string) => oznaceniId(s, id);
+  const hodnota = (v: number | null) => (v === null ? 'nezadáno' : `${v} %`);
+  const text = `Pojistka podle kvalifikace: ${p.radky
+    .slice()
+    .sort((a, b) => p.skupiny.flat().indexOf(a.jednotkaId) - p.skupiny.flat().indexOf(b.jednotkaId))
+    .map((r) => `${jm(r.jednotkaId)} ${hodnota(r.kval)}${r.hloubka !== null ? `, hloubka ${r.hloubka} %` : ''}`)
+    .join('; ')}`;
+  return (
+    <div class="karta" style="margin:8px 0" data-testid="pojistka">
+      <b>Pojistka, když se rozstřel nejede</b>
+      <p class="pozn" style="margin:4px 0">Pořadí pravidla: 1. celkové % z kvalifikace, 2. správná hloubka z kvalifikace. Chybějící hodnota se nepočítá jako nula.</p>
+      <table class="tab">
+        <thead>
+          <tr>
+            <th>Jednotka</th>
+            <th class="cislo">Kvalifikace celkem</th>
+            <th class="cislo">Kvalifikace hloubka</th>
+          </tr>
+        </thead>
+        <tbody>
+          {p.radky.map((r) => (
+            <tr key={r.jednotkaId}>
+              <td>{jm(r.jednotkaId)}</td>
+              <td class="cislo">{hodnota(r.kval)}</td>
+              <td class="cislo">{hodnota(r.hloubka)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p class="pozn" style="margin:4px 0" data-testid="pojistka-popis">{p.popis}</p>
+      <button class="tl male tmave" disabled={ro || !p.rozhodla} onClick={() => onNavrh(p.skupiny.flat(), text)} data-testid="pojistka-navrh">
+        Seřadit podle pojistky
+      </button>
+      {p.rozhodla && <span class="pozn"> Pak zkontrolujte a uložte rozhodnutí.</span>}
     </div>
   );
 }
