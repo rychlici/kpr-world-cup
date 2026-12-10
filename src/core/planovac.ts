@@ -81,6 +81,20 @@ export function moznostiDelky(druh: 'kval' | 'hra', rezim: Rezim, povolene: numb
   return [...new Set(povolene)].filter((d) => d >= r.min && d <= max).sort((a, b) => b - a);
 }
 
+/**
+ * Kolik bojů o postup se opravdu hraje (19 až 24): boj pátých a boj šestých z kvalifikačních rozjížděk.
+ * Kdo je v boji sám, postupuje bez boje, takový boj se neplánuje. Rozjížďky jsou vyrovnané jako v aplikaci.
+ */
+export function pocetBoju(jednotek: number): number {
+  const pocet = Math.ceil(jednotek / 6);
+  const zaklad = Math.floor(jednotek / pocet);
+  const zbytek = jednotek % pocet;
+  const velikosti = Array.from({ length: pocet }, (_, r) => (r < zbytek ? zaklad + 1 : zaklad));
+  const patych = velikosti.filter((v) => v >= 5).length;
+  const sestych = velikosti.filter((v) => v >= 6).length;
+  return (patych > 1 ? 1 : 0) + (sestych > 1 ? 1 : 0);
+}
+
 export function sestavKola(
   format: Format,
   jednotek: number,
@@ -105,7 +119,7 @@ export function sestavKola(
     kola.push({ druh: 'kval2', nazev: 'KVALIFIKACE, 2. POKUS', rezimQcpr: 'trenink', delka: dK, rozjizdek: kvalRozj, volitelne: true });
   }
   if (format === 'k24p') {
-    kola.push({ druh: 'boj', nazev: 'BOJE O POSTUP', rezimQcpr: 'hra', delka: dH, rozjizdek: 2, volitelne: false });
+    kola.push({ druh: 'boj', nazev: 'BOJE O POSTUP', rezimQcpr: 'hra', delka: dH, rozjizdek: pocetBoju(jednotek), volitelne: false });
   }
   if (format === 'k48' || format === 'k24p') {
     kola.push({ druh: 'rozstrel', nazev: 'ROZSTŘELY', rezimQcpr: 'hra', delka: dH, rozjizdek: 3, volitelne: false });

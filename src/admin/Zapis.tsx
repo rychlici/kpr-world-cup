@@ -96,10 +96,14 @@ export function Zapis({ s, pokus, rozjizdka, kolo, onDalsi, onZverejneno }: {
           nebezpeci: true,
         });
         if (ok === null) return;
+        const odhalenoPred = obchod.soutez?.obrazovka.odhaleno ?? 0;
         const r = await obchod.proved((x, c) => P.opravVysledek(x, c, pokus.id, h));
         if (r.ok) {
           setOprava(false);
           setZprava({ text: 'VÝSLEDEK JE NA OBRAZOVCE.', typ: 'ok' });
+          if (odhalenoPred > 0 && obchod.soutez?.ukonceno && obchod.soutez.obrazovka.odhaleno === 0) {
+            oznam('Oprava změnila prvních 6 míst. Vyhlášení začne znovu od 6. místa.', 'varovani');
+          }
         } else setZprava({ text: r.chyba ?? 'VÝSLEDEK SE NEPODAŘILO ULOŽIT. ZKUSTE TO ZNOVU.', typ: 'chyba' });
         return;
       }

@@ -285,7 +285,7 @@ export interface PoradiKola {
   skupiny: SkupinaPoradi[];
 }
 
-function slotProKolo(s: Soutez, kolo: Kolo): { slot: ((p: number) => string) | null; kontext: KontextShody } {
+export function slotProKolo(s: Soutez, kolo: Kolo): { slot: ((p: number) => string) | null; kontext: KontextShody } {
   const f = formatSouteze(s);
   if (f === 'liga') return { slot: null, kontext: 'liga' };
   switch (kolo.druh) {
@@ -417,14 +417,18 @@ export function tabulkaLigy(s: Soutez): TabulkaLigy {
 export function poradiProSemiHadem(s: Soutez, ids: string[]): VysledekRazeni | null {
   // 13 až 18: nejdřív podle místa v kvalifikační rozjížďce, pak podle procent.
   if (formatSouteze(s) === 'k24') return seradPodleMistaVRozjizdce(s, ids, 'semifinale', (p) => `S${had(p, 2)}`);
-  const ctx = kvalKontext(s);
-  if (!ctx) return null;
+  // 19 až 48: nejdřív podle místa v rozstřelu, pak podle procent z rozstřelu.
+  const roz = koloDruhu(s, 'rozstrel');
+  if (!roz || roz.stav !== 'uzavreno') return null;
+  const v = new Map<string, { misto: number; skore: number | null }>();
+  for (const g of poradiKola(s, roz).skupiny) for (const r of g.radky) v.set(r.jednotkaId, { misto: r.misto, skore: r.skore });
   const polozky: Polozka[] = ids.map((id) => {
-    const p = kvalVysledek(s, id);
-    const sk = p?.hodnoty.celkem ?? -1;
-    return { jednotkaId: id, skore: sk, klic: `skore:${sk}` };
+    const m = v.get(id)?.misto ?? 99;
+    const sk = v.get(id)?.skore ?? -1;
+    return { jednotkaId: id, skore: (100 - m) * 1000 + sk, klic: `misto:${m}|skore:${sk}` };
   });
-  return seradSeShodami(polozky, s.shody, ctx.id, 'semifinale', (p) => `S${had(p, 2)}`, true);
+  const r = seradSeShodami(polozky, s.shody, roz.id, 'semifinale', (p) => `S${had(p, 2)}`, true);
+  return { radky: r.radky.map((x) => ({ ...x, skore: v.get(x.jednotkaId)?.skore ?? null })), shody: r.shody };
 }
 
 // ---------- otevřené shody, které blokují ----------
@@ -692,8 +696,13 @@ export function konecnePoradi(s: Soutez): RadekKonecny[] {
   for (let i = etapy.length - 1; i >= 0; i--) {
     const k = etapy[i];
     if (k.druh === 'finale' && k.stav !== 'planovano') {
-      // Finále se ukazuje hned, i během kola.
       const pk = poradiKola(s, k);
+      if (pk.skupiny[0].bezVysledku.length > 0 && i > 0) {
+        // Finále bez všech výsledků: finalisté zatím podle předchozího kola (semifinále, u 7 až 12 kvalifikace).
+        pridejVrstvu(k.jednotky, nazevEtapy(etapy[i - 1]), vKole(etapy[i - 1]));
+        continue;
+      }
+      // Finále se všemi výsledky se ukazuje hned, i před uzavřením kola.
       const radky = [...pk.skupiny[0].radky].sort((a, b) => a.pozice - b.pozice);
       for (const r of radky) {
         out.push({ misto: r.misto, jednotkaId: r.jednotkaId, faze: 'FINÁLE', skore: r.skore, body: null });

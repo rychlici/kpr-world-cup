@@ -8,6 +8,7 @@ import {
   coBlokujeUzavreni,
   had,
   koloDruhu,
+  konecnePoradi,
   losSedi,
   najdiRozhodnuti,
   pokusProShodu,
@@ -393,8 +394,8 @@ export function losujSemifinale(s: Soutez, ctx: Ctx, koloId: string): Vysledek {
     skupiny = [m.slice(0, 6), m.slice(6)];
   } else {
     const r = poradiProSemiHadem(s, sl.kandidatiLosu);
-    if (!r) throw new ChybaPrikazu('Chybí kvalifikace.');
-    if (r.shody.some((x) => x.relevantni)) throw new ChybaPrikazu('Nejdřív rozhodněte shody v kvalifikaci, které mění rozdělení.');
+    if (!r) throw new ChybaPrikazu('Chybí pořadí pro rozdělení do semifinále.');
+    if (r.shody.some((x) => x.relevantni)) throw new ChybaPrikazu('Nejdřív rozhodněte shody, které mění rozdělení do semifinále.');
     const serazene = [...r.radky].sort((a, b) => a.pozice - b.pozice).map((x) => x.jednotkaId);
     skupiny = [[], []];
     serazene.forEach((id, p) => skupiny[had(p, 2)].push(id));
@@ -562,7 +563,7 @@ export function opravVysledek(s: Soutez, ctx: Ctx, pokusId: string, hodnoty: Hod
   if (sh) {
     const kroky = sh.kroky
       .map((kr, i) => ({ kr, i, rr: kr.rozjizdkaId ? s.rozjizdky.find((y) => y.id === kr.rozjizdkaId) : undefined }))
-      .filter((x) => x.kr.typ === 'rozstrel' && x.rr && x.rr.cislo <= r.cislo && x.kr.skupinaPred.includes(p.jednotkaId));
+      .filter((x) => x.kr.typ === 'rozstrel' && x.rr && x.kr.skupinaPred.includes(p.jednotkaId) && pokusVRozstrelu(s, x.rr, sh, p.jednotkaId)?.id === p.id);
     const posl = kroky[kroky.length - 1];
     if (posl?.rr) {
       const s2: Soutez = { ...s, pokusy: s.pokusy.map((x) => (x.id === pokusId ? { ...x, hodnoty: h } : x)) };
@@ -619,6 +620,14 @@ export function opravVysledek(s: Soutez, ctx: Ctx, pokusId: string, hodnoty: Hod
           k.obrazovka.odhaleno = 0;
           hist.push({ akce: 'Soutěž znovu otevřena po opravě', objekt: 'soutěž', puvodni: 'dokončená', nova: 'probíhá' });
         }
+      }
+    }
+    if (k.ukonceno && k.obrazovka.odhaleno > 0) {
+      // Oprava po konci: když změní prvních 6 míst, vyhlášení začne znovu od 6. místa.
+      const prvnich6 = (x: Soutez) => konecnePoradi(x).filter((r) => r.misto <= 6).map((r) => `${r.misto}:${r.jednotkaId}`).join('|');
+      if (prvnich6(s) !== prvnich6(k)) {
+        k.obrazovka.odhaleno = 0;
+        hist.push({ akce: 'Vyhlášení začne znovu, oprava změnila prvních 6 míst', objekt: 'vyhlášení', puvodni: 'odhaleno', nova: 'od 6. místa' });
       }
     }
   });
@@ -765,16 +774,24 @@ export function zalozRozstrelZeShody(s: Soutez, ctx: Ctx, o: OtevrenaShoda): Vys
 }
 
 /** Pořadí rozstřelu ze shody podle celkového skóre, rovnost zůstává shodou. */
+/** Pokus jednotky, který platí pro rozstřel r: její pokus v r, nebo jeho opakování po neplatném pokusu. */
+function pokusVRozstrelu(s: Soutez, r: Rozjizdka, sh: Shoda, id: string): Pokus | undefined {
+  const rozjShody = new Set(s.rozjizdky.filter((y) => y.shodaId === sh.id).map((y) => y.id));
+  const retez = s.pokusy.filter((x) => x.jednotkaId === id && rozjShody.has(x.rozjizdkaId));
+  let i = retez.findIndex((x) => x.rozjizdkaId === r.id);
+  if (i < 0) return undefined;
+  while (i < retez.length && retez[i].stav === 'neplatny') i++;
+  return retez[i];
+}
+
 function poradiRozstrelu(s: Soutez, r: Rozjizdka, sh: Shoda): { ucastnici: string[]; vysl: Record<string, Pokus>; skupiny: string[][] } {
   const ucastnici = [...new Set(r.obsazeni.map((o) => o.jednotkaId))];
-  // Pokus může být neplatný a opakovaný v jiné rozjížďce stejné shody.
+  // Pokus může být neplatný a opakovaný v jiné rozjížďce stejné shody. Platí jen řetěz opakování
+  // od pokusu v této rozjížďce, nikdy pokus z pozdějšího rozstřelu stejné shody.
   const vysl: Record<string, Pokus> = {};
-  const rozjShody = new Set(s.rozjizdky.filter((y) => y.shodaId === sh.id && y.cislo >= r.cislo).map((y) => y.id));
   for (const id of ucastnici) {
-    const p = s.pokusy
-      .filter((x) => x.jednotkaId === id && x.stav === 'zverejneno' && rozjShody.has(x.rozjizdkaId))
-      .sort((a, b) => (b.zverejneno ?? 0) - (a.zverejneno ?? 0))[0];
-    if (!p) throw new ChybaPrikazu('Nejdřív zveřejněte výsledky všech v rozstřelu.');
+    const p = pokusVRozstrelu(s, r, sh, id);
+    if (!p || p.stav !== 'zverejneno') throw new ChybaPrikazu('Nejdřív zveřejněte výsledky všech v rozstřelu.');
     vysl[id] = p;
   }
   const skupiny: string[][] = [];

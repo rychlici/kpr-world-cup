@@ -1,5 +1,5 @@
 // Výsledek rozstřelu ze shody: pořadí v rozstřelu a co rozhodl (kam kdo jde, nebo místo).
-import { aktivniKola, konecnePoradi, nazevSkupiny, slozeniKola } from './poradi';
+import { aktivniKola, koloDruhu, konecnePoradi, nazevSkupiny, poradiKola, POSTUP_Z_ROZJIZDKY, primychPostupu, slotProKolo, slozeniKola } from './poradi';
 import type { Kolo, KontextShody, Shoda, Soutez } from './types';
 
 /** Jak dlouho obrazovka v režimu AUTOMATICKY ukazuje výsledek rozstřelu ze shody. */
@@ -30,6 +30,8 @@ function kamDal(s: Soutez, sh: Shoda, id: string): string | null {
   }
   const kola = aktivniKola(s);
   const i = kola.findIndex((k) => k.id === sh.koloId);
+  const kolo = kola[i];
+  if (kolo && kolo.stav !== 'uzavreno' && sh.kontext === 'postup') return kamDalPodleMista(s, kolo, id);
   let nejakeOk = false;
   for (const k of kola.slice(i + 1)) {
     if (k.stav === 'uzavreno') continue;
@@ -47,6 +49,31 @@ function kamDal(s: Soutez, sh: Shoda, id: string): string | null {
     if (sl.jednotky.includes(id)) return k.nazev;
   }
   return nejakeOk ? 'NEPOSTUPUJE' : null;
+}
+
+/** Kolo shody ještě běží: kam jednotka půjde podle svého místa v rozjížďce po rozhodnutí shody. */
+function kamDalPodleMista(s: Soutez, kolo: Kolo, id: string): string | null {
+  const { slot } = slotProKolo(s, kolo);
+  if (!slot) return null;
+  const pk = poradiKola(s, kolo);
+  const gi = pk.skupiny.findIndex((g) => g.radky.some((r) => r.jednotkaId === id));
+  if (gi < 0) return null;
+  const radek = pk.skupiny[gi].radky.find((r) => r.jednotkaId === id)!;
+  if (radek.sdilene) return null;
+  const x = slot(radek.pozice);
+  if (x === 'F') return 'FINÁLE';
+  if (x === 'S' || /^S\d$/.test(x)) return 'SEMIFINÁLE';
+  if (x === 'P' || /^P\d$/.test(x)) return 'ROZSTŘELY';
+  if (/^R\d$/.test(x)) return `ROZSTŘEL ${Number(x.slice(1)) + 1}`;
+  if (x === 'B5' || x === 'B6') {
+    const p = x === 'B5' ? POSTUP_Z_ROZJIZDKY : POSTUP_Z_ROZJIZDKY + 1;
+    const vBoji = kolo.skupiny.filter((g) => g.length > p).length;
+    if (vBoji <= 1) return 'ROZSTŘELY';
+    return `BOJ O ${primychPostupu(s) + 1 + (x === 'B5' ? 0 : 1)}. MÍSTO`;
+  }
+  const male = koloDruhu(s, 'male');
+  if ((kolo.druh === 'kval' || kolo.druh === 'kval2') && male) return 'MALÉ FINÁLE';
+  return 'NEPOSTUPUJE';
 }
 
 export function vysledekRozstrelu(s: Soutez, shodaId: string, krok: number): VysledekRozstrelu | null {
