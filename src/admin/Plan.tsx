@@ -626,7 +626,7 @@ function Nastaveni({ s }: { s: Soutez }) {
         <p class="pozn" style="margin:0;max-width:640px">
           Týká se jen soutěže s 13 a více týmy, kde jsou dvě semifinále.
           <b> Náhodný los:</b> postupující se do dvou semifinále rozlosují náhodně, bez ohledu na skóre.
-          <b> Podle pořadí (hadem):</b> nejlepší z kvalifikace se rozdělí rovnoměrně: 1. do prvního semifinále, 2. do druhého, 3. do druhého, 4. do prvního a tak dál. Silní se tak nepotkají hned v jednom semifinále.
+          <b> Podle pořadí (hadem):</b> nejlepší z kvalifikace (u 13 až 18 týmů nejdřív vítězové rozjížděk, pak druzí a tak dál) se rozdělí rovnoměrně: 1. do prvního semifinále, 2. do druhého, 3. do druhého, 4. do prvního a tak dál. Silní se tak nepotkají hned v jednom semifinále.
         </p>
       </div>
     </details>

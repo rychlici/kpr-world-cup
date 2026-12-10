@@ -234,7 +234,7 @@ function PripravaKola({ s, kolo, vybrany, onVyber }: { s: Soutez; kolo: Kolo; vy
     return (
       <div class="karta">
         <h2>Nasazení do rozstřelů</h2>
-        <p class="pozn">Přímo postupující se do rozstřelů rozdělí hadem podle procent z kvalifikace. Stejné procento mění rozdělení, rozhodněte proto pořadí.</p>
+        <p class="pozn">Přímo postupující se do rozstřelů nasadí nejdřív podle místa v rozjížďce, pak podle procent z kvalifikace, a rozdělí hadem. Stejné místo i procento mění rozdělení, rozhodněte proto pořadí.</p>
         {nasazeni.map((x) => (
           <KartaShody key={x.klic + x.jednotky.join()} s={s} o={x} vybrany={vybrany} onVyber={onVyber} />
         ))}

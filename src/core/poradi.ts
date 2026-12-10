@@ -163,6 +163,12 @@ const formatSouteze = (s: Soutez): Format => s.plan?.format ?? 'liga';
 /** Kolik jich v 19 až 24 postupuje z každé kvalifikační rozjížďky přímo. */
 export const POSTUP_Z_ROZJIZDKY = 4;
 
+/** Formáty, kde se z kvalifikace postupuje podle místa v rozjížďce (7 až 24 jednotek). */
+export const kvalPoRozjizdkachFormat = (f: Format): boolean => f === 'k12' || f === 'k24' || f === 'k24p';
+
+/** Kolik jich postupuje z každé kvalifikační rozjížďky: 7 až 12 první 3 do finále, jinak první 4. */
+export const postupZKvalRozjizdky = (f: Format): number => (f === 'k12' ? 3 : POSTUP_Z_ROZJIZDKY);
+
 /** Název skupiny (rozjížďky) v kole: ROZJÍŽĎKA 2, BOJ O 17. MÍSTO, ROZSTŘEL 1, SEMIFINÁLE 2. */
 export function nazevSkupiny(s: Soutez, kolo: Kolo, i: number): string {
   switch (kolo.druh) {
@@ -180,10 +186,10 @@ export function nazevSkupiny(s: Soutez, kolo: Kolo, i: number): string {
   }
 }
 
-/** Kvalifikační rozjížďky (skupiny) v pořadí po rozhodnutých shodách. Jen formát 19 až 24. */
+/** Kvalifikační rozjížďky (skupiny) v pořadí po rozhodnutých shodách. Jen formáty 7 až 24. */
 function kvalPoRozjizdkach(s: Soutez): string[][] | null {
-  const kval = koloDruhu(s, 'kval');
-  if (!kval || kval.stav !== 'uzavreno') return null;
+  const kval = kvalKontext(s);
+  if (!kval || kval.stav !== 'uzavreno' || !kvalPoRozjizdkachFormat(formatSouteze(s))) return null;
   return poradiKola(s, kval).skupiny.map((g) => [...g.radky].sort((a, b) => a.pozice - b.pozice).map((r) => r.jednotkaId));
 }
 
@@ -195,10 +201,37 @@ export function primychPostupu(s: Soutez): number {
   return skupiny.reduce((a, g) => a + Math.min(POSTUP_Z_ROZJIZDKY, g.length), 0);
 }
 
-/** Přímo postupující z kvalifikace (první 4 z každé rozjížďky). */
+/** Přímo postupující z kvalifikace (první 3 nebo 4 z každé rozjížďky). */
 export function primoPostupujici(s: Soutez): string[] | null {
   const g = kvalPoRozjizdkach(s);
-  return g ? g.flatMap((x) => x.slice(0, POSTUP_Z_ROZJIZDKY)) : null;
+  const n = postupZKvalRozjizdky(formatSouteze(s));
+  return g ? g.flatMap((x) => x.slice(0, n)) : null;
+}
+
+/** Místo jednotky v její kvalifikační rozjížďce (sdílené při nerozhodnuté shodě). */
+function mistoVKvalRozjizdce(s: Soutez): (id: string) => number {
+  const ctx = kvalKontext(s);
+  const m = new Map<string, number>();
+  if (ctx) for (const g of poradiKola(s, ctx).skupiny) for (const r of g.radky) m.set(r.jednotkaId, r.misto);
+  return (id) => m.get(id) ?? 99;
+}
+
+/**
+ * Seřadí jednotky nejdřív podle místa v kvalifikační rozjížďce, pak podle procent z kvalifikace.
+ * Shoda = stejné místo i stejné procento; rozhoduje ji lektor v daném kontextu.
+ */
+function seradPodleMistaVRozjizdce(s: Soutez, ids: string[], kontext: KontextShody, slot: (p: number) => string): VysledekRazeni | null {
+  const ctx = kvalKontext(s);
+  if (!ctx) return null;
+  const misto = mistoVKvalRozjizdce(s);
+  const procenta = (id: string) => kvalVysledek(s, id)?.hodnoty.celkem ?? null;
+  const polozky: Polozka[] = ids.map((id) => {
+    const m = misto(id);
+    const sk = procenta(id) ?? -1;
+    return { jednotkaId: id, skore: (100 - m) * 1000 + sk, klic: `misto:${m}|skore:${sk}` };
+  });
+  const r = seradSeShodami(polozky, s.shody, ctx.id, kontext, slot, true);
+  return { radky: r.radky.map((x) => ({ ...x, skore: procenta(x.jednotkaId) })), shody: r.shody };
 }
 
 /** Kdo hraje boje o postup: [5. místa ze všech rozjížděk, 6. místa], jen neprázdné. */
@@ -229,16 +262,11 @@ export function vitezoveBoju(s: Soutez): string[] | null {
   });
 }
 
-/** Nasazení přímo postupujících do rozstřelů podle procent z kvalifikace (napříč rozjížďkami). */
+/** Nasazení přímo postupujících do rozstřelů: nejdřív podle místa v rozjížďce, pak podle procent z kvalifikace. */
 export function poradiProNasazeni(s: Soutez): VysledekRazeni | null {
-  const kval = koloDruhu(s, 'kval');
   const ids = primoPostupujici(s);
-  if (!kval || !ids) return null;
-  const polozky: Polozka[] = ids.map((id) => {
-    const sk = kvalVysledek(s, id)?.hodnoty.celkem ?? -1;
-    return { jednotkaId: id, skore: sk, klic: `skore:${sk}` };
-  });
-  return seradSeShodami(polozky, s.shody, kval.id, 'nasazeni', (p) => `R${had(p, 3)}`, true);
+  if (!ids) return null;
+  return seradPodleMistaVRozjizdce(s, ids, 'nasazeni', (p) => `R${had(p, 3)}`);
 }
 
 // ---------- pořadí kola ----------
@@ -265,13 +293,12 @@ function slotProKolo(s: Soutez, kolo: Kolo): { slot: ((p: number) => string) | n
     case 'kval2': {
       const ctx = kvalKontext(s);
       if (!ctx || ctx.id !== kolo.id) return { slot: null, kontext: 'postup' };
-      if (f === 'k12') return { slot: (p) => (p < 6 ? 'F' : 'X'), kontext: 'postup' };
+      // 7 až 12: v každé rozjížďce první 3 do finále.
+      if (f === 'k12') return { slot: (p) => (p < 3 ? 'F' : 'X'), kontext: 'postup' };
       // 19 až 24: v každé rozjížďce první 4 postupují, 5. a 6. jdou do bojů o postup.
       if (f === 'k24p') return { slot: (p) => (p < POSTUP_Z_ROZJIZDKY ? 'P' : p === POSTUP_Z_ROZJIZDKY ? 'B5' : p === POSTUP_Z_ROZJIZDKY + 1 ? 'B6' : 'X'), kontext: 'postup' };
-      if (f === 'k24') {
-        const sfHad = s.nastaveni.semifinaleZpusob === 'had';
-        return { slot: (p) => (p < 12 ? (sfHad ? `S${had(p, 2)}` : 'S') : 'X'), kontext: 'postup' };
-      }
+      // 13 až 18: v každé rozjížďce první 4 do semifinále.
+      if (f === 'k24') return { slot: (p) => (p < POSTUP_Z_ROZJIZDKY ? 'S' : 'X'), kontext: 'postup' };
       return { slot: (p) => (p < 18 ? `R${had(p, 3)}` : 'X'), kontext: 'postup' };
     }
     case 'boj':
@@ -290,7 +317,9 @@ function slotProKolo(s: Soutez, kolo: Kolo): { slot: ((p: number) => string) | n
 export function poradiKola(s: Soutez, kolo: Kolo): PoradiKola {
   const { slot, kontext } = slotProKolo(s, kolo);
   const jeKvalKontext = (kolo.druh === 'kval' || kolo.druh === 'kval2') && kvalKontext(s)?.id === kolo.id && kolo.druh === 'kval2';
-  const skupinove = kolo.druh === 'rozstrel' || kolo.druh === 'semi' || kolo.druh === 'boj' || (kolo.druh === 'kval' && formatSouteze(s) === 'k24p' && kolo.skupiny.length > 0);
+  const skupinove =
+    kolo.druh === 'rozstrel' || kolo.druh === 'semi' || kolo.druh === 'boj' ||
+    ((kolo.druh === 'kval' || kolo.druh === 'kval2') && kvalPoRozjizdkachFormat(formatSouteze(s)) && kolo.skupiny.length > 0);
   const skupinyIds = skupinove ? kolo.skupiny : [kolo.jednotky];
   const skupiny: SkupinaPoradi[] = skupinyIds.map((ids, gi) => {
     const polozky: Polozka[] = [];
@@ -382,6 +411,8 @@ export function tabulkaLigy(s: Soutez): TabulkaLigy {
 // ---------- semifinále hadem podle kvalifikace (formát 25 až 48) ----------
 
 export function poradiProSemiHadem(s: Soutez, ids: string[]): VysledekRazeni | null {
+  // 13 až 18: nejdřív podle místa v kvalifikační rozjížďce, pak podle procent.
+  if (formatSouteze(s) === 'k24') return seradPodleMistaVRozjizdce(s, ids, 'semifinale', (p) => `S${had(p, 2)}`);
   const ctx = kvalKontext(s);
   if (!ctx) return null;
   const polozky: Polozka[] = ids.map((id) => {
@@ -413,6 +444,13 @@ export function otevreneShody(s: Soutez): OtevrenaShoda[] {
     if (r) out.push(...r.shody.filter((x) => x.relevantni));
   }
   const semi = koloDruhu(s, 'semi');
+  if (f === 'k24' && semi && semi.stav === 'planovano' && s.nastaveni.semifinaleZpusob === 'had') {
+    const ids = primoPostupujici(s);
+    if (ids) {
+      const r = poradiProSemiHadem(s, ids);
+      if (r) out.push(...r.shody.filter((x) => x.relevantni));
+    }
+  }
   if ((f === 'k48' || f === 'k24p') && semi && semi.stav === 'planovano' && s.nastaveni.semifinaleZpusob === 'had') {
     const roz = koloDruhu(s, 'rozstrel');
     if (roz && roz.stav === 'uzavreno') {
@@ -504,8 +542,11 @@ export function slozeniKola(s: Soutez, kolo: Kolo): Slozeni {
     }
     case 'semi': {
       let kandidati: string[];
-      if (f === 'k24') kandidati = kvalSerazene(s).slice(0, 12);
-      else {
+      if (f === 'k24') {
+        const z = primoPostupujici(s);
+        if (!z) return chybaSlozeni('Nejdřív uzavřete kvalifikaci.');
+        kandidati = z;
+      } else {
         const z = postupZRozstrelu(s);
         if (!z) return chybaSlozeni('Nejdřív uzavřete rozstřely.');
         kandidati = z;
@@ -520,14 +561,23 @@ export function slozeniKola(s: Soutez, kolo: Kolo): Slozeni {
       return { ok: true, chyba: null, jednotky: kandidati, skupiny: los.skupiny, potrebujeLos: false, kandidatiLosu: kandidati };
     }
     case 'male': {
-      const ser = kvalSerazene(s);
-      const ven = ser.slice(6);
+      // Kdo nepostoupil do finále: 4. místa z rozjížděk, pak 5., pak 6.
+      const g = kvalPoRozjizdkach(s);
+      if (!g) return chybaSlozeni('Nejdřív uzavřete kvalifikaci.');
+      const n = postupZKvalRozjizdky(f);
+      const ven: string[] = [];
+      for (let p = n; p < 6; p++) for (const x of g) if (x[p]) ven.push(x[p]);
       return { ok: true, chyba: null, jednotky: ven, skupiny: [ven], potrebujeLos: false, kandidatiLosu: [] };
     }
     case 'finale': {
       let fin: string[];
-      if (f === 'k12') fin = kvalSerazene(s).slice(0, 6);
-      else {
+      if (f === 'k12') {
+        // Figurína 1 vítěz rozjížďky 1, 2 vítěz rozjížďky 2, 3 a 4 druzí, 5 a 6 třetí.
+        const g = kvalPoRozjizdkach(s);
+        if (!g) return chybaSlozeni('Nejdřív uzavřete kvalifikaci.');
+        fin = [];
+        for (let p = 0; p < postupZKvalRozjizdky(f); p++) for (const x of g) if (x[p]) fin.push(x[p]);
+      } else {
         const semi = koloDruhu(s, 'semi');
         if (!semi) return chybaSlozeni('Chybí semifinále.');
         const pk = poradiKola(s, semi);
@@ -581,18 +631,26 @@ export interface RadekKonecny {
   body: number | null;
 }
 
-function sdilenePoradi(s: Soutez, ids: string[], skore: (id: string) => number | null): { id: string; misto: number; skore: number | null }[] {
-  const s2 = ids.map((id) => ({ id, skore: skore(id) }));
-  s2.sort((a, b) => (b.skore ?? -1) - (a.skore ?? -1));
-  const out: { id: string; misto: number; skore: number | null }[] = [];
-  s2.forEach((x, i) => {
-    const misto = i > 0 && s2[i - 1].skore === x.skore ? out[i - 1].misto : i + 1;
-    out.push({ id: x.id, misto, skore: x.skore });
-  });
-  void s;
-  return out;
+/** Postupující z uzavřeného kola podle slotů (bez bojů o postup). */
+function postupujiciZKola(s: Soutez, kolo: Kolo): string[] {
+  const { slot } = slotProKolo(s, kolo);
+  if (!slot) return [];
+  return poradiKola(s, kolo).skupiny.flatMap((g) =>
+    g.radky
+      .filter((r) => {
+        const x = slot(r.pozice);
+        return x !== 'X' && !x.startsWith('B');
+      })
+      .map((r) => r.jednotkaId),
+  );
 }
 
+/**
+ * Celkové (průběžné i konečné) pořadí jako v turnaji:
+ * kdo postoupil dál, je vždy nad tím, kdo vypadl dřív; kdo vypadl ve stejném kole, řadí se nejdřív
+ * podle místa ve své rozjížďce, pak podle procent z toho kola. Výsledky kola se započítají až po jeho
+ * uzavření, finále hned. Procenta z různých kol se nikdy neporovnávají.
+ */
 export function konecnePoradi(s: Soutez): RadekKonecny[] {
   const f = formatSouteze(s);
   if (f === 'liga') {
@@ -602,52 +660,83 @@ export function konecnePoradi(s: Soutez): RadekKonecny[] {
   const out: RadekKonecny[] = [];
   const umisteni = new Set<string>();
   let offset = 0;
-  const pridejVrstvu = (ids: string[], faze: string, skore: (id: string) => number | null) => {
-    const zbyle = ids.filter((id) => !umisteni.has(id));
-    for (const x of sdilenePoradi(s, zbyle, skore)) {
-      out.push({ misto: offset + x.misto, jednotkaId: x.id, faze, skore: x.skore, body: null });
+  type Klic = { misto: (id: string) => number; skore: (id: string) => number | null };
+  const pridejVrstvu = (ids: string[], faze: string, k: Klic) => {
+    const zbyle = ids.filter((id) => !umisteni.has(id)).map((id) => ({ id, m: k.misto(id), sk: k.skore(id) }));
+    zbyle.sort((a, b) => a.m - b.m || (b.sk ?? -1) - (a.sk ?? -1));
+    zbyle.forEach((x, i) => {
+      const pred = zbyle[i - 1];
+      const misto = pred && pred.m === x.m && pred.sk === x.sk ? out[out.length - 1].misto : offset + i + 1;
+      out.push({ misto, jednotkaId: x.id, faze, skore: x.sk, body: null });
       umisteni.add(x.id);
-    }
+    });
     offset += zbyle.length;
   };
-  const fin = koloDruhu(s, 'finale');
-  if (fin && fin.stav !== 'planovano') {
-    const pk = poradiKola(s, fin);
-    const radky = [...pk.skupiny[0].radky].sort((a, b) => a.pozice - b.pozice);
-    for (const r of radky) {
-      out.push({ misto: r.misto, jednotkaId: r.jednotkaId, faze: 'FINÁLE', skore: r.skore, body: null });
-      umisteni.add(r.jednotkaId);
-    }
-    for (const id of pk.skupiny[0].bezVysledku) {
-      out.push({ misto: radky.length + 1, jednotkaId: id, faze: 'FINÁLE', skore: null, body: null });
-      umisteni.add(id);
-    }
-    offset = fin.jednotky.length;
-  }
-  const male = koloDruhu(s, 'male');
-  if (male && male.stav !== 'planovano') {
-    pridejVrstvu(male.jednotky, 'MALÉ FINÁLE', (id) => vysledekVKole(s, male.id, id)?.hodnoty.celkem ?? null);
-  }
-  const semi = koloDruhu(s, 'semi');
-  if (semi && semi.stav !== 'planovano') {
-    pridejVrstvu(semi.jednotky, 'SEMIFINÁLE', (id) => vysledekVKole(s, semi.id, id)?.hodnoty.celkem ?? null);
-  }
-  const roz = koloDruhu(s, 'rozstrel');
-  if (roz && roz.stav !== 'planovano') {
-    pridejVrstvu(roz.jednotky, 'ROZSTŘEL', (id) => vysledekVKole(s, roz.id, id)?.hodnoty.celkem ?? null);
-  }
+  const vKole = (kolo: Kolo): Klic => {
+    const m = new Map<string, { misto: number; skore: number | null }>();
+    for (const g of poradiKola(s, kolo).skupiny) for (const r of g.radky) m.set(r.jednotkaId, { misto: r.misto, skore: r.skore });
+    return { misto: (id) => m.get(id)?.misto ?? 99, skore: (id) => m.get(id)?.skore ?? null };
+  };
+  const nazevEtapy = (kolo: Kolo): string =>
+    kolo.druh === 'finale' ? 'FINÁLE' : kolo.druh === 'semi' ? 'SEMIFINÁLE' : kolo.druh === 'rozstrel' ? 'ROZSTŘEL' : 'KVALIFIKACE';
+
+  const K = kvalKontext(s);
   const boj = koloDruhu(s, 'boj');
-  if (boj && boj.stav !== 'planovano') {
-    // Před rozstřely: přímo postupující z kvalifikace jsou nad boji a vítěz boje o 17. (18.) místo je na 17. (18.) místě,
-    // bez ohledu na procenta z CPR Game. Po začátku rozstřelů jsou už všichni zařazení výš a tady se přeskočí.
-    pridejVrstvu(primoPostupujici(s) ?? [], 'KVALIFIKACE', (id) => kvalVysledek(s, id)?.hodnoty.celkem ?? null);
-    (vitezoveBoju(s) ?? []).forEach((id, i) => pridejVrstvu([id], nazevSkupiny(s, boj, i), (x) => vysledekVKole(s, boj.id, x)?.hodnoty.celkem ?? null));
-    boj.skupiny.forEach((g, i) => pridejVrstvu(g, nazevSkupiny(s, boj, i), (id) => vysledekVKole(s, boj.id, id)?.hodnoty.celkem ?? null));
+  const male = koloDruhu(s, 'male');
+  const etapy = [K, koloDruhu(s, 'rozstrel'), koloDruhu(s, 'semi'), koloDruhu(s, 'finale')].filter((k): k is Kolo => !!k);
+
+  for (let i = etapy.length - 1; i >= 0; i--) {
+    const k = etapy[i];
+    if (k.druh === 'finale' && k.stav !== 'planovano') {
+      // Finále se ukazuje hned, i během kola.
+      const pk = poradiKola(s, k);
+      const radky = [...pk.skupiny[0].radky].sort((a, b) => a.pozice - b.pozice);
+      for (const r of radky) {
+        out.push({ misto: r.misto, jednotkaId: r.jednotkaId, faze: 'FINÁLE', skore: r.skore, body: null });
+        umisteni.add(r.jednotkaId);
+      }
+      for (const id of pk.skupiny[0].bezVysledku) {
+        out.push({ misto: radky.length + 1, jednotkaId: id, faze: 'FINÁLE', skore: null, body: null });
+        umisteni.add(id);
+      }
+      offset = k.jednotky.length;
+      continue;
+    }
+    if (i === 0) {
+      // Boje o postup (19 až 24): vítězové jsou už výš, poražení podle místa v boji, nejdřív boj o 17. místo.
+      if (boj && boj.stav === 'uzavreno') boj.skupiny.forEach((g, gi) => pridejVrstvu(g, nazevSkupiny(s, boj, gi), vKole(boj)));
+      // Malé finále (7 až 12): místa za finále podle malého finále.
+      if (male && male.stav === 'uzavreno') pridejVrstvu(male.jednotky, 'MALÉ FINÁLE', vKole(male));
+      if (k.stav === 'uzavreno') pridejVrstvu(s.jednotky.map((j) => j.id), 'KVALIFIKACE', vKole(k));
+      else {
+        // Kvalifikace běží: průběžně podle místa v rozjížďce (u jedné skupiny podle procent).
+        const v = k.stav === 'planovano' ? null : vKole(k);
+        pridejVrstvu(s.jednotky.map((j) => j.id), 'KVALIFIKACE', {
+          misto: (id) => v?.misto(id) ?? 99,
+          skore: (id) => kvalVysledek(s, id)?.hodnoty.celkem ?? null,
+        });
+      }
+      continue;
+    }
+    const pred = etapy[i - 1];
+    if (k.stav === 'uzavreno') {
+      pridejVrstvu(k.jednotky, nazevEtapy(k), vKole(k));
+      continue;
+    }
+    if (pred.stav !== 'uzavreno') continue; // kdo jde do kola, ještě není jasné
+    if (f === 'k24p' && k.druh === 'rozstrel') {
+      // Před koncem rozstřelů: přímo postupující, pak vítěz boje o 17. a o 18. místo, bez ohledu na procenta.
+      pridejVrstvu(primoPostupujici(s) ?? [], 'KVALIFIKACE', vKole(pred));
+      const vitezove = vitezoveBoju(s) ?? [];
+      vitezove.forEach((id, gi) => {
+        const vBoji = boj && boj.stav === 'uzavreno' && boj.jednotky.includes(id);
+        pridejVrstvu([id], vBoji ? nazevSkupiny(s, boj!, boj!.skupiny.findIndex((g) => g.includes(id))) : `BOJ O ${primychPostupu(s) + 1 + gi}. MÍSTO`, vBoji ? vKole(boj!) : vKole(pred));
+      });
+      continue;
+    }
+    // Kolo ještě není uzavřené: jeho účastníci podle předchozího kola.
+    const ucastnici = k.stav !== 'planovano' ? k.jednotky : postupujiciZKola(s, pred);
+    pridejVrstvu(ucastnici, nazevEtapy(pred), vKole(pred));
   }
-  pridejVrstvu(
-    s.jednotky.map((j) => j.id),
-    'KVALIFIKACE',
-    (id) => kvalVysledek(s, id)?.hodnoty.celkem ?? null,
-  );
   return out;
 }

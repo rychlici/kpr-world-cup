@@ -7,7 +7,6 @@ import {
   aktivniKola,
   coBlokujeUzavreni,
   had,
-  kvalSerazene,
   koloDruhu,
   losSedi,
   najdiRozhodnuti,
@@ -393,14 +392,10 @@ export function losujSemifinale(s: Soutez, ctx: Ctx, koloId: string): Vysledek {
     const m = zamichej(sl.kandidatiLosu, ctx.nahoda ?? nahodneCislo);
     skupiny = [m.slice(0, 6), m.slice(6)];
   } else {
-    let serazene: string[];
-    if (s.plan?.format === 'k24') serazene = kvalSerazene(s).slice(0, 12);
-    else {
-      const r = poradiProSemiHadem(s, sl.kandidatiLosu);
-      if (!r) throw new ChybaPrikazu('Chybí kvalifikace.');
-      if (r.shody.some((x) => x.relevantni)) throw new ChybaPrikazu('Nejdřív rozhodněte shody v kvalifikaci, které mění rozdělení.');
-      serazene = [...r.radky].sort((a, b) => a.pozice - b.pozice).map((x) => x.jednotkaId);
-    }
+    const r = poradiProSemiHadem(s, sl.kandidatiLosu);
+    if (!r) throw new ChybaPrikazu('Chybí kvalifikace.');
+    if (r.shody.some((x) => x.relevantni)) throw new ChybaPrikazu('Nejdřív rozhodněte shody v kvalifikaci, které mění rozdělení.');
+    const serazene = [...r.radky].sort((a, b) => a.pozice - b.pozice).map((x) => x.jednotkaId);
     skupiny = [[], []];
     serazene.forEach((id, p) => skupiny[had(p, 2)].push(id));
   }

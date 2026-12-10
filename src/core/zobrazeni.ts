@@ -71,7 +71,8 @@ export function hranicePostupu(s: Soutez, k: Kolo): number | null {
   if (k.druh === 'kval' && f === 'k24p') return 4;
   if (k.druh === 'semi') return 3;
   if ((k.druh === 'kval' || k.druh === 'kval2') && !(k.druh === 'kval' && aktivniKola(s).some((x) => x.druh === 'kval2'))) {
-    return f === 'k12' ? 6 : f === 'k24' ? 12 : 18;
+    // 7 až 12: první 3 z každé rozjížďky, 13 až 18: první 4 z každé rozjížďky, 25 až 48: 18 nejlepších celkem.
+    return f === 'k12' ? 3 : f === 'k24' ? 4 : 18;
   }
   return null;
 }
