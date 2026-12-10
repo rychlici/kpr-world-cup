@@ -296,9 +296,13 @@ function slotProKolo(s: Soutez, kolo: Kolo): { slot: ((p: number) => string) | n
       // 7 až 12: v každé rozjížďce první 3 do finále.
       if (f === 'k12') return { slot: (p) => (p < 3 ? 'F' : 'X'), kontext: 'postup' };
       // 19 až 24: v každé rozjížďce první 4 postupují, 5. a 6. jdou do bojů o postup.
-      if (f === 'k24p') return { slot: (p) => (p < POSTUP_Z_ROZJIZDKY ? 'P' : p === POSTUP_Z_ROZJIZDKY ? 'B5' : p === POSTUP_Z_ROZJIZDKY + 1 ? 'B6' : 'X'), kontext: 'postup' };
-      // 13 až 18: v každé rozjížďce první 4 do semifinále.
-      if (f === 'k24') return { slot: (p) => (p < POSTUP_Z_ROZJIZDKY ? 'S' : 'X'), kontext: 'postup' };
+      // Místo v rozjížďce rozhoduje i o nasazení do rozstřelů, proto se řeší každá shoda mezi 1. až 4. místem.
+      if (f === 'k24p') return { slot: (p) => (p < POSTUP_Z_ROZJIZDKY ? `P${p}` : p === POSTUP_Z_ROZJIZDKY ? 'B5' : p === POSTUP_Z_ROZJIZDKY + 1 ? 'B6' : 'X'), kontext: 'postup' };
+      // 13 až 18: v každé rozjížďce první 4 do semifinále. Při rozdělení hadem rozhoduje i místo v rozjížďce.
+      if (f === 'k24') {
+        const had = s.nastaveni.semifinaleZpusob === 'had';
+        return { slot: (p) => (p < POSTUP_Z_ROZJIZDKY ? (had ? `S${p}` : 'S') : 'X'), kontext: 'postup' };
+      }
       return { slot: (p) => (p < 18 ? `R${had(p, 3)}` : 'X'), kontext: 'postup' };
     }
     case 'boj':
@@ -703,17 +707,19 @@ export function konecnePoradi(s: Soutez): RadekKonecny[] {
       continue;
     }
     if (i === 0) {
+      // Druhý pokus se počítá až po uzavření, do té doby platí první kvalifikace.
+      const kv = k.druh === 'kval2' && k.stav !== 'uzavreno' ? koloDruhu(s, 'kval') ?? k : k;
       // Boje o postup (19 až 24): vítězové jsou už výš, poražení podle místa v boji, nejdřív boj o 17. místo.
       if (boj && boj.stav === 'uzavreno') boj.skupiny.forEach((g, gi) => pridejVrstvu(g, nazevSkupiny(s, boj, gi), vKole(boj)));
       // Malé finále (7 až 12): místa za finále podle malého finále.
       if (male && male.stav === 'uzavreno') pridejVrstvu(male.jednotky, 'MALÉ FINÁLE', vKole(male));
-      if (k.stav === 'uzavreno') pridejVrstvu(s.jednotky.map((j) => j.id), 'KVALIFIKACE', vKole(k));
+      if (kv.stav === 'uzavreno') pridejVrstvu(s.jednotky.map((j) => j.id), 'KVALIFIKACE', vKole(kv));
       else {
         // Kvalifikace běží: průběžně podle místa v rozjížďce (u jedné skupiny podle procent).
-        const v = k.stav === 'planovano' ? null : vKole(k);
+        const v = kv.stav === 'planovano' ? null : vKole(kv);
         pridejVrstvu(s.jednotky.map((j) => j.id), 'KVALIFIKACE', {
           misto: (id) => v?.misto(id) ?? 99,
-          skore: (id) => kvalVysledek(s, id)?.hodnoty.celkem ?? null,
+          skore: (id) => (kv.druh === 'kval' ? vysledekVKole(s, kv.id, id) : kvalVysledek(s, id))?.hodnoty.celkem ?? null,
         });
       }
       continue;

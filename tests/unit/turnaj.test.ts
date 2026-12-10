@@ -1,7 +1,7 @@
 // Turnajová logika: postup podle místa v rozjížďce (7 až 24 jednotek) a turnajové celkové pořadí.
 import { describe, expect, it } from 'vitest';
 import * as P from '../../src/core/prikazy';
-import { konecnePoradi, poradiKola, postupZRozstrelu, slozeniKola, type RadekKonecny } from '../../src/core/poradi';
+import { coBlokujeUzavreni, konecnePoradi, otevreneShody, poradiKola, postupZRozstrelu, slozeniKola, type RadekKonecny } from '../../src/core/poradi';
 import type { Kolo } from '../../src/core/types';
 import { cislo, hodnoty, idCisla, koloDruhu, novaSim, rozhodniShody, spust, type FunkceSkore, type Sim } from './pomocnik';
 
@@ -278,5 +278,70 @@ describe('25 až 48 týmů zůstává podle procent', () => {
     radiTurnajove(sim, 'semi', kon.slice(6, 12));
     radiTurnajove(sim, 'rozstrel', kon.slice(12, 18));
     expect(idCisla(sim.s, 1)).toBeTruthy();
+  });
+});
+
+describe('Opravy po auditu', () => {
+  it('druhý pokus kvalifikace: do jeho uzavření platí 1. kvalifikace (místo v rozjížďce, pak procenta)', () => {
+    const sim = novaSim(0, 'tymy', 120, { velikosti: [3, ...Array(11).fill(2)], male: false, kval2: true });
+    // Rozjížďka 1 (1 až 6) silná, rozjížďka 2 (7 až 12) slabá.
+    const sk: FunkceSkore = (id, _k, sim) => {
+      const c = cislo(sim.s, id);
+      return hodnoty(c <= 6 ? 96 - c : 60 - c);
+    };
+    const poKval = [1, 7, 2, 8, 3, 9, 4, 10, 5, 11, 6, 12];
+    // Během 1. kvalifikace i po jejím uzavření podle místa v rozjížďce.
+    const k1 = kolo(sim, 'kval');
+    priprav(sim, k1);
+    hrajRozjizdku(sim, k1, 0, sk);
+    hrajRozjizdku(sim, k1, 1, sk);
+    expect(cisla(sim, zakladniKontrola(sim), 0, 12)).toEqual(poKval);
+    dohraj(sim, 'kval', sk, 2);
+    expect(kolo(sim, 'kval').stav).toBe('uzavreno');
+    expect(cisla(sim, zakladniKontrola(sim), 0, 12)).toEqual(poKval);
+    // 2. pokus běží: jeho výsledky se do uzavření nepočítají.
+    const k2 = kolo(sim, 'kval2');
+    priprav(sim, k2);
+    hrajRozjizdku(sim, k2, 1, (id, k, sim) => (cislo(sim.s, id) === 12 ? hodnoty(99) : sk(id, k, sim)));
+    expect(cisla(sim, zakladniKontrola(sim), 0, 12)).toEqual(poKval);
+    // Po uzavření platí lepší z obou pokusů: 12 vyhraje rozjížďku 2 s 99 %, oba vítězové rozjížděk nahoře.
+    hrajRozjizdku(sim, kolo(sim, 'kval2'), 0, sk);
+    rozhodniShody(sim, (x) => x);
+    spust(sim, (s, c) => P.uzavriKolo(s, c, k2.id));
+    const kon = zakladniKontrola(sim);
+    expect(cisla(sim, kon, 0, 2)).toEqual([12, 1]);
+  });
+
+  it('19 až 24 týmů: shoda 1. a 2. místa v rozjížďce se rozhoduje, protože mění nasazení do rozstřelů', () => {
+    const sim = novaSim(99, 'tymy', 120);
+    const sk: FunkceSkore = (id, _k, sim) => {
+      const c = cislo(sim.s, id);
+      return hodnoty(c === 1 || c === 2 ? 90 : 20 + c);
+    };
+    const k = kolo(sim, 'kval');
+    priprav(sim, k);
+    for (let i = 0; i < 4; i++) hrajRozjizdku(sim, k, i, sk);
+    expect(coBlokujeUzavreni(sim.s, kolo(sim, 'kval'))).not.toEqual([]);
+    const sh = otevreneShody(sim.s);
+    expect(sh.map((x) => new Set(x.jednotky.map((id) => cislo(sim.s, id))))).toEqual([new Set([1, 2])]);
+    spust(sim, (s, c) => P.rozhodniShodu(s, c, sh[0], [idCisla(s, 2), idCisla(s, 1)], 'hloubka', ''));
+    const m = new Map(poradiKola(sim.s, kolo(sim, 'kval')).skupiny[0].radky.map((r) => [cislo(sim.s, r.jednotkaId), r.misto]));
+    expect([m.get(2), m.get(1)]).toEqual([1, 2]);
+    expect(coBlokujeUzavreni(sim.s, kolo(sim, 'kval'))).toEqual([]);
+  });
+
+  it('13 až 18 týmů: shoda uvnitř prvních 4 se rozhoduje jen při rozdělení do semifinále hadem', () => {
+    const sk: FunkceSkore = (id, _k, sim) => {
+      const c = cislo(sim.s, id);
+      return hodnoty(c === 1 || c === 2 ? 90 : 20 + c);
+    };
+    for (const zpusob of ['los', 'had'] as const) {
+      const sim = novaSim(0, 'tymy', 120, { velikosti: Array(15).fill(4) });
+      if (zpusob === 'had') spust(sim, (s, c) => P.zmenNastaveni(s, c, { semifinaleZpusob: 'had' }));
+      const k = kolo(sim, 'kval');
+      priprav(sim, k);
+      for (let i = 0; i < 3; i++) hrajRozjizdku(sim, k, i, sk);
+      expect(otevreneShody(sim.s).length).toBe(zpusob === 'had' ? 1 : 0);
+    }
   });
 });

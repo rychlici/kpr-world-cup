@@ -142,8 +142,8 @@ Celé zapojení jednou vyzkoušejte se **Zkušební soutěží**. U varianty 1 z
 | Počet týmů nebo jednotlivců | Formát |
 |---|---|
 | 2 až 6 | Liga: všichni v každém kole, body za umístění |
-| 7 až 12 | Kvalifikace a finále (případně malé finále) |
-| 13 až 18 | Kvalifikace, 2 semifinále, finále |
+| 7 až 12 | Kvalifikace ve 2 rozjížďkách, z každé první 3 do finále (případně malé finále) |
+| 13 až 18 | Kvalifikace ve 3 rozjížďkách, z každé první 4 do 2 semifinále, finále |
 | 19 až 24 | Kvalifikace, boje o postup, 3 rozstřely, 2 semifinále, finále |
 | 25 až 48 | Kvalifikace, 3 rozstřely, 2 semifinále, finále |
 
@@ -154,11 +154,13 @@ Kvalifikace je vždy v režimu **Trénink**, všechna další kola v režimu **C
 1. **Kvalifikace** (Trénink): 4 rozjížďky. Z každé postupují první 4, tedy 16.
 2. **Boj o 17. místo** (CPR Game, figuríny 1 až 4): týmy z 5. míst všech rozjížděk. Vítěz postupuje.
 3. **Boj o 18. místo** (CPR Game, figuríny 1 až 4): týmy z 6. míst. Vítěz postupuje.
-4. **3 rozstřely** po 6: 16 přímo postupujících se seřadí podle procent z kvalifikace, vítěz boje o 17. místo je 17., o 18. místo 18. Do rozstřelů se rozdělí hadem (1. do rozstřelu 1, 2. do 2, 3. do 3, 4. do 3, 5. do 2, 6. do 1 a tak dál). Z každého rozstřelu postupují první 4.
+4. **3 rozstřely** po 6: 16 přímo postupujících se seřadí podle místa v rozjížďce, pak podle procent z kvalifikace, vítěz boje o 17. místo je 17., o 18. místo 18. Do rozstřelů se rozdělí hadem (1. do rozstřelu 1, 2. do 2, 3. do 3, 4. do 3, 5. do 2, 6. do 1 a tak dál). Z každého rozstřelu postupují první 4.
 5. **2 semifinále** po 6 (los nebo had), z každého první 3.
 6. **Finále** 6 týmů.
 
-Shodu na hranici postupu (4. a 5. místo, 5. a 6. místo v rozjížďce) nebo shodu, která mění rozdělení do rozstřelů, rozhoduje lektor.
+Shodu na hranici postupu (4. a 5. místo, 5. a 6. místo v rozjížďce), shodu mezi 1. až 4. místem v rozjížďce (mění nasazení) nebo shodu, která mění rozdělení do rozstřelů, rozhoduje lektor.
+
+Celkové pořadí je turnajové: kdo došel dál, je výš. Kdo vypadl ve stejném kole, řadí se podle místa v rozjížďce, pak podle procent. Výsledky kola se započítají po jeho uzavření, finále hned. Poražení z boje o 17. místo jsou na 19. až 21. místě, z boje o 18. místo na 22. až 24. Jen u 25 až 48 týmů se kvalifikace počítá ze všech rozjížděk dohromady podle procent.
 
 Tým má nejméně 4 lidi. Při méně než 8 lidech aplikace doporučí jednotlivce. Jednotlivců může být nejvýš 48.
 

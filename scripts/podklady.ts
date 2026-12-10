@@ -174,6 +174,8 @@ function pravidla(): string {
   const css = `
   .param .hod { font-family:Saira; font-weight:800; font-size:15pt; line-height:1.1; margin:.6mm 0 .8mm; }
   .param h3 { font-size:8pt; color:#4a5470; }
+  table.tab.prubeh td { font-size:8.4pt; line-height:1.25; padding:.9mm 2mm; vertical-align:top; height:auto; }
+  table.tab.prubeh td:first-child { font-family:Saira; font-weight:800; white-space:nowrap; }
   .tok { display:flex; align-items:stretch; gap:1.6mm; }
   .tok .box { flex:1; padding:2.6mm 2.8mm; }
   .tok .box h3 { font-size:9pt; }
@@ -184,7 +186,7 @@ function pravidla(): string {
   .figs .cip small { font-size:6.8pt; letter-spacing:.06em; }
   .shoda .box { padding:2mm 2.4mm; font-size:8.6pt; line-height:1.25; display:flex; gap:1.6mm; align-items:baseline; }
   .shoda .box b { font-family:Saira; font-size:11pt; }
-  .sekce { margin:3.4mm 0 1.8mm; }
+  .sekce { margin:2.8mm 0 1.6mm; }
   .param .box { padding:2.4mm 3mm; font-size:9pt; }
   .dole { position:absolute; left:0; right:0; bottom:0; background:var(--modra); color:#fff; padding:5mm 12mm; display:flex; justify-content:space-between; font-family:Saira; font-weight:800; font-size:10.5pt; letter-spacing:.04em; }
   .dole span:last-child { color:var(--limetka); }`;
@@ -198,31 +200,31 @@ function pravidla(): string {
       <div class="box horni"><h3>Poloha rukou</h3><div class="hod">Střed hrudníku</div>Dolní polovina hrudní kosti.</div>
     </div>
     ${sekce(2, 'Jak soutěž probíhá')}
-    <div class="tok">
-      <div class="box tmavy"><h3>Kvalifikace</h3><p>Hrají všichni. Na obrazovce vidíte z QCPR, jak si vedete. Z každé rozjížďky jdou dál první 4.</p></div><span class="sip">›</span>
-      <div class="box tmavy"><h3>Boje o postup</h3><p>Týmy z 5. a 6. míst bojují o poslední dvě místa v rozstřelech.</p></div><span class="sip">›</span>
-      <div class="box tmavy"><h3>Rozstřely</h3><p>Tři rozstřely, z každého jdou dál první 4.</p></div><span class="sip">›</span>
-      <div class="box tmavy"><h3>Semifinále</h3><p>Dvě semifinále, z každého jdou dál první 3.</p></div><span class="sip">›</span>
-      <div class="box limetka"><h3>Finále</h3><p>Šest nejlepších soutěží o konečné pořadí.</p></div>
-    </div>
-    <p style="margin-top:2.5mm">Takhle vypadá soutěž pro 19 až 24 týmů. Při jiném počtu týmů se kola liší. Kdo jde dál, kdy nastupuje a jak dlouho pokus trvá, ukazuje obrazovka. Pokus odstartuje lektor.</p>
+    <p>Soutěží se v rozjížďkách po nejvýš šesti týmech. Kvalifikace se hraje v QCPR v režimu Trénink, další kola v režimu CPR Game. Kola záleží na počtu týmů:</p>
+    <table class="tab prubeh" style="margin-top:1.5mm"><thead><tr><th style="width:19mm">Týmů</th><th>Průběh soutěže</th></tr></thead><tbody>
+      <tr><td>2 až 6</td><td><b>Liga.</b> Všichni hrají v každém kole a sbírají body za umístění. Poslední kolo je finále.</td></tr>
+      <tr><td>7 až 12</td><td><b>Kvalifikace</b> ve 2 rozjížďkách, z každé jdou první 3 do <b>finále</b>. Ostatní mohou hrát malé finále.</td></tr>
+      <tr><td>13 až 18</td><td><b>Kvalifikace</b> ve 3 rozjížďkách, z každé jdou první 4 do 2 <b>semifinále</b>, z každého semifinále první 3 do <b>finále</b>.</td></tr>
+      <tr><td>19 až 24</td><td><b>Kvalifikace</b> ve 4 rozjížďkách, z každé jdou první 4 přímo do <b>rozstřelů</b>. Pátí a šestí hrají <b>boje o postup</b> o poslední dvě místa. Ze 3 rozstřelů jdou první 4 do 2 <b>semifinále</b>, ze semifinále první 3 do <b>finále</b>.</td></tr>
+      <tr><td>25 až 48</td><td><b>Kvalifikace</b>, 18 nejlepších podle procent jde do 3 <b>rozstřelů</b>. Z každého rozstřelu jdou první 4 do 2 <b>semifinále</b>, z každého semifinále první 3 do <b>finále</b>.</td></tr>
+    </tbody></table>
     ${sekce(3, 'Šest figurín, šest barev')}
     <p>Každá figurína má číslo a barvu. Stejné barvy vidíte na obrazovce i v aplikaci QCPR.</p>
     <div class="figs" style="margin-top:2.5mm">${FIGURINY.map((f) => `<div class="cip" style="background:${f.barva}">${f.cislo}<small>${f.nazev}</small></div>`).join('')}</div>
     ${sekce(4, 'Kdo vyhrává a co při shodě')}
-    <p>Rozhoduje celkové skóre v procentech z aplikace QCPR. Při stejném skóre lektor porovná podrobné hodnoty z QCPR v tomto pořadí:</p>
+    <p>V rozjížďce rozhoduje celkové skóre v procentech z aplikace QCPR. V celkovém pořadí je výš, kdo došel dál. Kdo vypadne ve stejném kole, řadí se podle místa ve své rozjížďce a pak podle procent. Při stejném skóre lektor porovná podrobné hodnoty z QCPR v tomto pořadí:</p>
     <div class="mrizka m5 shoda" style="margin-top:2mm">
       <div class="box"><b>1.</b>správná hloubka</div><div class="box"><b>2.</b>úplné uvolnění</div><div class="box"><b>3.</b>správná frekvence</div><div class="box"><b>4.</b>správná poloha rukou</div>
       <div class="box limetka"><b>5.</b>rozstřel 1 minuta, jeden člověk bez střídání</div>
     </div>
-    <p style="margin-top:2mm">Po rozstřelu aplikace v administraci i na obrazovce ukáže, jak dopadl a kam kdo jde. Skončí znovu shodou? Rozhodněte podle hodnot z rozstřelu, jinak další rozstřel.</p>
+    <p style="margin-top:2mm">Výsledek rozstřelu ukáže obrazovka. Skončí znovu shodou? Rozhodnou hodnoty z rozstřelu, jinak další rozstřel.</p>
     ${sekce(5, 'Co si pohlídat')}
     <div class="mrizka m2" style="gap:0 8mm"><ul class="odr">
       <li>Pamatujte si číslo a název svého týmu. Kartu týmu mějte u sebe.</li>
       <li>Střídejte se rychle, každá pauza snižuje skóre.</li>
       <li>Když vás bolí záda nebo kolena, řekněte to lektorovi.</li>
     </ul><ul class="odr">
-      <li>Sledujte obrazovku, nástup hlásí lektor.</li>
+      <li>Sledujte obrazovku. Ukazuje, kdo jde dál a kdy nastupuje. Pokus odstartuje lektor.</li>
       <li>Fandit ostatním je povolené i vítané.</li>
     </ul></div>
   </div><div class="dole"><span>NEŠKOLÍME, PŘIPRAVUJEME NA REÁLNÉ SITUACE</span><span>rychlici.cz</span></div></section>`;
@@ -336,15 +338,16 @@ function provozni(): string {
     <p>Pro dotazy účastníků. Formát volí aplikace podle počtu týmů:</p>
     <table class="tab mini" style="margin-top:2mm"><thead><tr><th style="width:22mm">Týmů</th><th>Formát</th></tr></thead><tbody>
       <tr><td>2 až 6</td><td><b>Liga.</b> Všichni v každém kole.</td></tr>
-      <tr><td>7 až 12</td><td>Kvalifikace a finále. Kdo nepostoupí, může hrát malé finále.</td></tr>
-      <tr><td>13 až 18</td><td>Kvalifikace, 2 semifinále, finále.</td></tr>
+      <tr><td>7 až 12</td><td>Kvalifikace ve 2 rozjížďkách, z každé první 3 do finále. Kdo nepostoupí, může hrát malé finále.</td></tr>
+      <tr><td>13 až 18</td><td>Kvalifikace ve 3 rozjížďkách, z každé první 4 do 2 semifinále, finále.</td></tr>
       <tr><td>19 až 24</td><td>Kvalifikace, boje o postup, 3 rozstřely, 2 semifinále, finále.</td></tr>
       <tr><td>25 až 48</td><td>Kvalifikace, 3 rozstřely, 2 semifinále, finále.</td></tr>
     </tbody></table>
     <div class="mrizka m2" style="margin-top:3mm">
       <div class="box"><h3>Vyřazovací kola</h3><ul class="odr">
-        <li>V každém kole rozhoduje celkové skóre v procentech.</li>
-        <li>Postupuje se podle pořadí v tabulce. U 19 až 24 týmů se kvalifikace počítá v každé rozjížďce zvlášť, jinak ze všech rozjížděk dohromady.</li>
+        <li>V rozjížďce rozhoduje celkové skóre v procentech.</li>
+        <li>Postupuje se podle místa v rozjížďce. Jen u 25 až 48 týmů se kvalifikace počítá ze všech rozjížděk dohromady podle procent.</li>
+        <li>Celkové pořadí: kdo došel dál, je výš. Kdo vypadl ve stejném kole, řadí se podle místa v rozjížďce, pak podle procent. Výsledky kola se započítají po jeho uzavření.</li>
         <li>Pořadí ve finále je konečné pořadí na místech 1 až 6.</li></ul></div>
       <div class="box"><h3>Liga</h3><ul class="odr">
         <li>Body za místo v kole: 1. místo tolik bodů, kolik je týmů, poslední 1 bod.</li>
@@ -495,7 +498,7 @@ function zaloha(): string {
       <li><b>Kvalifikace.</b> Týmy jdou do rozjížděk podle čísel: rozjížďka 1 týmy 1 až 6, rozjížďka 2 týmy 7 až 12 a tak dál. Tým s nejnižším číslem v rozjížďce jde na figurínu 1. Pořadí se počítá v každé rozjížďce zvlášť. Místa 1 až 4 postupují přímo do rozstřelů.</li>
       <li><b>Boj o 17. místo.</b> Týmy z 5. míst všech rozjížděk, na figuríny 1 až 4 v pořadí rozjížděk. Vítěz postupuje do rozstřelů.</li>
       <li><b>Boj o 18. místo.</b> Týmy z 6. míst všech rozjížděk, stejně. Vítěz postupuje do rozstřelů.</li>
-      <li><b>Nasazení do rozstřelů.</b> 16 přímo postupujících seřaďte podle procent z kvalifikace, napříč rozjížďkami. Nejvyšší skóre je nasazený 1. Vítěz boje o 17. místo je nasazený 17, vítěz boje o 18. místo nasazený 18. Do rozstřelů je rozdělí hadem tabulka Nasazení do rozstřelů.</li>
+      <li><b>Nasazení do rozstřelů.</b> 16 přímo postupujících seřaďte nejdřív podle místa v rozjížďce: vítězové rozjížděk, pak druzí, třetí a čtvrtí. Týmy se stejným místem seřaďte podle procent z kvalifikace, nejvyšší první. Vítěz boje o 17. místo je nasazený 17, vítěz boje o 18. místo nasazený 18. Do rozstřelů je rozdělí hadem tabulka Nasazení do rozstřelů.</li>
       <li><b>Rozstřely.</b> Z každého rozstřelu postupují první 4, celkem 12.</li>
       <li><b>Rozdělení do semifinále.</b> Losem (výchozí), nebo hadem podle kvalifikace. Postup je na archu Rozdělení do semifinále.</li>
       <li><b>Semifinále.</b> Z každého semifinále postupují první 3 do finále.</li>
@@ -503,7 +506,7 @@ function zaloha(): string {
       <li><b>Konečné pořadí 7 až 24.</b> Vyplňte podle archu Konečné pořadí. Kdo vypadl v pozdějším kole, je vždy před tím, kdo vypadl dřív.</li>
     </ol>
     ${sekce(8, 'Shoda')}
-    <p>Stejné celkové skóre řešte jen tehdy, když rozhoduje o postupu, o rozdělení do dalšího kola nebo o místě ve finále. V kvalifikaci je to hranice mezi 4. a 5. místem a mezi 5. a 6. místem. Jinak mají týmy stejné místo. Rozhoduje v tomto pořadí: <b>1.</b> správná hloubka, <b>2.</b> úplné uvolnění, <b>3.</b> správná frekvence, <b>4.</b> správná poloha rukou. Vyhrává vyšší procento. Když nerozhodne nic, <b>rozstřel</b>: CPR Game, 1 minuta, za tým jeden člověk bez střídání. Každou shodu zapište do archu Shody a rozhodnutí.`);
+    <p>Stejné celkové skóre řešte jen tehdy, když rozhoduje o postupu, o rozdělení do dalšího kola nebo o místě ve finále. V kvalifikaci rozhodněte každou shodu v rozjížďce: místa 1 až 4 určují nasazení do rozstřelů, 5. a 6. místo boje o postup. V dalších kolech mají týmy mimo hranici postupu stejné místo. Rozhoduje v tomto pořadí: <b>1.</b> správná hloubka, <b>2.</b> úplné uvolnění, <b>3.</b> správná frekvence, <b>4.</b> správná poloha rukou. Vyhrává vyšší procento. Když nerozhodne nic, <b>rozstřel</b>: CPR Game, 1 minuta, za tým jeden člověk bez střídání. Každou shodu zapište do archu Shody a rozhodnutí.`);
 
   // Strana 3: rozjížďka krok za krokem, neplatný pokus, jiný počet týmů
   const velikosti = [24, 23, 22, 21, 20, 19].map((n) => `<tr><td>${n}</td><td>${vyrovnaneRozjizdky(Array.from({ length: n }, (_, i) => String(i))).map((g) => g.length).join(', ')}</td><td>${n >= 22 ? '4 týmy' : n === 21 ? '4 týmy' : n === 20 ? '4 týmy' : '3 týmy'}</td><td>${n >= 22 ? `${n === 24 ? 4 : n === 23 ? 3 : 2} týmy` : n === 21 ? '1 tým, postupuje bez boje' : 'nehraje se'}</td><td>${n >= 21 ? 18 : 17}</td></tr>`).join('');
@@ -525,8 +528,8 @@ function zaloha(): string {
     ${sekce(12, 'Jiný počet týmů')}
     <table class="tab mini"><thead><tr><th style="width:22mm">Týmů</th><th>Průběh</th></tr></thead><tbody>
       <tr><td>2 až 6</td><td><b>Liga.</b> Počet kol je v plánu z aplikace, obvykle 3. Všichni v každém kole, první kolo Trénink, další CPR Game. Body za místo v kole: 1. místo tolik bodů, kolik je týmů, poslední 1 bod. Vítěz má nejvíc bodů, při rovnosti rozhoduje místo ve finále (posledním kole).</td></tr>
-      <tr><td>7 až 12</td><td>Kvalifikace ve 2 rozjížďkách. 6 nejlepších podle procent ze všech rozjížděk dohromady jde do finále. Ostatní mohou hrát malé finále.</td></tr>
-      <tr><td>13 až 18</td><td>Kvalifikace ve 3 rozjížďkách. 12 nejlepších podle procent jde do 2 semifinále (los nebo had), z každého první 3 do finále.</td></tr>
+      <tr><td>7 až 12</td><td>Kvalifikace ve 2 rozjížďkách. Z každé rozjížďky jdou první 3 do finále: figurína 1 vítěz rozjížďky 1, 2 vítěz rozjížďky 2, 3 a 4 druzí, 5 a 6 třetí. Ostatní mohou hrát malé finále.</td></tr>
+      <tr><td>13 až 18</td><td>Kvalifikace ve 3 rozjížďkách. Z každé rozjížďky jdou první 4 do 2 semifinále (los, nebo had podle místa v rozjížďce a procent), z každého první 3 do finále.</td></tr>
       <tr><td>19 až 24</td><td>Tento sešit.</td></tr>
       <tr><td>25 až 48</td><td>Kvalifikace. 18 nejlepších podle procent jde do 3 rozstřelů, rozdělení podle tabulky Nasazení. Z každého první 4 do semifinále, z každého semifinále první 3 do finále.</td></tr>
     </tbody></table>
@@ -584,10 +587,10 @@ function zaloha(): string {
   const nas = Array.from({ length: 18 }, (_, p) => ({ s: p + 1, r: had(p, 3) + 1, f: Math.floor(p / 3) + 1 }));
   pridej(`${sekce(15, 'Nasazení do rozstřelů')}
     <ol class="kroky"><li>Vypište 16 přímo postupujících (místa 1 až 4 ze všech kvalifikačních rozjížděk) a jejich procenta z kvalifikace.</li>
-    <li>Seřaďte je od nejvyššího procenta. Nejvyšší je nasazený 1, nejnižší nasazený 16.</li>
+    <li>Seřaďte je nejdřív podle místa v rozjížďce: 4 vítězové rozjížděk jsou nasazení 1 až 4, druzí 5 až 8, třetí 9 až 12, čtvrtí 13 až 16. Uvnitř stejného místa rozhoduje vyšší procento z kvalifikace.</li>
     <li>Nasazený 17 je vítěz boje o 17. místo, nasazený 18 vítěz boje o 18. místo.</li>
     <li>Sloupce Rozstřel a Figurína jsou předvyplněné. Přepište týmy do archů rozstřelů.</li></ol>
-    <p class="pozn" style="margin:1.5mm 0 2.5mm">Stejné procento u dvou nasazených, kteří by šli do různých rozstřelů, rozhodněte podle pravidel shody.</p>
+    <p class="pozn" style="margin:1.5mm 0 2.5mm">Stejné místo v rozjížďce i stejné procento u dvou nasazených, kteří by šli do různých rozstřelů, rozhodněte podle pravidel shody.</p>
     <table class="tab nizka"><thead><tr><th style="width:18mm">Nasazený</th><th style="width:15mm">Tým č.</th><th>Název týmu</th><th style="width:22mm">Kvalifikace %</th><th style="width:20mm">Rozstřel</th><th style="width:24mm">Figurína</th></tr></thead><tbody>
       ${nas.map((x) => `<tr><td class="saira" style="text-align:center">${x.s}</td><td></td><td>${x.s === 17 ? '<span class="pozn">vítěz boje o 17. místo</span>' : x.s === 18 ? '<span class="pozn">vítěz boje o 18. místo</span>' : ''}</td><td></td><td class="sedy saira" style="text-align:center">${x.r}</td><td style="padding:1mm"><div class="cip" style="background:${barva(x.f)};height:6mm;width:100%;font-size:8pt;white-space:nowrap">${x.f} ${nazevBarvy(x.f)}</div></td></tr>`).join('')}
     </tbody></table>`);
@@ -641,9 +644,9 @@ function zaloha(): string {
   const faze = (m: number) => (m <= 6 ? 'Finále' : m <= 12 ? 'Semifinále' : m <= 18 ? 'Rozstřel' : m <= 21 ? 'Boj o 17. místo' : 'Boj o 18. místo');
   pridej(`${sekce(20, 'Konečné pořadí')}
     <ul class="odr" style="margin-bottom:2.5mm"><li><b>1 až 6:</b> pořadí ve finále.</li>
-    <li><b>7 až 12:</b> 4. až 6. místa ze semifinále, seřazená podle procent v semifinále.</li>
-    <li><b>13 až 18:</b> 5. a 6. místa z rozstřelů, podle procent v rozstřelu.</li>
-    <li><b>19 až 21:</b> poražení v boji o 17. místo, <b>22 až 24:</b> poražení v boji o 18. místo, vždy podle procent v boji.</li>
+    <li><b>7 až 12:</b> ze semifinále nejdřív čtvrtí (7. a 8.), pak pátí (9. a 10.), pak šestí (11. a 12.). Stejné místo seřaďte podle procent v semifinále.</li>
+    <li><b>13 až 18:</b> z rozstřelů nejdřív pátí (13. až 15.), pak šestí (16. až 18.). Stejné místo seřaďte podle procent v rozstřelu.</li>
+    <li><b>19 až 21:</b> poražení v boji o 17. místo, <b>22 až 24:</b> poražení v boji o 18. místo, vždy podle místa v boji.</li>
     <li>Stejné procento mimo finále znamená stejné místo.</li></ul>
     <table class="tab nizka"><thead><tr><th style="width:14mm">Místo</th><th style="width:15mm">Tým č.</th><th>Název týmu</th><th style="width:34mm">Vypadl v kole</th><th style="width:20mm">Skóre %</th></tr></thead><tbody>
       ${Array.from({ length: 24 }, (_, i) => `<tr${i === 5 || i === 11 || i === 17 || i === 20 ? ' style="border-bottom:.8mm solid var(--modra)"' : ''}><td class="saira" style="text-align:center">${i + 1}.</td><td></td><td></td><td class="pred sedy">${faze(i + 1)}</td><td></td></tr>`).join('')}

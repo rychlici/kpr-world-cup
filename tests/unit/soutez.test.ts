@@ -155,15 +155,19 @@ describe('celá simulovaná soutěž', () => {
     expect(sim2.s.ukonceno).not.toBeNull();
   });
 
-  it('24 týmů: shoda 4. a 5. místa v rozjížďce blokuje, shoda v nasazení do rozstřelů rozhodne lektor', () => {
+  it('24 týmů: shoda 2. a 3. místa v rozjížďce blokuje (mění nasazení), shoda v nasazení do rozstřelů rozhodne lektor', () => {
     const sim = novaSim(110, 'tymy', 120);
     const sk: Record<number, number> = {};
     for (let c = 1; c <= 24; c++) sk[c] = 30 + c;
-    sk[3] = 60; sk[2] = 60; // shoda 2. a 3. místa nemění postup, v nasazení jsou oba druzí se stejným procentem
+    sk[3] = 60; sk[2] = 60; // shoda 2. a 3. místa nemění postup, ale mění nasazení (druhý, nebo třetí z rozjížďky)
     sk[1] = 95; sk[7] = 95; // nejlepší z rozjížďky 1 a 2 mají stejné procento
     const kval = koloDruhu(sim.s, 'kval');
     odehrajKolo(sim, kval, (id) => hodnoty(sk[cislo(sim.s, id)]));
-    // Rozjížďka 1 = čísla 1 až 6: 1 (95), 2 a 3 (60), 6, 5, 4 → 2 a 3 jsou 2. a 3., shoda nemění postup.
+    // Rozjížďka 1 = čísla 1 až 6: 1 (95), 2 a 3 (60), 6, 5, 4 → shodu 2. a 3. místa je nutné rozhodnout.
+    expect(coBlokujeUzavreni(sim.s, koloDruhu(sim.s, 'kval'))).not.toEqual([]);
+    const sh = otevreneShody(sim.s);
+    expect(sh.map((x) => new Set(x.jednotky))).toEqual([new Set([idCisla(sim.s, 2), idCisla(sim.s, 3)])]);
+    spust(sim, (s, c) => P.rozhodniShodu(s, c, sh[0], [idCisla(sim.s, 3), idCisla(sim.s, 2)], 'hloubka', ''));
     expect(coBlokujeUzavreni(sim.s, koloDruhu(sim.s, 'kval'))).toEqual([]);
     spust(sim, (s, c) => P.uzavriKolo(s, c, kval.id));
     const boj = koloDruhu(sim.s, 'boj');
@@ -172,14 +176,15 @@ describe('celá simulovaná soutěž', () => {
     const roz = koloDruhu(sim.s, 'rozstrel');
     expect(slozeniKola(sim.s, roz).ok).toBe(false);
     const nas = otevreneShody(sim.s).filter((x) => x.kontext === 'nasazeni');
-    expect(nas.map((x) => new Set(x.jednotky))).toEqual([new Set([idCisla(sim.s, 1), idCisla(sim.s, 7)]), new Set([idCisla(sim.s, 2), idCisla(sim.s, 3)])]);
+    expect(nas.map((x) => new Set(x.jednotky))).toEqual([new Set([idCisla(sim.s, 1), idCisla(sim.s, 7)])]);
     spust(sim, (s, c) => P.rozhodniShodu(s, c, nas[0], [idCisla(sim.s, 7), idCisla(sim.s, 1)], 'hloubka', ''));
-    expect(slozeniKola(sim.s, roz).ok).toBe(false);
-    spust(sim, (s, c) => P.rozhodniShodu(s, c, nas[1], [idCisla(sim.s, 3), idCisla(sim.s, 2)], 'hloubka', ''));
     const sl = slozeniKola(sim.s, roz);
     expect(sl.ok).toBe(true);
     expect(sl.skupiny[0][0]).toBe(idCisla(sim.s, 7));
     expect(sl.skupiny[1][0]).toBe(idCisla(sim.s, 1));
+    // 3 je druhý z rozjížďky 1, 2 je třetí: v konečném pořadí 3 před 2.
+    const kp = konecnePoradi(sim.s).map((r) => cislo(sim.s, r.jednotkaId));
+    expect(kp.indexOf(3)).toBeLessThan(kp.indexOf(2));
   });
 
   it('24 týmů: shoda v nasazení do rozstřelů jde rozhodnout rozstřelem, výsledky jdou zapsat i po uzavření kvalifikace', () => {
