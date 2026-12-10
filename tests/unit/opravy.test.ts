@@ -235,3 +235,47 @@ describe('Plán: počet bojů o postup podle skutečných rozjížděk', () => {
     }
   });
 });
+
+describe('Oprava malého finále při připraveném finále', () => {
+  const doFinale = () => {
+    const sim = novaSim(0, 'tymy', 120, { velikosti: velikosti12, male: true });
+    for (const druh of ['kval', 'male'] as const) {
+      odehrajKolo(sim, koloDruhu(sim.s, druh), (id, _k, s) => hodnoty(50 + cislo(s.s, id)));
+      spust(sim, (s, c) => P.uzavriKolo(s, c, koloDruhu(s, druh).id));
+    }
+    spust(sim, (s, c) => P.pripravKolo(s, c, koloDruhu(s, 'finale').id));
+    return sim;
+  };
+
+  it('jde opravit a změní pořadí 7. až 12. místa', () => {
+    const sim = doFinale();
+    const male = koloDruhu(sim.s, 'male');
+    expect(koloDruhu(sim.s, 'finale').stav).toBe('pripraveno');
+    const nejslabsi = pokusVKole(sim, male.id, 1);
+    spust(sim, (s, c) => P.opravVysledek(s, c, nejslabsi.id, hodnoty(99)));
+    expect(koloDruhu(sim.s, 'male').stav).toBe('uzavreno');
+    expect(koloDruhu(sim.s, 'finale').stav).toBe('pripraveno');
+    odehrajKolo(sim, koloDruhu(sim.s, 'finale'), (id, _k, s) => hodnoty(50 + cislo(s.s, id)));
+    spust(sim, (s, c) => P.uzavriKolo(s, c, koloDruhu(s, 'finale').id));
+    const poradi = konecnePoradi(sim.s);
+    expect(cislo(sim.s, poradi.find((r) => r.misto === 7)!.jednotkaId)).toBe(1);
+  });
+
+  it('i po konci soutěže a během vyhlášení; vyhlášení pokračuje', () => {
+    const sim = doFinale();
+    odehrajKolo(sim, koloDruhu(sim.s, 'finale'), (id, _k, s) => hodnoty(50 + cislo(s.s, id)));
+    spust(sim, (s, c) => P.uzavriKolo(s, c, koloDruhu(s, 'finale').id));
+    expect(sim.s.ukonceno).not.toBeNull();
+    spust(sim, (s, c) => P.odhalDalsiMisto(s, c, 6));
+    const male = koloDruhu(sim.s, 'male');
+    spust(sim, (s, c) => P.opravVysledek(s, c, pokusVKole(sim, male.id, 1).id, hodnoty(99)));
+    expect(sim.s.ukonceno).not.toBeNull();
+    expect(sim.s.obrazovka.odhaleno).toBe(1);
+  });
+
+  it('kvalifikaci při připraveném dalším kole opravit pořád nejde', () => {
+    const sim = doFinale();
+    const kval = koloDruhu(sim.s, 'kval');
+    expect(() => P.opravVysledek(sim.s, { ted: sim.h.t } as never, pokusVKole(sim, kval.id, 5).id, hodnoty(10))).toThrow('Další kolo už je připravené');
+  });
+});

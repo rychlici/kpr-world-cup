@@ -556,7 +556,8 @@ export function opravVysledek(s: Soutez, ctx: Ctx, pokusId: string, hodnoty: Hod
   if (stejneHodnoty(p.hodnoty, h)) return beze(s);
   const kolo = koloPokusu(s, p);
   const kola = aktivniKola(s);
-  const dalsiPripravene = kola.slice(kola.findIndex((x) => x.id === kolo.id) + 1).some((x) => x.stav !== 'planovano');
+  // Na malém finále žádné další kolo nestojí: jeho oprava postupy nezmění, jde i při připraveném finále.
+  const dalsiPripravene = kolo.druh !== 'male' && kola.slice(kola.findIndex((x) => x.id === kolo.id) + 1).some((x) => x.stav !== 'planovano');
   if (kolo.stav === 'uzavreno' && dalsiPripravene && r.typ !== 'shoda') {
     throw new ChybaPrikazu('Další kolo už je připravené. Oprava by změnila postupy, proto ji nejde provést.');
   }
