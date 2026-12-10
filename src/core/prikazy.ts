@@ -879,6 +879,17 @@ export function vypustKolo(s: Soutez, ctx: Ctx, koloId: string): Vysledek {
   return zmen(s, ctx, (k, h) => {
     najdi(k.kola, koloId, 'Kolo').vypusteno = true;
     h.push({ akce: 'Volitelné kolo vypuštěno', objekt: kolo.nazev, puvodni: 'v plánu', nova: 'vypuštěno' });
+    // Bez 2. pokusu rozhoduje o postupu 1. kvalifikace: shoda na hranici postupu se musí rozhodnout.
+    const kv = kolo.druh === 'kval2' ? k.kola.find((x) => x.druh === 'kval' && !x.vypusteno) : undefined;
+    if (kv && kv.stav === 'uzavreno') {
+      kv.stav = 'pripraveno';
+      const duvody = coBlokujeUzavreni(k, kv);
+      if (duvody.length === 0) kv.stav = 'uzavreno';
+      else {
+        kv.uzavreno = null;
+        h.push({ akce: 'Kolo znovu otevřeno po vypuštění 2. pokusu', objekt: kv.nazev, puvodni: 'uzavřeno', nova: duvody });
+      }
+    }
   });
 }
 

@@ -345,3 +345,35 @@ describe('Opravy po auditu', () => {
     }
   });
 });
+
+describe('Vypuštění 2. pokusu kvalifikace', () => {
+  it('shoda na hranici postupu z 1. kvalifikace se po vypuštění 2. pokusu musí rozhodnout', () => {
+    const sim = novaSim(0, 'tymy', 120, { velikosti: [3, ...Array(11).fill(2)], male: false, kval2: true });
+    // Rozjížďka 1: 90, 80, 70, 70, 60, 50 (shoda 3. a 4. místa), rozjížďka 2: 40 + číslo.
+    const sk: FunkceSkore = (id, _k, sim) => {
+      const c = cislo(sim.s, id);
+      return hodnoty(c <= 6 ? [90, 80, 70, 70, 60, 50][c - 1] : 40 + c);
+    };
+    dohraj(sim, 'kval', sk);
+    expect(kolo(sim, 'kval').stav).toBe('uzavreno');
+    spust(sim, (s, c) => P.vypustKolo(s, c, kolo(sim, 'kval2').id));
+    expect(kolo(sim, 'kval').stav).toBe('pripraveno');
+    const sh = otevreneShody(sim.s);
+    expect(sh.map((x) => new Set(x.jednotky.map((id) => cislo(sim.s, id))))).toEqual([new Set([3, 4])]);
+    expect(slozeniKola(sim.s, kolo(sim, 'finale')).ok).toBe(false);
+    spust(sim, (s, c) => P.rozhodniShodu(s, c, sh[0], [idCisla(s, 4), idCisla(s, 3)], 'hloubka', ''));
+    spust(sim, (s, c) => P.uzavriKolo(s, c, kolo(sim, 'kval').id));
+    const fin = slozeniKola(sim.s, kolo(sim, 'finale'));
+    expect(fin.ok).toBe(true);
+    expect(fin.jednotky.map((id) => cislo(sim.s, id)).sort((a, b) => a - b)).toEqual([1, 2, 4, 10, 11, 12]);
+    const kon = zakladniKontrola(sim);
+    expect(cisla(sim, kon, 0, 6)).toEqual([1, 12, 2, 11, 4, 10]);
+  });
+
+  it('bez shody na hranici zůstane 1. kvalifikace po vypuštění 2. pokusu uzavřená', () => {
+    const sim = novaSim(0, 'tymy', 120, { velikosti: [3, ...Array(11).fill(2)], male: false, kval2: true });
+    dohraj(sim, 'kval');
+    spust(sim, (s, c) => P.vypustKolo(s, c, kolo(sim, 'kval2').id));
+    expect(kolo(sim, 'kval').stav).toBe('uzavreno');
+  });
+});
