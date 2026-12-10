@@ -284,6 +284,7 @@ function provozni(): string {
       <div class="box"><h3>Ve skladu</h3><ul class="check">
         <li>Šest figurín nabitých a spárovaných v QCPR, tablet nabitý.</li><li>Barvy v QCPR sedí s cedulemi 1 až 6.</li>
         <li>Šest zalaminovaných cedulí, karty týmů, propisky.</li><li>Pravidla pro účastníky a vytištěná papírová záloha.</li>
+        <li>Seznam účastníků načtený v sekci Týmy, štítky M/Ž zkontrolované.</li>
         <li>MacBook, nabíječka, redukce na HDMI, při jednom projektoru HDMI přepínač a redukce pro tablet.</li></ul></div>
       <div class="box"><h3>Na místě</h3><ul class="check">
         <li>Projektor jako rozšířený monitor, ne zrcadlení, a posunutý v Uspořádat… na správnou stranu.</li>
