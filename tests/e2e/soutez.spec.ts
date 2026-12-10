@@ -254,6 +254,10 @@ test('24 týmů: první 4 z rozjížďky, boje o 17. a 18. místo, rozstřely, s
   // Počkej na přechod rozdělení → pavouk, ať je na kontroly celých 15 s.
   await expect(obr.locator('[data-rezim="postupujici"]')).toBeVisible({ timeout: 35_000 });
   await expect(obr.locator('[data-rezim="pavouk"]')).toBeVisible({ timeout: 20_000 });
+  // Zastavení během pavouka: obrazovka zůstane na pavouku, ne na záložním rozdělení.
+  await page.getByTestId('zastavit-stridani').click();
+  await expect(page.getByTestId('stridani-stav')).toContainText('Střídání zastaveno');
+  await expect(page.getByTestId('stridani-stav')).toContainText('CESTA DO FINÁLE');
   // Kvalifikace: 16 postupuje, 8 jde do bojů o postup, nikdo není přeškrtnutý.
   const kvalSloupec = obr.getByTestId('o-pv-kval');
   await expect(kvalSloupec.locator('[data-stav="postup"]')).toHaveCount(16);
@@ -261,10 +265,6 @@ test('24 týmů: první 4 z rozjížďky, boje o 17. a 18. místo, rozstřely, s
   await expect(kvalSloupec.locator('[data-stav="ven"]')).toHaveCount(0);
   await expect(obr.getByTestId('o-pv-boj').locator('[data-stav="hraje"]')).toHaveCount(8);
   await snimek(obr, `${info.project.name}-k24p-1-pavouk`);
-  // Zastavení během pavouka: obrazovka zůstane na pavouku, ne na záložním rozdělení.
-  await page.getByTestId('zastavit-stridani').click();
-  await expect(page.getByTestId('stridani-stav')).toContainText('Střídání zastaveno');
-  await expect(page.getByTestId('stridani-stav')).toContainText('CESTA DO FINÁLE');
   await obr.waitForTimeout(16_000);
   await expect(obr.locator('[data-rezim]')).toHaveAttribute('data-rezim', 'pavouk');
   await page.getByTestId('spustit-stridani').click();

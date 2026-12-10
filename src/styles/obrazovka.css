@@ -1786,7 +1786,7 @@ body.obrazovka.bez-kurzoru * {
   background: var(--karta-2);
   color: var(--tlumena);
 }
-/* Zakryté stupně vítězů: plná karta s čárkovaným okrajem místo průhlednosti. */
+/* Zakryté stupně vítězů: plná karta s okrajem místo průhlednosti. */
 .o-stupen.skryto .o-stupen-blok {
   opacity: 1;
   background: var(--karta);
@@ -1846,4 +1846,40 @@ body.obrazovka.bez-kurzoru * {
 }
 .o-pv-skupiny {
   justify-content: safe center;
+}
+/* Shoda na hranici u 25 až 48: nejmenší řádky, ať se rámeček shody vejde pod tabulku. */
+.o-tabulka.vel-xs {
+  row-gap: 4px;
+}
+.o-tabulka.vel-xs .o-radek {
+  font-size: 20px;
+  line-height: 1.15;
+  padding: 2px 12px 2px 20px;
+}
+.o-tabulka.vel-xs .o-radek.postup::before {
+  top: 3px;
+  bottom: 3px;
+}
+.vel-s .o-radek.postup::before,
+.o-tabulka.vel-s .o-radek.postup::before {
+  top: 5px;
+  bottom: 5px;
+}
+/* Řádky plánu i tabulky ve čtyřech sloupcích bez starého levého okraje; hranice leží v mezeře. */
+.o-plan-radek,
+.o-vysledky.ctyri .o-radek {
+  border-left-width: 0;
+}
+.o-radek.hranice {
+  margin-bottom: 0;
+}
+.o-plan.bez-casu .o-plan-radek {
+  grid-template-columns: 210px 1fr 560px 300px;
+}
+.o-plan-radek.uzavreno {
+  opacity: 1;
+  color: var(--tlumena);
+}
+.o-plan-radek.uzavreno * {
+  color: var(--tlumena);
 }

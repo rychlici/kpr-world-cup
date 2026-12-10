@@ -108,7 +108,8 @@ export function ObrazovkaSekce() {
                     disabled={o.jenCteni}
                     onClick={() => {
                       // Zastaví na obrazovce, kterou lektor právě vidí v řádku Teď.
-                      const na = obrazovkyMeziKoly(s).includes(z.rezim) ? z.rezim : obrazovkyMeziKoly(s)[obrazovkyMeziKoly(s).length - 1];
+                      const tedRezim = urciZobrazeni(s, Date.now()).rezim;
+                      const na = obrazovkyMeziKoly(s).includes(tedRezim) ? tedRezim : obrazovkyMeziKoly(s)[obrazovkyMeziKoly(s).length - 1];
                       void akce((x, c) => P.zastavStridani(x, c, na), { hotovo: `Střídání zastaveno, obrazovka zůstane na: ${NAZEV_REZIMU_OBRAZOVKY[na].toLowerCase()}.` });
                     }}
                     data-testid="zastavit-stridani"

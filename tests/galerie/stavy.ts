@@ -169,6 +169,13 @@ for (const n of [36, 48]) {
   odehrajKolo(sim, sim.s.kola.find((k) => k.id === kval.id)!, (id, _k, x) => hodnoty(prvni.includes(id) ? body[prvni.indexOf(id)] : 40 + cislo(x.s, id)));
   uloz('12-vysledky-shoda', sim, 'vysledky');
 }
+for (const n of [36, 48]) {
+  // 25 až 48: shoda tří jednotek na hranici 18. a 19. místa.
+  const sim = novaSim(0, 'tymy', 240, { velikosti: tymy(n, 2) });
+  const kval = aktivniKola(sim.s)[0];
+  odehrajKolo(sim, kval, (id, _k, x) => hodnoty([18, 19, 20].includes(cislo(x.s, id)) ? 81 : 99 - cislo(x.s, id)));
+  uloz(`${n}-vysledky-shoda`, sim, 'vysledky');
+}
 for (const kol of [8, 12]) {
   const sim = novaSim(0, 'tymy', 300, { velikosti: Array(6).fill(4), ligaKol: kol });
   uloz(`liga${kol}-pravidla`, sim, 'pravidla', { casStartu: '10:30' });

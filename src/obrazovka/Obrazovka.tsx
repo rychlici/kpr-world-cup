@@ -125,9 +125,12 @@ function useCelaObrazovka() {
 
 const jmeno = (s: Soutez, id: string) => (s.jednotky.some((j) => j.id === id) ? oznaceniId(s, id) : '');
 const cislo = (s: Soutez, id: string) => s.jednotky.find((j) => j.id === id)?.cislo ?? 0;
-/** Číslo před jménem, jen když ho označení samo neobsahuje („6. ODDĚLENÍ…“ už číslo má). */
-const CisloPred = ({ s, id }: { s: Soutez; id: string }) =>
-  jmeno(s, id).startsWith(`${cislo(s, id)}.`) ? null : <span class="o-cislo">{cislo(s, id)}</span>;
+/** Jméno bez čísla na začátku („6. ODDĚLENÍ…“ → „ODDĚLENÍ…“): číslo má v seznamech vlastní sloupec. */
+const jmenoBezCisla = (s: Soutez, id: string) => {
+  const j = jmeno(s, id);
+  const pred = `${cislo(s, id)}. `;
+  return j.startsWith(pred) ? j.slice(pred.length) : j;
+};
 
 function Sanitka({ cislo: c }: { cislo: number }) {
   return (
@@ -348,7 +351,7 @@ function VysledkyPohled({ s, z, ted }: { s: Soutez; z: Zobrazeni; ted: number })
           const pocet = radky.length + g.bezVysledku.length;
           const rm = vice || t ? { sloupcu: 1, radku: Math.max(pocet, 1), vel: pocet > 9 ? 's' : pocet > 6 || pk.skupiny.length >= 4 ? 'm' : 'l' } : rozmerTabulky(pocet);
           // Pod tabulkou je rámeček shody: menší řádky, ať se vejde obojí.
-          if (relevantni.length > 0) rm.vel = rm.vel === 'xl' ? 'l' : rm.vel === 'l' ? 'm' : 's';
+          if (relevantni.length > 0) rm.vel = rm.vel === 'xl' ? 'l' : rm.vel === 'l' ? 'm' : rm.radku > 12 ? 'xs' : 's';
           return (
             <section key={gi} class="o-skupina">
               {(vice || kolo.druh === 'boj') && <h2>{g.nazev}</h2>}
@@ -497,8 +500,8 @@ function PostupujiciPohled({ s, z, ted }: { s: Soutez; z: Zobrazeni; ted: number
             <ul>
               {g.map((id, j) => (
                 <li key={id} style={{ animationDelay: `${i * 0.25 + j * 0.08}s` }}>
-                  {kFigurinam ? <Sanitka cislo={(j % 6) + 1} /> : <CisloPred s={s} id={id} />}
-                  <span>{jmeno(s, id)}</span>
+                  {kFigurinam ? <Sanitka cislo={(j % 6) + 1} /> : <span class="o-cislo">{cislo(s, id)}</span>}
+                  <span>{kFigurinam ? jmeno(s, id) : jmenoBezCisla(s, id)}</span>
                 </li>
               ))}
             </ul>
@@ -562,8 +565,8 @@ function LosPohled({ s, ted }: { s: Soutez; ted: number }) {
             <ul>
               {kand.map((id) => (
                 <li key={id}>
-                  <CisloPred s={s} id={id} />
-                  <span>{jmeno(s, id)}</span>
+                  <span class="o-cislo">{cislo(s, id)}</span>
+                  <span>{jmenoBezCisla(s, id)}</span>
                 </li>
               ))}
             </ul>
@@ -1030,6 +1033,7 @@ function PavoukPohled({ s, ted, druh }: { s: Soutez; ted: number; druh: 'hlavni'
   const nejvic = Math.max(1, ...pocty.filter((_, i) => !kompaktni[i]));
   const velikost = nejvic <= 6 ? 'xl' : nejvic <= 9 ? 'l' : nejvic <= 13 ? 'm' : 's';
   const sablona = p.sloupce.map((_, i) => (kompaktni[i] ? 'minmax(0, 0.85fr)' : 'minmax(0, 1fr)')).join(' 56px ');
+  const barevneCipy = p.sloupce.some((sl, i) => kompaktni[i] && sl.skupiny.some((g) => g.ucastnici.some((u) => u.figurina !== null && u.stav !== 'ven')));
   const stavyCipu = new Set(p.sloupce.filter((_, i) => kompaktni[i]).flatMap((sl) => sl.skupiny.flatMap((g) => g.ucastnici.map((u) => u.stav))));
   return (
     <>
@@ -1051,7 +1055,7 @@ function PavoukPohled({ s, ted, druh }: { s: Soutez; ted: number; druh: 'hlavni'
       {kompaktni.some((x) => x) && (
         <div class="o-pv-legenda" data-testid="o-pv-legenda">
           <span>
-            <span class="o-pv-cip hraje f-2">12</span> {s.rezim === 'tymy' ? 'ČÍSLO TÝMU' : 'ČÍSLO SOUTĚŽÍCÍHO'}
+            <span class={`o-pv-cip hraje ${barevneCipy ? 'f-2' : ''}`}>12</span> {s.rezim === 'tymy' ? 'ČÍSLO TÝMU' : 'ČÍSLO SOUTĚŽÍCÍHO'}
           </span>
           {stavyCipu.has('ven') && (
             <span>
