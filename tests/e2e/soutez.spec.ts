@@ -55,8 +55,13 @@ test('celá soutěž ve dvou oknech: zápis je na obrazovce do 1 s, vyhlášení
   await expect(page.getByText('Soutěž je dokončená')).toBeVisible();
   await expect(obr.locator('[data-rezim="zpracovani"]')).toBeVisible();
 
-  // Vyhlášení: tabulka odkryje 6. až 4. místo, bedna zůstane na stupně vítězů.
+  // Vyhlášení: nejdřív karta 7. a 8. místa, pak tabulka odkryje 6. až 4. místo, bedna zůstane na stupně vítězů.
   await sekce(page, 'obrazovka');
+  await expect(page.getByTestId('odhalit')).toHaveText('Další: pořadí od 7. místa');
+  await page.getByTestId('odhalit').click();
+  await expect(obr.getByTestId('o-zbytek-radek')).toHaveCount(2);
+  await expect(obr.getByText('7. AŽ 8. MÍSTO')).toBeVisible();
+  await expect(page.getByTestId('odhalit')).toHaveText('Další: odkrýt 6. místo');
   for (let i = 0; i < 3; i++) await page.getByTestId('odhalit').click();
   await expect(obr.getByTestId('o-odhaleno')).toHaveCount(3);
   await expect(obr.getByText('NA STUPNÍCH VÍTĚZŮ')).toHaveCount(3);

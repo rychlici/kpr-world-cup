@@ -28,7 +28,7 @@ export function ObrazovkaSekce() {
   const st = stavObrazovky(ted, s.id, s.rev);
   const pavoukJde = !!s.plan?.potvrzeno && s.plan.format !== 'liga';
   const zastaveno = zastavenoNa(s);
-  const vyhl = stavVyhlaseni(Math.min(6, konecnePoradi(s).length), s.obrazovka.odhaleno);
+  const vyhl = stavVyhlaseni(Math.min(6, konecnePoradi(s).length), s.obrazovka.odhaleno, konecnePoradi(s).length);
   const ram = useRef<HTMLDivElement>(null);
   const [meritko, setMeritko] = useState(0.3);
   const [zablokovano, setZablokovano] = useState(false);
@@ -131,7 +131,7 @@ export function ObrazovkaSekce() {
       <div class="karta">
         <h3>Vyhlášení: konečné pořadí a stupně vítězů</h3>
         <p class="pozn">
-          Tabulka odkryje místa od posledního po 4., týmy zůstanou u stolů. Místa 1 až 3 odkryjí až stupně vítězů, tým po týmu. Každý tým se odkryje jen jednou.
+          Nejdřív karta se 7. místem a dalšími, pak tabulka odkryje 6. až 4. místo, týmy zůstanou u stolů. Místa 1 až 3 odkryjí až stupně vítězů, tým po týmu. Každý tým se odkryje jen jednou.
         </p>
         {s.ukonceno && (
           <p class="zprava info" data-testid="napoveda-vyhlaseni">
@@ -151,7 +151,7 @@ export function ObrazovkaSekce() {
             class="tl male"
             disabled={o.jenCteni || s.obrazovka.odhaleno === 0}
             onClick={async () => {
-              const ok = await potvrd({ nadpis: 'Začít vyhlášení znovu?', text: 'Obrazovka skryje odhalená místa a vrátí se na tabulku.', ano: 'Znovu' });
+              const ok = await potvrd({ nadpis: 'Začít vyhlášení znovu?', text: 'Obrazovka skryje odhalená místa a vrátí se na začátek vyhlášení.', ano: 'Znovu' });
               if (ok !== null) await akce((x, c) => P.nastavOdhaleni(x, c, 0));
             }}
           >

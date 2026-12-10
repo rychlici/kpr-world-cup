@@ -6,7 +6,7 @@ import { figurina, KRATKY_NAZEV_POLE, NAZEV_REZIMU } from '../core/konstanty';
 import { aktivniKola, konecnePoradi, nazevSkupiny, poradiKola, rozjizdkyKola, slozeniKola, tabulkaLigy } from '../core/poradi';
 import { hodnotyProShodu } from '../core/prikazy';
 import { cerstvyVysledekRozstrelu } from '../core/rozstrel';
-import { NA_STUPNICH, stavVyhlaseni } from '../core/vyhlaseni';
+import { NA_STUPNICH, rozsahMist, stavVyhlaseni } from '../core/vyhlaseni';
 import { casovaOsa } from '../core/skluz';
 import type { Kolo, Rozjizdka, Soutez } from '../core/types';
 import { POLE } from '../core/types';
@@ -606,10 +606,34 @@ function LosPohled({ s, ted }: { s: Soutez; ted: number }) {
   );
 }
 
+/** První krok vyhlášení: 7. místo a další najednou, bez procent (místa vznikají v různých kolech). */
+function ZbytekPoradi({ s, ted, radky }: { s: Soutez; ted: number; radky: ReturnType<typeof konecnePoradi> }) {
+  const sloupcu = radky.length <= 9 ? 1 : radky.length <= 18 ? 2 : 3;
+  const vSloupci = Math.ceil(radky.length / sloupcu);
+  return (
+    <>
+      <Hlava s={s} titul="KONEČNÉ POŘADÍ" podtitul={rozsahMist(radky[0].misto, radky[radky.length - 1].misto)} ted={ted} />
+      <div
+        class={`o-zbytek ${vSloupci > 9 ? 'hustsi' : ''} sloupcu-${sloupcu}`}
+        style={{ gridTemplateRows: `repeat(${vSloupci}, auto)` }}
+        data-testid="o-zbytek"
+      >
+        {radky.map((r, i) => (
+          <div key={r.jednotkaId} class="o-zbytek-radek" style={{ animationDelay: `${Math.round(i * Math.min(60, 900 / radky.length))}ms` }} data-testid="o-zbytek-radek">
+            <span class="o-zbytek-misto">{r.misto}.</span>
+            <span class="o-zbytek-jmeno">{jmeno(s, r.jednotkaId)}</span>
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
+
 function KonecnePohled({ s, ted }: { s: Soutez; ted: number }) {
   const kon = konecnePoradi(s);
   const n = Math.min(6, kon.length);
-  const v = stavVyhlaseni(n, s.obrazovka.odhaleno);
+  const v = stavVyhlaseni(n, s.obrazovka.odhaleno, kon.length);
+  if (v.pohled === 'zbytek') return <ZbytekPoradi s={s} ted={ted} radky={kon.slice(n)} />;
   if (v.pohled === 'stupne') return <StupneVitezu s={s} ted={ted} radky={kon.slice(0, v.naStupnich)} odkryto={v.odkrytoStupne} />;
   const top = kon.slice(0, n);
   const odhaleno = v.odkrytoTabulka;

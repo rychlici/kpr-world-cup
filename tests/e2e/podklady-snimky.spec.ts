@@ -100,6 +100,10 @@ test('snímky do provozních pravidel', async ({ page, context }) => {
   // Vyhlášení.
   await sekce(page, 'obrazovka');
   const dalsiKlik = page.getByTestId('odhalit');
+  await dalsiKlik.click();
+  await expect(obr.getByTestId('o-zbytek')).toBeVisible();
+  await obr.waitForTimeout(2500); // dojedou řádky karty
+  await obrazovka(obr, 'obr-zbytek');
   for (let i = 0; i < 3; i++) await dalsiKlik.click();
   await expect(obr.getByText('NA STUPNÍCH VÍTĚZŮ')).toHaveCount(3);
   await obrazovka(obr, 'obr-tabulka');

@@ -211,12 +211,13 @@ Obrazovka se ovládá jen z administrace, sekce **Obraz.** Režim **AUTOMATICKY*
 
 **Vyhlášení:** po uzavření finále klikejte na **Další**. Pod tlačítkem je vždy napsané, co další klik udělá.
 
-1. Tabulka konečného pořadí odkryje 6., 5. a 4. místo. Tyto týmy dostanou potlesk od stolů. Řádky 1 až 3 zůstanou zakryté s nápisem **NA STUPNÍCH VÍTĚZŮ**.
-2. Další klik přepne na **stupně vítězů**, zatím prázdné.
-3. Kliky odkryjí 3., 2. a nakonec 1. místo i se jmény členů týmu. Mezi kliky pozvěte tým dopředu, pogratulujte a předejte cenu.
-4. Po vítězi přijdou konfety a hláška **GRATULUJEME VÍTĚZŮM, DĚKUJEME VŠEM**. Obrazovka zůstane na stupních, dokud ji nepřepnete, třeba na společnou fotku.
+1. Při 7 a více týmech první klik ukáže kartu **KONEČNÉ POŘADÍ, 7. AŽ 12. MÍSTO** (nebo až do posledního místa) se všemi týmy najednou, bez procent. Poděkujte všem, potlesk.
+2. Další kliky přepnou na tabulku konečného pořadí a odkryjí 6., 5. a 4. místo. Tyto týmy dostanou potlesk od stolů. Řádky 1 až 3 zůstanou zakryté s nápisem **NA STUPNÍCH VÍTĚZŮ**.
+3. Další klik přepne na **stupně vítězů**, zatím prázdné.
+4. Kliky odkryjí 3., 2. a nakonec 1. místo i se jmény členů týmu. Mezi kliky pozvěte tým dopředu, pogratulujte a předejte cenu.
+5. Po vítězi přijdou konfety a hláška **GRATULUJEME VÍTĚZŮM, DĚKUJEME VŠEM**. Obrazovka zůstane na stupních, dokud ji nepřepnete, třeba na společnou fotku.
 
-Při 4 týmech tabulka odkryje jen 4. místo, při 3 a méně se jde rovnou na stupně.
+Při 6 a méně týmech se karta neukáže. Při 4 týmech tabulka odkryje jen 4. místo, při 3 a méně se jde rovnou na stupně. Karta je bez procent, protože místa od 7. dál vznikají v různých kolech.
 
 Klávesa **F** v okně obrazovky přepíná celou obrazovku. Když se okno obrazovky zavře, otevřete ho znovu tlačítkem **Otevřít obrazovku**. Nic se neztratí.
 

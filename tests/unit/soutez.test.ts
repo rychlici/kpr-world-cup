@@ -853,3 +853,46 @@ describe('slavnostní vyhlášení', () => {
     expect([dva.pohled, dva.naStupnich, dva.max]).toEqual(['stupne', 2, 2]);
   });
 });
+
+describe('vyhlášení s kartou 7. místa a dalších', () => {
+  it('12 jednotek: karta, pak tabulka od 6. místa, stupně, konfety', () => {
+    const kroky = Array.from({ length: 10 }, (_, i) => stavVyhlaseni(6, i, 12));
+    expect(kroky[0].max).toBe(8);
+    expect(kroky.map((v) => [v.pohled, v.odkrytoTabulka, v.odkrytoStupne])).toEqual([
+      ['zbytek', 0, 0],
+      ['zbytek', 0, 0],
+      ['tabulka', 1, 0],
+      ['tabulka', 2, 0],
+      ['tabulka', 3, 0],
+      ['stupne', 3, 0],
+      ['stupne', 3, 1],
+      ['stupne', 3, 2],
+      ['stupne', 3, 3],
+      ['stupne', 3, 3],
+    ]);
+    expect(kroky[0].dalsi!.tlacitko).toBe('Další: pořadí od 7. místa');
+    expect(kroky[0].dalsi!.napoveda).toContain('7. AŽ 12. MÍSTO');
+    expect(kroky[1].dalsi!.tlacitko).toBe('Další: odkrýt 6. místo');
+    expect(kroky[2].dalsi!.tlacitko).toBe('Další: odkrýt 5. místo');
+    expect(kroky[4].dalsi!.tlacitko).toBe('Další: stupně vítězů');
+    expect(kroky[7].dalsi!.tlacitko).toBe('Další: odkrýt vítěze');
+    expect(kroky[8].hotovo).toBe(true);
+    expect(kroky[7].hotovo).toBe(false);
+  });
+
+  it('7 jednotek: karta s jedním místem; 6 a méně bez karty', () => {
+    expect(stavVyhlaseni(6, 0, 7).dalsi!.napoveda).toContain('7. MÍSTO');
+    expect(stavVyhlaseni(6, 0, 6).pohled).toBe('tabulka');
+    expect(stavVyhlaseni(6, 0, 6).max).toBe(7);
+  });
+
+  it('celá soutěž: první klik ukáže kartu, druhý odkryje 6. místo', () => {
+    const sim = novaSim(0, 'tymy', 120, { velikosti: Array(8).fill(4), male: false });
+    odehrajCelou(sim, (id, _k, s) => hodnoty(50 + cislo(s.s, id)));
+    spust(sim, (s, c) => P.odhalDalsiMisto(s, c, 8));
+    expect(sim.s.obrazovka.rezim).toBe('konecne');
+    expect(stavVyhlaseni(6, sim.s.obrazovka.odhaleno, konecnePoradi(sim.s).length).pohled).toBe('zbytek');
+    spust(sim, (s, c) => P.odhalDalsiMisto(s, c, 8));
+    expect(stavVyhlaseni(6, sim.s.obrazovka.odhaleno, 8).odkrytoTabulka).toBe(1);
+  });
+});

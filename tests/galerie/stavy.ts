@@ -64,8 +64,9 @@ const tymy = (n: number, clenu = 4) => Array(n).fill(clenu);
   spust(sim, (s, c) => P.uzavriKolo(s, c, fin.id));
   uloz('12-pavouk-konec', sim, 'pavouk');
   uloz('12-pavouk-male-konec', sim, 'pavoukMale');
-  spust(sim, (s, c) => P.odhalDalsiMisto(s, c, 6));
-  spust(sim, (s, c) => P.odhalDalsiMisto(s, c, 6));
+  spust(sim, (s, c) => P.odhalDalsiMisto(s, c, 99));
+  uloz('12-konecne-zbytek', sim, 'konecne');
+  for (let i = 0; i < 3; i++) spust(sim, (s, c) => P.odhalDalsiMisto(s, c, 99));
   uloz('12-konecne', sim, 'konecne');
 }
 // 12 týmů bez malého finále.
@@ -110,6 +111,8 @@ for (const n of [24, 19]) {
   uloz(`${n}-pavouk-semi`, sim, 'pavouk');
   hrajDo(sim, 'finale');
   uloz(`${n}-pavouk-konec`, sim, 'pavouk');
+  spust(sim, (s, c) => P.odhalDalsiMisto(s, c, 99));
+  uloz(`${n}-konecne-zbytek`, sim, 'konecne');
 }
 // 25 až 48.
 for (const n of [36, 48]) {
@@ -119,6 +122,9 @@ for (const n of [36, 48]) {
   uloz(`${n}-vysledky-kval`, sim, 'vysledky');
   hrajDo(sim, 'rozstrel');
   uloz(`${n}-pavouk-rozstrel`, sim, 'pavouk');
+  hrajDo(sim, 'finale');
+  spust(sim, (s, c) => P.odhalDalsiMisto(s, c, 99));
+  uloz(`${n}-konecne-zbytek`, sim, 'konecne');
 }
 // Liga a jednotlivci.
 {
@@ -197,12 +203,13 @@ for (const n of [37, 48]) {
       uloz('dlouha-24-postupujici-rozstrel', sim, 'postupujici');
     }
     hrajDo(sim, 'finale');
-    spust(sim, (s, c) => P.odhalDalsiMisto(s, c, 6));
-    spust(sim, (s, c) => P.odhalDalsiMisto(s, c, 6));
-    spust(sim, (s, c) => P.odhalDalsiMisto(s, c, 6));
-    spust(sim, (s, c) => P.odhalDalsiMisto(s, c, 6));
-    spust(sim, (s, c) => P.odhalDalsiMisto(s, c, 6));
-    spust(sim, (s, c) => P.odhalDalsiMisto(s, c, 6));
+    spust(sim, (s, c) => P.odhalDalsiMisto(s, c, 99));
+    spust(sim, (s, c) => P.odhalDalsiMisto(s, c, 99));
+    spust(sim, (s, c) => P.odhalDalsiMisto(s, c, 99));
+    spust(sim, (s, c) => P.odhalDalsiMisto(s, c, 99));
+    spust(sim, (s, c) => P.odhalDalsiMisto(s, c, 99));
+    spust(sim, (s, c) => P.odhalDalsiMisto(s, c, 99));
+    spust(sim, (s, c) => P.odhalDalsiMisto(s, c, 99));
     uloz(`dlouha-${n}-konecne`, sim, 'konecne');
   }
 }

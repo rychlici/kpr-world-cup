@@ -369,14 +369,14 @@ function provozni(): string {
     ${sekce(11, 'Vyhlášení')}
     <p>V sekci Obraz. klikáte na jediné tlačítko <b>Další</b>. Pod ním je vždy napsané, co další klik udělá. Každý tým se odkryje jen jednou.</p>
     <div class="kroky2" style="margin-top:2mm">
-      ${krok(1, 'Tabulka odkryje 6., 5. a 4. místo. Tyto týmy dostanou potlesk od stolů.')}
-      ${krok(2, 'Místa 1 až 3 zůstanou zakrytá s nápisem NA STUPNÍCH VÍTĚZŮ.')}
+      ${krok(1, 'Při 7 a více týmech první klik ukáže kartu se 7. místem a dalšími, bez procent. Potlesk všem.')}
+      ${krok(2, 'Tabulka odkryje 6., 5. a 4. místo. Místa 1 až 3 zůstanou zakrytá s nápisem NA STUPNÍCH VÍTĚZŮ.')}
       ${krok(3, 'Další klik přepne na stupně vítězů, zatím prázdné.')}
       ${krok(4, 'Kliky odkryjí 3., 2. a 1. místo i se jmény členů. Mezi kliky zvěte tým dopředu a předejte cenu.')}
       ${krok(5, 'Po vítězi konfety a hláška Gratulujeme vítězům, děkujeme všem.')}
       ${krok(6, 'Obrazovka zůstane na stupních, třeba na společnou fotku.')}
     </div>
-    <p style="margin-top:2mm">Při 4 týmech tabulka odkryje jen 4. místo, při 3 a méně se jde rovnou na stupně.</p>
+    <p style="margin-top:2mm">Při 6 a méně týmech se karta neukáže. Při 4 týmech tabulka odkryje jen 4. místo, při 3 a méně se jde rovnou na stupně.</p>
     <div class="box tmavy" style="margin-top:3mm"><h3>Na konci</h3>Vyhlaste pořadí na obrazovce, stáhněte export výsledků a nechte aplikaci uložit zálohu. Teprve potom zavírejte okna.</div>
   </div>${pata('KPR WORLD CUP · Provozní pravidla pro lektory', sObr ? (snimek('obr-pavouk') ? 5 : 4) : 3)}</section>`;
   // Obrazové strany: každá hned za textem, ke kterému patří. Bez snímků se vynechají.
@@ -410,8 +410,9 @@ function provozni(): string {
     </div>
     ${sekceObr(11, 'Vyhlášení v obrazech')}
     <div class="snimky">
-      ${obrazek('obr-tabulka', '<b>Tabulka.</b> Místa od posledního po 4. s výsledky. První tři zůstanou zakrytá s nápisem NA STUPNÍCH VÍTĚZŮ.', 91)}
-      ${obrazek('obr-stupne', '<b>Stupně vítězů.</b> Odkrývají se 3., 2. a 1. místo. Po vítězi konfety a poděkování všem.', 91)}
+      ${obrazek('obr-zbytek', '<b>Karta od 7. místa.</b> První klik. Všechny týmy od 7. místa najednou, bez procent.', 59)}
+      ${obrazek('obr-tabulka', '<b>Tabulka.</b> Kliky odkryjí 6., 5. a 4. místo s výsledky. První tři zůstanou zakrytá.', 59)}
+      ${obrazek('obr-stupne', '<b>Stupně vítězů.</b> Odkrývají se 3., 2. a 1. místo. Po vítězi konfety a poděkování všem.', 59)}
       ${obrazek('admin-vyhlaseni', '<b>Ovládání v sekci Obraz.</b> Jedno tlačítko Další. Nad ním je vždy napsané, co další klik udělá.', 110, true)}
     </div>
   </div>${pata(PATA, snimek('obr-pavouk') ? 6 : 5)}</section>`;
