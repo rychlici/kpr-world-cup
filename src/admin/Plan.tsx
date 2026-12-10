@@ -620,13 +620,13 @@ function Nastaveni({ s }: { s: Soutez }) {
           Rozdělení do semifinále
           <select value={s.nastaveni.semifinaleZpusob} onChange={(e) => zmen({ semifinaleZpusob: (e.target as HTMLSelectElement).value as 'los' | 'had' })}>
             <option value="los">Náhodný los (výchozí)</option>
-            <option value="had">Podle pořadí z kvalifikace (hadem)</option>
+            <option value="had">Podle pořadí (hadem)</option>
           </select>
         </label>
         <p class="pozn" style="margin:0;max-width:640px">
           Týká se jen soutěže s 13 a více týmy, kde jsou dvě semifinále.
           <b> Náhodný los:</b> postupující se do dvou semifinále rozlosují náhodně, bez ohledu na skóre.
-          <b> Podle pořadí (hadem):</b> nejlepší z kvalifikace (u 13 až 18 týmů nejdřív vítězové rozjížděk, pak druzí a tak dál) se rozdělí rovnoměrně: 1. do prvního semifinále, 2. do druhého, 3. do druhého, 4. do prvního a tak dál. Silní se tak nepotkají hned v jednom semifinále.
+          <b> Podle pořadí (hadem):</b> u 13 až 18 týmů rozhoduje kvalifikace (nejdřív vítězové rozjížděk, pak druzí a tak dál), od 19 týmů rozstřely (nejdřív vítězové rozstřelů, pak druzí a tak dál). Postupující se rozdělí rovnoměrně: 1. do prvního semifinále, 2. do druhého, 3. do druhého, 4. do prvního a tak dál. Silní se tak nepotkají hned v jednom semifinále.
         </p>
       </div>
     </details>

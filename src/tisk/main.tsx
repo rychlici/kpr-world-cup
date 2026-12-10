@@ -158,7 +158,7 @@ function Listina({ s }: { s: Soutez }) {
             ))}
             {s.losy.map((l) => (
               <li key={l.koloId}>
-                Semifinále {l.zpusob === 'los' ? 'losem' : 'hadem podle kvalifikace'}: {l.skupiny.map((g, i) => `SF${i + 1} ${g.map((id) => jm(s, id)).join(', ')}`).join('; ')}.
+                Semifinále {l.zpusob === 'los' ? 'losem' : 'hadem podle pořadí'}: {l.skupiny.map((g, i) => `SF${i + 1} ${g.map((id) => jm(s, id)).join(', ')}`).join('; ')}.
               </li>
             ))}
           </ul>

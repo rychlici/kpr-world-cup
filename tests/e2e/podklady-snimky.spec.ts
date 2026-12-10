@@ -61,7 +61,9 @@ test('snímky do provozních pravidel', async ({ page, context }) => {
   await page.getByTestId('uzavrit-kolo').click();
   await potvrdDialog(page);
   // Mezi koly se střídá pavouk a rozdělení: obě obrazovky do podkladů.
-  await expect(obr.locator('[data-rezim="pavouk"]')).toBeVisible({ timeout: 35_000 });
+  // Počkej na přechod rozdělení → pavouk, ať snímek nechytí konec 15s okna.
+  await expect(obr.locator('[data-rezim="postupujici"]')).toBeVisible({ timeout: 35_000 });
+  await expect(obr.locator('[data-rezim="pavouk"]')).toBeVisible({ timeout: 20_000 });
   await obrazovka(obr, 'obr-pavouk');
   await expect(obr.locator('[data-rezim="postupujici"]')).toBeVisible({ timeout: 20_000 });
   await obrazovka(obr, 'obr-postup');

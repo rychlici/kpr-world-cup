@@ -174,7 +174,7 @@ function pravidla(): string {
   const css = `
   .param .hod { font-family:Saira; font-weight:800; font-size:15pt; line-height:1.1; margin:.6mm 0 .8mm; }
   .param h3 { font-size:8pt; color:#4a5470; }
-  table.tab.prubeh td { font-size:8.4pt; line-height:1.25; padding:.9mm 2mm; vertical-align:top; height:auto; }
+  table.tab.prubeh td { font-size:8.4pt; line-height:1.22; padding:.7mm 2mm; vertical-align:top; height:auto; }
   table.tab.prubeh td:first-child { font-family:Saira; font-weight:800; white-space:nowrap; }
   .tok { display:flex; align-items:stretch; gap:1.6mm; }
   .tok .box { flex:1; padding:2.6mm 2.8mm; }
@@ -186,14 +186,14 @@ function pravidla(): string {
   .figs .cip small { font-size:6.8pt; letter-spacing:.06em; }
   .shoda .box { padding:2mm 2.4mm; font-size:8.6pt; line-height:1.25; display:flex; gap:1.6mm; align-items:baseline; }
   .shoda .box b { font-family:Saira; font-size:11pt; }
-  .sekce { margin:2.8mm 0 1.6mm; }
-  .param .box { padding:2.4mm 3mm; font-size:9pt; }
+  .sekce { margin:2.2mm 0 1.4mm; }
+  .param .box { padding:2mm 3mm; font-size:9pt; }
   .dole { position:absolute; left:0; right:0; bottom:0; background:var(--modra); color:#fff; padding:5mm 12mm; display:flex; justify-content:space-between; font-family:Saira; font-weight:800; font-size:10.5pt; letter-spacing:.04em; }
   .dole span:last-child { color:var(--limetka); }`;
   const telo = `<section class="strana">${velkaHlava('Pravidla soutěže')}<div class="obsah" style="padding-top:3mm">
     ${sekce(1, 'O co jde')}
     <p>Soutěžíte v nepřímé srdeční masáži na figurínách, které měří každé stlačení. Nevyhrává ten, kdo mačká nejrychleji. Vyhrává ten, kdo mačká nejpřesněji.</p>
-    <div class="mrizka m4 param" style="margin-top:3mm">
+    <div class="mrizka m4 param" style="margin-top:2.4mm">
       <div class="box horni"><h3>Hloubka</h3><div class="hod">5 až 6 cm</div>Pořádně, ale ne víc.</div>
       <div class="box horni"><h3>Frekvence</h3><div class="hod">100 až 120</div>stlačení za minutu</div>
       <div class="box horni"><h3>Uvolnění</h3><div class="hod">Úplné</div>Hrudník se po každém stlačení vrátí.</div>
@@ -221,10 +221,10 @@ function pravidla(): string {
     ${sekce(5, 'Co si pohlídat')}
     <div class="mrizka m2" style="gap:0 8mm"><ul class="odr">
       <li>Pamatujte si číslo a název svého týmu. Kartu týmu mějte u sebe.</li>
-      <li>Střídejte se rychle, každá pauza snižuje skóre.</li>
+      <li>Nepřerušujte masáž, střídejte se rychle. Každá pauza snižuje účinnost resuscitace i vaše skóre.</li>
       <li>Když vás bolí záda nebo kolena, řekněte to lektorovi.</li>
     </ul><ul class="odr">
-      <li>Sledujte obrazovku. Ukazuje, kdo jde dál a kdy nastupuje. Pokus odstartuje lektor.</li>
+      <li>Sledujte obrazovku. Mezi koly se na ní střídá cesta do finále a rozdělení k figurínám. Pokus odstartuje lektor.</li>
       <li>Fandit ostatním je povolené i vítané.</li>
     </ul></div>
   </div><div class="dole"><span>NEŠKOLÍME, PŘIPRAVUJEME NA REÁLNÉ SITUACE</span><span>rychlici.cz</span></div></section>`;
@@ -299,7 +299,7 @@ function provozni(): string {
     </div>
     <p style="margin-top:2.5mm"><b>Figuríny připojujte postupně v pořadí 1 až 6.</b> Jako první připojte figurínu 1, pak 2, 3 a dál. Jen tak čísla v QCPR sedí s cedulemi a s obrazovkou. Rozjížďka s méně než 6 týmy (rozstřel, rozstřel ze shody, opravná rozjížďka): aplikace u ní napíše, které figuríny se použijí. Nepoužité figuríny nechte připojené, neodpojujte je.</p>
     ${sekce(4, 'Úvod a ukázka')}
-    <p>Ukažte čtyři hodnocené parametry: hloubku 5 až 6 cm, frekvenci 100 až 120 za minutu, úplné uvolnění a ruce ve středu hrudníku. Předveďte rychlé střídání v týmu. Kdy se kdo vystřídá, je na týmu. Řekněte nahlas, že kdo nemůže klečet nebo má potíže se zády, může fandit nebo zapisovat bez ztráty bodů pro tým. Připomeňte, že soutěž hodnotí jen stlačování hrudníku. Skutečná pomoc začíná bezpečností a voláním 155, celý postup podle ERC Guidelines 2025 trénujeme na kurzu.</p>
+    <p>Na projektor dejte <b>Pravidla soutěže</b>: tlačítko Pravidla na obrazovku v sekci Účastníci, nebo PRAVIDLA SOUTĚŽE v sekci Obraz. Ukažte čtyři hodnocené parametry: hloubku 5 až 6 cm, frekvenci 100 až 120 za minutu, úplné uvolnění a ruce ve středu hrudníku. Předveďte rychlé střídání v týmu. Kdy se kdo vystřídá, je na týmu. Řekněte nahlas, že kdo nemůže klečet nebo má potíže se zády, může fandit nebo zapisovat bez ztráty bodů pro tým. Připomeňte, že soutěž hodnotí jen stlačování hrudníku. Skutečná pomoc začíná bezpečností a voláním 155, celý postup podle ERC Guidelines 2025 trénujeme na kurzu.</p>
   </div>${pata('KPR WORLD CUP · Provozní pravidla pro lektory', 1)}</section>`;
   const s2 = `<section class="strana">${hlava()}<div class="obsah">
     ${sekce(5, 'Průběh každé rozjížďky')}
@@ -313,6 +313,7 @@ function provozni(): string {
       ${krok(7, 'Tlačítko Zveřejnit. Zápis sám přejde na další tým.')}
       ${krok(8, 'Projektor zpátky na MacBook. Další tým už stojí připravený.')}
     </div>
+    <p style="margin-top:2mm"><b>Mezi koly</b> obrazovka v režimu AUTOMATICKY každých 15 sekund střídá <b>cestu do finále</b>, u 7 až 12 týmů s malým finále i <b>cestu do malého finále</b>, a <b>rozdělení k figurínám</b>. Potřebujete obrazovku podržet? V sekci Obraz klikněte <b>Zastavit střídání</b>, zůstane ta, která je právě vidět. <b>Spustit střídání</b> ho vrátí. Zastavení platí do přípravy dalšího kola.</p>
     ${sekce(6, 'Zápis výsledků')}
     <div class="mrizka m2">
       <div class="box"><h3>Zapisujeme</h3><ul class="check"><li>Celkové skóre v procentech.</li><li>Správnou hloubku, úplné uvolnění, správnou frekvenci a správnou polohu rukou.</li><li>Jen hodnoty, které ukázala aplikace QCPR.</li></ul></div>
@@ -377,7 +378,7 @@ function provozni(): string {
     </div>
     <p style="margin-top:2mm">Při 4 týmech tabulka odkryje jen 4. místo, při 3 a méně se jde rovnou na stupně.</p>
     <div class="box tmavy" style="margin-top:3mm"><h3>Na konci</h3>Vyhlaste pořadí na obrazovce, stáhněte export výsledků a nechte aplikaci uložit zálohu. Teprve potom zavírejte okna.</div>
-  </div>${pata('KPR WORLD CUP · Provozní pravidla pro lektory', sObr ? 4 : 3)}</section>`;
+  </div>${pata('KPR WORLD CUP · Provozní pravidla pro lektory', sObr ? (snimek('obr-pavouk') ? 5 : 4) : 3)}</section>`;
   // Obrazové strany: každá hned za textem, ke kterému patří. Bez snímků se vynechají.
   const PATA = 'KPR WORLD CUP · Provozní pravidla pro lektory';
   const obrA = !sObr ? '' : `<section class="strana">${hlava()}<div class="obsah">
@@ -385,11 +386,22 @@ function provozni(): string {
     <div class="snimky">
       ${obrazek('admin-qcpr', '<b>Pruh nad rozjížďkami.</b> Co nastavit v QCPR a jak dlouhý je pokus. Lektor 1 podle něj nastaví tablet.', 186)}
       ${obrazek('admin-rozjizdka', '<b>Karta rozjížďky v administraci.</b> Lektor 2 ji vyvolá na obrazovku, pak klikne na figurínu a zapíše výsledek. Zelený štítek ZVEŘEJNĚNO znamená, že výsledek už je na obrazovce.', 186)}
-      ${obrazek('obr-rozjizdka', '<b>Obrazovka během rozjížďky.</b> Tým, číslo a barva figuríny. Aplikace nic neměří, čas běží jen v QCPR. Výsledky naskočí po zveřejnění.', 91)}
-      ${obrazek('obr-postup', '<b>Obrazovka po uzavření kola.</b> Nadpis říká, kam se postupuje. Pod ním rozdělení týmů do rozjížděk a k figurínám.', 91)}
+      ${obrazek('obr-rozjizdka', '<b>Obrazovka během rozjížďky.</b> Tým, číslo a barva figuríny. Aplikace nic neměří, čas běží jen v QCPR. Výsledky naskočí po zveřejnění.', 91, true)}
       ${obrazek('admin-figuriny', '<b>Rozjížďka s méně než 6 týmy.</b> Aplikace napíše, které figuríny se použijí. Ostatní nechte připojené.', 186)}
     </div>
   </div>${pata(PATA, 3)}</section>`;
+  const obrM = !sObr || !snimek('obr-pavouk') ? '' : `<section class="strana">${hlava()}<div class="obsah">
+    ${sekceObr(5, 'Mezi koly v obrazech')}
+    <div class="snimky">
+      ${obrazek('obr-pavouk', '<b>Cesta do finále.</b> Celá cesta turnajem s časy kol. Mezi koly se v režimu AUTOMATICKY po 15 sekundách střídá s rozdělením k figurínám, u 7 až 12 týmů s malým finále i s cestou do malého finále.', 186)}
+      ${obrazek('obr-postup', '<b>Rozdělení k figurínám.</b> Nadpis říká, kam se postupuje. Pod ním rozdělení týmů do rozjížděk a k figurínám. Chcete ho podržet? V sekci Obraz klikněte Zastavit střídání.', 91, true)}
+    </div>
+    <div class="box" style="margin-top:4mm"><h3>Co ukazuje obrazovka ve výsledcích a v cestě do finále</h3><ul class="odr">
+      <li>Limetková čára je hranice postupu. Kdo je nad ní, jde dál.</li>
+      <li>Červeně přeškrtnutý tým v soutěži jistě skončil. Přeškrtne se, až když o něm nerozhoduje žádný další výsledek ani shoda.</li>
+      <li>Štítek nebo popisek pod čarou říká, kam tým jde jinam: MALÉ FINÁLE, BOJ O POSTUP, ROZSTŘELY.</li>
+      <li>Nad 18 týmy ve sloupci ukazuje cesta do finále jen čísla týmů.</li></ul></div>
+  </div>${pata(PATA, 4)}</section>`;
   const obrB = !sObr ? '' : `<section class="strana">${hlava()}<div class="obsah">
     ${sekceObr(7, 'Shoda v obrazech')}
     <div class="snimky">
@@ -402,8 +414,8 @@ function provozni(): string {
       ${obrazek('obr-stupne', '<b>Stupně vítězů.</b> Odkrývají se 3., 2. a 1. místo. Po vítězi konfety a poděkování všem.', 91)}
       ${obrazek('admin-vyhlaseni', '<b>Ovládání v sekci Obraz.</b> Jedno tlačítko Další. Nad ním je vždy napsané, co další klik udělá.', 110, true)}
     </div>
-  </div>${pata(PATA, 5)}</section>`;
-  return dokument('KPR World Cup, provozní pravidla pro lektory', s1 + s2 + obrA + s3 + obrB, css);
+  </div>${pata(PATA, snimek('obr-pavouk') ? 6 : 5)}</section>`;
+  return dokument('KPR World Cup, provozní pravidla pro lektory', s1 + s2 + obrA + obrM + s3 + obrB, css);
 }
 
 // ---------- 5. papírová záloha turnaje ----------
@@ -504,7 +516,7 @@ function zaloha(): string {
       <li><b>Boj o 18. místo.</b> Týmy z 6. míst všech rozjížděk, stejně. Vítěz postupuje do rozstřelů.</li>
       <li><b>Nasazení do rozstřelů.</b> 16 přímo postupujících seřaďte nejdřív podle místa v rozjížďce: vítězové rozjížděk, pak druzí, třetí a čtvrtí. Týmy se stejným místem seřaďte podle procent z kvalifikace, nejvyšší první. Vítěz boje o 17. místo je nasazený 17, vítěz boje o 18. místo nasazený 18. Do rozstřelů je rozdělí hadem tabulka Nasazení do rozstřelů.</li>
       <li><b>Rozstřely.</b> Z každého rozstřelu postupují první 4, celkem 12.</li>
-      <li><b>Rozdělení do semifinále.</b> Losem (výchozí), nebo hadem podle kvalifikace. Postup je na archu Rozdělení do semifinále.</li>
+      <li><b>Rozdělení do semifinále.</b> Losem (výchozí), nebo hadem podle pořadí v rozstřelech. Postup je na archu Rozdělení do semifinále.</li>
       <li><b>Semifinále.</b> Z každého semifinále postupují první 3 do finále.</li>
       <li><b>Finále.</b> Na figurínu 1 jde vítěz semifinále 1, na figurínu 2 vítěz semifinále 2, na 3 druhý ze semifinále 1, na 4 druhý ze semifinále 2, na 5 a 6 třetí. Pořadí ve finále je konečné pořadí na místech 1 až 6.</li>
       <li><b>Konečné pořadí 7 až 24.</b> Vyplňte podle archu Konečné pořadí. Kdo vypadl v pozdějším kole, je vždy před tím, kdo vypadl dřív.</li>
@@ -609,9 +621,9 @@ function zaloha(): string {
   pridej(`${roz(1)}${roz(2)}`);
   pridej(`${roz(3)}
     ${sekce(16, 'Postupující do semifinále')}
-    <p style="margin-bottom:2mm">Sem vypište 12 postupujících z rozstřelů. Procento z kvalifikace potřebujete jen pro rozdělení hadem.</p>
-    <table class="tab mini"><thead><tr><th style="width:12mm">#</th><th style="width:16mm">Tým č.</th><th>Název týmu</th><th style="width:24mm">Z rozstřelu</th><th style="width:26mm">Kvalifikace %</th></tr></thead><tbody>
-      ${Array.from({ length: 12 }, (_, i) => `<tr><td class="saira" style="text-align:center">${i + 1}</td><td></td><td></td><td></td><td></td></tr>`).join('')}
+    <p style="margin-bottom:2mm">Sem vypište 12 postupujících z rozstřelů. Místo a procento z rozstřelu potřebujete jen pro rozdělení hadem.</p>
+    <table class="tab mini"><thead><tr><th style="width:12mm">#</th><th style="width:16mm">Tým č.</th><th>Název týmu</th><th style="width:24mm">Z rozstřelu</th><th style="width:30mm">Místo v rozstřelu</th><th style="width:24mm">Rozstřel %</th></tr></thead><tbody>
+      ${Array.from({ length: 12 }, (_, i) => `<tr><td class="saira" style="text-align:center">${i + 1}</td><td></td><td></td><td></td><td></td><td></td></tr>`).join('')}
     </tbody></table>`);
 
   // Rozdělení do semifinále
@@ -622,11 +634,11 @@ function zaloha(): string {
         <li>Čísla 12 postupujících týmů napište na stejné papírky, přeložte je a zamíchejte.</li>
         <li>Losujte před všemi. Prvních 6 vylosovaných jde do semifinále 1, na figuríny 1 až 6 v pořadí, jak byli vylosovaní.</li>
         <li>Zbylých 6 jde stejně do semifinále 2.</li></ol></div>
-      <div class="box"><h3>B. Hadem podle kvalifikace</h3><ol class="kroky">
-        <li>12 postupujících seřaďte podle procent z kvalifikace. Nejvyšší je pořadí 1.</li>
+      <div class="box"><h3>B. Hadem podle rozstřelů</h3><ol class="kroky">
+        <li>12 postupujících seřaďte: nejdřív vítězové rozstřelů, pak druzí, třetí a čtvrtí. Při stejném místě rozhodují procenta z rozstřelu. Nejlepší je pořadí 1.</li>
         <li>Rozdělte je podle tabulky níže. Obě semifinále jsou pak stejně silná.</li></ol></div>
     </div>
-    <table class="tab mini" style="margin-top:4mm"><thead><tr><th style="width:24mm">Pořadí z kvalifikace</th><th style="width:15mm">Tým č.</th><th>Název týmu</th><th style="width:26mm">Semifinále</th><th style="width:24mm">Figurína</th></tr></thead><tbody>
+    <table class="tab mini" style="margin-top:4mm"><thead><tr><th style="width:24mm">Pořadí z rozstřelů</th><th style="width:15mm">Tým č.</th><th>Název týmu</th><th style="width:26mm">Semifinále</th><th style="width:24mm">Figurína</th></tr></thead><tbody>
       ${sfHad.map((x) => `<tr><td class="saira" style="text-align:center">${x.s}</td><td></td><td></td><td class="sedy saira" style="text-align:center">${x.g}</td><td style="padding:.8mm"><div class="cip" style="background:${barva(x.f)};height:5mm;width:100%;font-size:8pt;white-space:nowrap">${x.f} ${nazevBarvy(x.f)}</div></td></tr>`).join('')}
     </tbody></table>
     ${sekce(18, 'Výsledek losu')}

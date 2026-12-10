@@ -197,11 +197,17 @@ Aplikace shodu nikdy nerozhodne sama. Když stejné celkové skóre ovlivní pos
 
 ### Losování semifinále
 
-Při 13 a více jednotkách se semifinále losuje. Los se ukáže na obrazovce s animací a po potvrzení se uzamkne. V plánu lze místo losu zvolit rozdělení **hadem podle pořadí z kvalifikace**: 1. do SF1, 2. do SF2, 3. do SF2, 4. do SF1 a tak dál, aby obě semifinále byla stejně silná.
+Při 13 a více jednotkách se semifinále losuje. Los se ukáže na obrazovce s animací a po potvrzení se uzamkne. V plánu lze místo losu zvolit rozdělení **hadem podle pořadí** (13 až 18 jednotek podle kvalifikace, od 19 podle rozstřelů): 1. do SF1, 2. do SF2, 3. do SF2, 4. do SF1 a tak dál, aby obě semifinále byla stejně silná.
 
 ## Obrazovka
 
 Obrazovka se ovládá jen z administrace, sekce **Obraz.** Režim **AUTOMATICKY** sleduje soutěž sám: úvod, aktuální rozjížďka a kdo je na řadě, výsledky kola, rozdělení týmů k figurínám pro další kolo, los. Ručně lze přepnout třeba na plán soutěže. Horní lišta pak ukazuje **Obrazovka: RUČNĚ** a obrazovka se sama nemění, dokud nevyvoláte rozjížďku nebo nezvolíte AUTOMATICKY. Obrazovka ukazuje **jen zveřejněné výsledky**.
+
+**Pravidla soutěže:** před úvodem dejte na projektor obrazovku **PRAVIDLA SOUTĚŽE**. Tlačítko **Pravidla na obrazovku** je v sekci Účastníci, režim je i v sekci Obraz. Ukazuje, že vyhrává nejpřesnější masáž, čtyři hodnocené parametry, výzvu nepřerušovat masáž a časovou osu kol.
+
+**Mezi koly** se v režimu AUTOMATICKY po 15 sekundách střídá **CESTA DO FINÁLE** (pavouk celé soutěže), u 7 až 12 jednotek s malým finále i **CESTA DO MALÉHO FINÁLE**, a **ROZDĚLENÍ K FIGURÍNÁM**. Tlačítko **Zastavit střídání** v sekci Obraz podrží obrazovku, která je právě vidět, **Spustit střídání** ho vrátí. Zastavení platí do přípravy dalšího kola. Obě cesty do finále lze zvolit i ručně.
+
+**Co znamená obrazovka ve výsledcích a v cestě do finále:** limetková čára je hranice postupu. Červeně přeškrtnutá jednotka v soutěži jistě skončila, přeškrtne se, až když o ní nerozhoduje žádný další výsledek ani shoda. Štítek nebo popisek pod čarou říká, kam jednotka jde jinam (MALÉ FINÁLE, BOJ O POSTUP, ROZSTŘELY). Nad 18 jednotek ve sloupci ukazuje cesta do finále jen čísla.
 
 **Vyhlášení:** po uzavření finále klikejte na **Další**. Pod tlačítkem je vždy napsané, co další klik udělá.
 

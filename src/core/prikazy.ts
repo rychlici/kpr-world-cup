@@ -22,6 +22,7 @@ import type {
   Hodnoty, Kolo, KontextShody, KrokShody, Los, Nastaveni, Pokus, Pole, Rezim, RezimObrazovky, Rozjizdka, Shoda, Soutez, VolbyPlanu, ZaznamHistorie,
 } from './types';
 import { POLE } from './types';
+import { NAZEV_REZIMU_OBRAZOVKY } from './zobrazeni';
 import { oznaceni, oznaceniId } from './jmena';
 
 export class ChybaPrikazu extends Error {}
@@ -364,6 +365,8 @@ export function pripravKolo(s: Soutez, ctx: Ctx, koloId: string): Vysledek {
     ko.skupiny = sl.skupiny;
     ko.stav = 'pripraveno';
     vytvorRozjizdkyKola(k, ko);
+    // Zastavené střídání platí jen pro jednu přestávku mezi koly.
+    k.obrazovka.zastaveno = null;
     h.push({ akce: 'Kolo připraveno', objekt: ko.nazev, puvodni: null, nova: sl.skupiny.map((g) => g.map((id) => jmeno(k, id))) });
   });
 }
@@ -623,11 +626,11 @@ export function opravVysledek(s: Soutez, ctx: Ctx, pokusId: string, hodnoty: Hod
       }
     }
     if (k.ukonceno && k.obrazovka.odhaleno > 0) {
-      // Oprava po konci: když změní prvních 6 míst, vyhlášení začne znovu od 6. místa.
+      // Oprava po konci: když změní prvních 6 míst, vyhlášení začne znovu od začátku.
       const prvnich6 = (x: Soutez) => konecnePoradi(x).filter((r) => r.misto <= 6).map((r) => `${r.misto}:${r.jednotkaId}`).join('|');
       if (prvnich6(s) !== prvnich6(k)) {
         k.obrazovka.odhaleno = 0;
-        hist.push({ akce: 'Vyhlášení začne znovu, oprava změnila prvních 6 míst', objekt: 'vyhlášení', puvodni: 'odhaleno', nova: 'od 6. místa' });
+        hist.push({ akce: 'Vyhlášení začne znovu, oprava změnila prvních 6 míst', objekt: 'vyhlášení', puvodni: 'odhaleno', nova: 'od začátku' });
       }
     }
   });
@@ -927,7 +930,7 @@ export function zastavStridani(s: Soutez, ctx: Ctx, rezim: RezimObrazovky): Vysl
   if (s.obrazovka.zastaveno === rezim) return beze(s);
   return zmen(s, ctx, (k, h) => {
     k.obrazovka.zastaveno = rezim;
-    h.push({ akce: 'Střídání obrazovek zastaveno', objekt: 'obrazovka', puvodni: 'střídá se', nova: rezim });
+    h.push({ akce: 'Střídání obrazovek zastaveno', objekt: 'obrazovka', puvodni: 'střídá se', nova: NAZEV_REZIMU_OBRAZOVKY[rezim] });
   });
 }
 
@@ -935,7 +938,7 @@ export function zastavStridani(s: Soutez, ctx: Ctx, rezim: RezimObrazovky): Vysl
 export function spustStridani(s: Soutez, ctx: Ctx): Vysledek {
   if (!s.obrazovka.zastaveno) return beze(s);
   return zmen(s, ctx, (k, h) => {
-    h.push({ akce: 'Střídání obrazovek spuštěno', objekt: 'obrazovka', puvodni: k.obrazovka.zastaveno ?? null, nova: 'střídá se' });
+    h.push({ akce: 'Střídání obrazovek spuštěno', objekt: 'obrazovka', puvodni: k.obrazovka.zastaveno ? NAZEV_REZIMU_OBRAZOVKY[k.obrazovka.zastaveno] : null, nova: 'střídá se' });
     k.obrazovka.zastaveno = null;
   });
 }

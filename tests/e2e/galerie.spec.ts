@@ -53,6 +53,8 @@ test('galerie obrazovek', async ({ page }) => {
       return [...new Set(out)];
     });
     zprava[nazev] = problemy;
+    // Stavy „dlouha-“ zkoušejí jména na 40 znaků: zkrácení tečkami je u nich v pořádku, z plátna ale nesmí nic vyjet.
+    expect.soft(nazev.startsWith('dlouha-') ? problemy.filter((x) => !x.startsWith('zkrácené jméno')) : problemy, nazev).toEqual([]);
     await page.screenshot({ path: resolve(CIL, `${nazev}.png`) });
   }
   writeFileSync(resolve(CIL, 'zprava.json'), JSON.stringify(zprava, null, 2));

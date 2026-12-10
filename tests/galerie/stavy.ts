@@ -137,5 +137,68 @@ for (const n of [36, 48]) {
   uloz('18-pravidla-kval2', sim, 'pravidla', { casStartu: '14:15' });
 }
 
+// Nálezy z auditů: 2. pokus kvalifikace, 21 a 19 jednotek, shoda na hranici, dlouhá liga, velká kvalifikace před startem, dlouhá jména.
+{
+  const sim = novaSim(0, 'tymy', 240, { velikosti: tymy(16), kval2: true });
+  hrajDo(sim, 'kval');
+  const k2 = aktivniKola(sim.s).find((k) => k.druh === 'kval2')!;
+  spust(sim, (s, c) => P.pripravKolo(s, c, k2.id));
+  const r = sim.s.rozjizdky.filter((x) => x.koloId === k2.id).sort((a, b) => a.cislo - b.cislo)[0];
+  spust(sim, (s, c) => P.vyvolejRozjizdku(s, c, r.id));
+  for (const p of sim.s.pokusy.filter((x) => x.rozjizdkaId === r.id)) spust(sim, (s, c) => P.ulozAZverejni(s, c, p.id, hodnoty(99 - cislo(s, p.jednotkaId))));
+  uloz('16-kval2-pavouk', sim, 'pavouk');
+  uloz('16-kval2-vysledky', sim, 'vysledky');
+}
+{
+  const sim = novaSim(0, 'tymy', 150, { velikosti: tymy(21) });
+  hrajDo(sim, 'kval');
+  uloz('21-vysledky-kval', sim, 'vysledky');
+}
+{
+  const sim = novaSim(0, 'tymy', 150, { velikosti: tymy(19) });
+  hrajDo(sim, 'boj');
+  uloz('19-vysledky-boj', sim, 'vysledky');
+}
+{
+  // 12 týmů, v 1. rozjížďce shoda 3. a 4. místa: rámeček shody pod výsledky.
+  const sim = novaSim(0, 'tymy', 120, { velikosti: [3, ...Array(11).fill(2)], male: false });
+  const kval = aktivniKola(sim.s)[0];
+  spust(sim, (s, c) => P.pripravKolo(s, c, kval.id));
+  const prvni = sim.s.rozjizdky.filter((r) => r.koloId === kval.id).sort((a, b) => a.cislo - b.cislo)[0].obsazeni.map((o) => o.jednotkaId);
+  const body = [90, 80, 70, 70, 50, 40];
+  odehrajKolo(sim, sim.s.kola.find((k) => k.id === kval.id)!, (id, _k, x) => hodnoty(prvni.includes(id) ? body[prvni.indexOf(id)] : 40 + cislo(x.s, id)));
+  uloz('12-vysledky-shoda', sim, 'vysledky');
+}
+for (const kol of [8, 12]) {
+  const sim = novaSim(0, 'tymy', 300, { velikosti: Array(6).fill(4), ligaKol: kol });
+  uloz(`liga${kol}-pravidla`, sim, 'pravidla', { casStartu: '10:30' });
+}
+for (const n of [37, 48]) {
+  const sim = novaSim(0, 'tymy', 240, { velikosti: tymy(n, 2) });
+  uloz(`${n}-pavouk-pred`, sim, 'pavouk');
+}
+{
+  const dlouhe = ['Oddělení logistiky a skladu Brno', 'Zdravotní úsek Nemocnice Ústí nad Labem', 'Servisní středisko Kostelec nad Orlicí', 'Technická podpora a údržba Praha'];
+  for (const [n, male] of [[24, null], [12, true]] as const) {
+    const sim = novaSim(0, 'tymy', 150, { velikosti: n === 12 ? [3, ...Array(11).fill(2)] : tymy(n), ...(male ? { male } : {}) });
+    sim.s.jednotky.forEach((j, i) => spust(sim, (s, c) => P.upravJednotku(s, c, j.id, { nazev: `${dlouhe[i % dlouhe.length]} ${i + 1}`.slice(0, 40) })));
+    hrajDo(sim, 'kval');
+    uloz(`dlouha-${n}-vysledky-kval`, sim, 'vysledky');
+    uloz(`dlouha-${n}-postupujici`, sim, 'postupujici');
+    if (n === 24) {
+      hrajDo(sim, 'boj');
+      uloz('dlouha-24-postupujici-rozstrel', sim, 'postupujici');
+    }
+    hrajDo(sim, 'finale');
+    spust(sim, (s, c) => P.odhalDalsiMisto(s, c, 6));
+    spust(sim, (s, c) => P.odhalDalsiMisto(s, c, 6));
+    spust(sim, (s, c) => P.odhalDalsiMisto(s, c, 6));
+    spust(sim, (s, c) => P.odhalDalsiMisto(s, c, 6));
+    spust(sim, (s, c) => P.odhalDalsiMisto(s, c, 6));
+    spust(sim, (s, c) => P.odhalDalsiMisto(s, c, 6));
+    uloz(`dlouha-${n}-konecne`, sim, 'konecne');
+  }
+}
+
 writeFileSync(process.argv[2], JSON.stringify(out));
 console.log(out.length, 'stavů');

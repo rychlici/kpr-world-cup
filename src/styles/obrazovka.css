@@ -1722,3 +1722,128 @@ body.obrazovka.bez-kurzoru * {
   line-height: 1.2;
   padding: 4px 12px;
 }
+
+/* ---------- čitelnost na projektoru a dorovnání plochého vzhledu ---------- */
+/* Vyřazení: světlejší šedá a výraznější červená čára, ať je přeškrtnutí vidět i na vybledlém projektoru. */
+.o-radek.ven,
+.o-radek.ven .o-misto,
+.o-pv-radek.ven,
+.o-pv-radek.ven .o-pv-misto {
+  color: #949fc3;
+}
+.o-radek.ven .o-jmeno,
+.o-pv-radek.ven .o-pv-jmeno {
+  text-decoration-color: #ff9ea1;
+  text-decoration-thickness: 0.14em;
+}
+/* Čip: čára přes celou šířku, ne jen přes číslici (přeškrtnutá 7 by vypadala jako psaná sedmička). */
+.o-pv-cip.ven {
+  position: relative;
+  text-decoration: none;
+  color: #949fc3;
+}
+.o-pv-cip.ven::after {
+  content: '';
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  top: 50%;
+  height: 4px;
+  margin-top: -2px;
+  border-radius: 2px;
+  background: #ff9ea1;
+}
+.o-pv-cip.f-3 {
+  color: var(--karta-2);
+}
+/* Limetkový pruh rovně, ne jako oblouk ve zaobleném rohu. */
+.o-radek,
+.o-radek.postup,
+.o-plan-radek.pripraveno {
+  border-left-color: transparent;
+  border-left-width: 0;
+}
+.o-radek.postup,
+.o-plan-radek.pripraveno {
+  position: relative;
+}
+.o-radek.postup::before,
+.o-plan-radek.pripraveno::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 8px;
+  bottom: 8px;
+  width: 6px;
+  border-radius: 3px;
+  background: var(--limetka);
+}
+.o-radek {
+  padding-left: 28px;
+}
+/* Animace losu: plné karty místo průsvitné limetky. */
+.o-postup.losuje li {
+  background: var(--karta-2);
+  color: var(--tlumena);
+}
+/* Zakryté stupně vítězů: plná karta s čárkovaným okrajem místo průhlednosti. */
+.o-stupen.skryto .o-stupen-blok {
+  opacity: 1;
+  background: var(--karta);
+  color: var(--tlumena);
+  box-shadow: inset 0 0 0 3px var(--cara);
+}
+.o-tymy-radek {
+  border-bottom-color: var(--cara);
+}
+.o-tymy-strany span {
+  background: var(--cara);
+}
+.o-stupen-clenove,
+.o-zaver-text {
+  color: var(--tlumena);
+}
+.o-zaver {
+  border-top: 2px solid var(--cara);
+}
+.o-dl-neplatny {
+  background: var(--karta-2);
+}
+.o-parametr,
+.o-pravidla-pauza,
+.o-pravidla-osa {
+  border-radius: var(--r);
+}
+/* Shoda na hranici: tabulka se nezmenší pod svůj obsah, rámeček shody je pod ní. */
+.o-vysledky.se-shodou {
+  flex: none;
+  min-height: auto;
+}
+.o-shody {
+  flex: none;
+}
+/* Dlouhá jména: sloupce se nerozšíří za plátno, 7 až 12 jednotek využije šířku, vítěz se nezakryje stupněm. */
+.o-postup.sloupcu-1 {
+  grid-template-columns: minmax(0, 1720px);
+}
+.o-postup.sloupcu-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.o-postup.sloupcu-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.o-postup.sloupcu-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.o-stupen-tym {
+  flex: none;
+}
+.o-stupen-jmeno.dlouhe {
+  font-size: 40px;
+}
+.o-stupen.misto-1 .o-stupen-jmeno.dlouhe {
+  font-size: 48px;
+}
+.o-pv-skupiny {
+  justify-content: safe center;
+}

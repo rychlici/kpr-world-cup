@@ -280,7 +280,7 @@ function Losovani({ s, kolo, kandidati, vybrany, onVyber }: { s: Soutez; kolo: K
       <p>
         Postupuje 12: {kandidati.map((id) => jm(s, id)).join(', ')}.
       </p>
-      <p class="pozn">{had ? 'Rozdělení podle kvalifikačního pořadí.' : 'Náhodný los do dvou skupin po 6, nezávislý na skóre. Po potvrzení se uzamkne.'}</p>
+      <p class="pozn">{had ? (s.plan?.format === 'k24' ? 'Rozdělení hadem podle pořadí v kvalifikaci.' : 'Rozdělení hadem podle pořadí v rozstřelech.') : 'Náhodný los do dvou skupin po 6, nezávislý na skóre. Po potvrzení se uzamkne.'}</p>
       {shody.map((x) => (
         <KartaShody key={x.klic} s={s} o={x} vybrany={vybrany} onVyber={onVyber} />
       ))}

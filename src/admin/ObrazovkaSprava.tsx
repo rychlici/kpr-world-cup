@@ -3,7 +3,7 @@ import { konecnePoradi } from '../core/poradi';
 import * as P from '../core/prikazy';
 import type { RezimObrazovky } from '../core/types';
 import { stavVyhlaseni } from '../core/vyhlaseni';
-import { maPavoukMale, NAZEV_REZIMU_OBRAZOVKY, obrazovkyMeziKoly, STRIDANI_MS, urciZobrazeni } from '../core/zobrazeni';
+import { maPavoukMale, mezikoliSeStridanim, NAZEV_REZIMU_OBRAZOVKY, obrazovkyMeziKoly, STRIDANI_MS, urciZobrazeni, zastavenoNa } from '../core/zobrazeni';
 import { obchod } from '../data/obchod';
 import { Ikona, potvrd, useTed } from '../ui/spolecne';
 import { akce } from './akce';
@@ -26,6 +26,8 @@ export function ObrazovkaSekce() {
   const ted = useTed(1000);
   const z = urciZobrazeni(s, ted);
   const st = stavObrazovky(ted, s.id, s.rev);
+  const pavoukJde = !!s.plan?.potvrzeno && s.plan.format !== 'liga';
+  const zastaveno = zastavenoNa(s);
   const vyhl = stavVyhlaseni(Math.min(6, konecnePoradi(s).length), s.obrazovka.odhaleno);
   const ram = useRef<HTMLDivElement>(null);
   const [meritko, setMeritko] = useState(0.3);
@@ -73,7 +75,7 @@ export function ObrazovkaSekce() {
           <span class="stitek svetly">Teď: {NAZEV_REZIMU_OBRAZOVKY[z.rezim]}</span>
         </div>
         <div class="mrizka-rezimu" style="margin:8px 0">
-          {REZIMY.filter((r) => r !== 'pavoukMale' || maPavoukMale(s)).filter((r) => (r !== 'pavouk' && r !== 'pavoukMale') || (!!s.plan && s.plan.format !== 'liga')).map((r) => (
+          {REZIMY.filter((r) => r !== 'pavoukMale' || maPavoukMale(s)).filter((r) => (r !== 'pavouk' && r !== 'pavoukMale') || pavoukJde).map((r) => (
             <button
               key={r}
               class={`tl male ${s.obrazovka.rezim === r ? 'zvoleno' : ''}`}
@@ -86,11 +88,11 @@ export function ObrazovkaSekce() {
           ))}
         </div>
         <p class="pozn">AUTOMATICKY sleduje aktuální kolo. Obrazovka ukazuje jen zveřejněné výsledky.</p>
-        {obrazovkyMeziKoly(s).length > 1 && (
+        {pavoukJde && obrazovkyMeziKoly(s).length > 1 && (
           <div class="radek" style="margin:6px 0 10px;align-items:center" data-testid="stridani">
-            {s.obrazovka.zastaveno ? (
+            {zastaveno ? (
               <>
-                <span class="stitek svetly" data-testid="stridani-stav">Střídání zastaveno: {NAZEV_REZIMU_OBRAZOVKY[s.obrazovka.zastaveno]}</span>
+                <span class="stitek svetly" data-testid="stridani-stav">Střídání zastaveno do přípravy dalšího kola: {NAZEV_REZIMU_OBRAZOVKY[zastaveno]}</span>
                 <button class="tl hlavni" disabled={o.jenCteni} onClick={() => akce((x, c) => P.spustStridani(x, c), { hotovo: 'Obrazovky se mezi koly zase střídají.' })} data-testid="spustit-stridani">
                   Spustit střídání
                 </button>
@@ -100,19 +102,22 @@ export function ObrazovkaSekce() {
                 <span class="stitek svetly" data-testid="stridani-stav">
                   Mezi koly se po {STRIDANI_MS / 1000} s střídá: {obrazovkyMeziKoly(s).map((r) => NAZEV_REZIMU_OBRAZOVKY[r].toLowerCase()).join(', ')}
                 </span>
-                <button
-                  class="tl"
-                  disabled={o.jenCteni}
-                  onClick={() => {
-                    const ted2 = Date.now();
-                    const ted0 = urciZobrazeni(s, ted2).rezim;
-                    const na = obrazovkyMeziKoly(s).includes(ted0) ? ted0 : obrazovkyMeziKoly(s)[obrazovkyMeziKoly(s).length - 1];
-                    void akce((x, c) => P.zastavStridani(x, c, na), { hotovo: `Střídání zastaveno, obrazovka zůstane na: ${NAZEV_REZIMU_OBRAZOVKY[na].toLowerCase()}.` });
-                  }}
-                  data-testid="zastavit-stridani"
-                >
-                  Zastavit střídání
-                </button>
+                {mezikoliSeStridanim(s, ted) ? (
+                  <button
+                    class="tl"
+                    disabled={o.jenCteni}
+                    onClick={() => {
+                      // Zastaví na obrazovce, kterou lektor právě vidí v řádku Teď.
+                      const na = obrazovkyMeziKoly(s).includes(z.rezim) ? z.rezim : obrazovkyMeziKoly(s)[obrazovkyMeziKoly(s).length - 1];
+                      void akce((x, c) => P.zastavStridani(x, c, na), { hotovo: `Střídání zastaveno, obrazovka zůstane na: ${NAZEV_REZIMU_OBRAZOVKY[na].toLowerCase()}.` });
+                    }}
+                    data-testid="zastavit-stridani"
+                  >
+                    Zastavit střídání
+                  </button>
+                ) : (
+                  <span class="pozn">Zastavit jde, když obrazovka v režimu AUTOMATICKY ukazuje přestávku mezi koly.</span>
+                )}
               </>
             )}
           </div>

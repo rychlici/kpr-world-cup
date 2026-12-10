@@ -32,6 +32,11 @@ function kamDal(s: Soutez, sh: Shoda, id: string): string | null {
   const i = kola.findIndex((k) => k.id === sh.koloId);
   const kolo = kola[i];
   if (kolo && kolo.stav !== 'uzavreno' && sh.kontext === 'postup') return kamDalPodleMista(s, kolo, id);
+  // Kolo je uzavřené a další ještě není připravené: místo v kole už cíl určuje (u 19 až 24 třeba rovnou ROZSTŘELY, i když se boje ještě nehrály).
+  if (kolo && kolo.stav === 'uzavreno' && sh.kontext === 'postup' && kola[i + 1]?.stav === 'planovano') {
+    const podleMista = kamDalPodleMista(s, kolo, id);
+    if (podleMista) return podleMista;
+  }
   let nejakeOk = false;
   for (const k of kola.slice(i + 1)) {
     if (k.stav === 'uzavreno') continue;
@@ -42,7 +47,7 @@ function kamDal(s: Soutez, sh: Shoda, id: string): string | null {
       if (sl.kandidatiLosu.includes(id)) return k.nazev;
       continue;
     }
-    if (sl.skupiny.length > 1) {
+    if (sl.skupiny.length > 1 || k.druh === 'boj') {
       const g = sl.skupiny.findIndex((x) => x.includes(id));
       if (g >= 0) return nazevSkupiny(s, k, g);
     }

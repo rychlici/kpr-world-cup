@@ -135,7 +135,7 @@ export function PoradiSekce() {
           {s.losy.map((l) => (
             <div key={l.koloId}>
               <p class="pozn">
-                {l.zpusob === 'los' ? 'Náhodný los' : 'Hadem podle kvalifikace'}, {l.uzamceno ? `uzamčeno ${new Date(l.uzamceno).toLocaleTimeString('cs-CZ')} (${l.kdo})` : 'neuzamčeno'}
+                {l.zpusob === 'los' ? 'Náhodný los' : 'Hadem podle pořadí'}, {l.uzamceno ? `uzamčeno ${new Date(l.uzamceno).toLocaleTimeString('cs-CZ')} (${l.kdo})` : 'neuzamčeno'}
               </p>
               {l.skupiny.map((g, i) => (
                 <p key={i}>

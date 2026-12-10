@@ -25,7 +25,9 @@ export function prubeh(s: Soutez): Prubeh {
     const sl = slozeniKola(s, d);
     return {
       cast: 'MEZI KOLY',
-      dalsiKrok: sl.potrebujeLos ? 'Vylosujte a uzamkněte semifinále.' : `Připravte kolo ${d.nazev}.`,
+      dalsiKrok: otevreneShody(s).length > 0
+        ? 'Rozhodněte shodu, která mění složení dalšího kola.'
+        : sl.potrebujeLos ? 'Vylosujte a uzamkněte semifinále.' : `Připravte kolo ${d.nazev}.`,
       ...prazdne,
     };
   }

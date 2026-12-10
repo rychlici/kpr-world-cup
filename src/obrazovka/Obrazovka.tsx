@@ -11,7 +11,7 @@ import { casovaOsa } from '../core/skluz';
 import type { Kolo, Rozjizdka, Soutez } from '../core/types';
 import { POLE } from '../core/types';
 import { dalsiKolo, hranicePostupu, osaPravidel, rozjizdkaHotova, urciZobrazeni, type Zobrazeni } from '../core/zobrazeni';
-import { osudVKole, pavouk, type SloupecPavouka, type UcastnikPavouka } from '../core/pavouk';
+import { osudVKole, pavouk, skupinaJista, type SloupecPavouka, type UcastnikPavouka } from '../core/pavouk';
 import * as db from '../data/db';
 import { posli, poslouchej } from '../data/sync';
 import { hodiny, pricistMinuty, useTed } from '../ui/spolecne';
@@ -125,6 +125,9 @@ function useCelaObrazovka() {
 
 const jmeno = (s: Soutez, id: string) => (s.jednotky.some((j) => j.id === id) ? oznaceniId(s, id) : '');
 const cislo = (s: Soutez, id: string) => s.jednotky.find((j) => j.id === id)?.cislo ?? 0;
+/** Číslo před jménem, jen když ho označení samo neobsahuje („6. ODDĚLENÍ…“ už číslo má). */
+const CisloPred = ({ s, id }: { s: Soutez; id: string }) =>
+  jmeno(s, id).startsWith(`${cislo(s, id)}.`) ? null : <span class="o-cislo">{cislo(s, id)}</span>;
 
 function Sanitka({ cislo: c }: { cislo: number }) {
   return (
@@ -339,24 +342,26 @@ function VysledkyPohled({ s, z, ted }: { s: Soutez; z: Zobrazeni; ted: number })
   return (
     <>
       <Hlava s={s} titul={`VÝSLEDKY: ${kolo.nazev}`} podtitul={kolo.stav === 'uzavreno' ? 'KONEČNÉ VÝSLEDKY KOLA' : 'PRŮBĚŽNÉ VÝSLEDKY'} ted={ted} />
-      <div class={`o-vysledky ${vice || t ? 'vedle' : ''} ${pk.skupiny.length >= 4 ? 'ctyri' : ''}`}>
+      <div class={`o-vysledky ${vice || t ? 'vedle' : ''} ${pk.skupiny.length >= 4 ? 'ctyri' : ''} ${relevantni.length > 0 ? 'se-shodou' : ''}`}>
         {pk.skupiny.map((g, gi) => {
           const radky = [...g.radky].sort((a, b) => a.pozice - b.pozice);
           const pocet = radky.length + g.bezVysledku.length;
           const rm = vice || t ? { sloupcu: 1, radku: Math.max(pocet, 1), vel: pocet > 9 ? 's' : pocet > 6 || pk.skupiny.length >= 4 ? 'm' : 'l' } : rozmerTabulky(pocet);
+          // Pod tabulkou je rámeček shody: menší řádky, ať se vejde obojí.
+          if (relevantni.length > 0) rm.vel = rm.vel === 'xl' ? 'l' : rm.vel === 'l' ? 'm' : 's';
           return (
             <section key={gi} class="o-skupina">
-              {vice && <h2>{g.nazev}</h2>}
+              {(vice || kolo.druh === 'boj') && <h2>{g.nazev}</h2>}
               <div class={`o-tabulka vel-${rm.vel}`} style={{ gridTemplateRows: `repeat(${rm.radku}, auto)`, gridTemplateColumns: `repeat(${rm.sloupcu}, 1fr)` }}>
-                {radky.map((r) => {
+                {radky.map((r, idx) => {
                   const shoda = g.shody.find((o) => o.jednotky.includes(r.jednotkaId) && o.relevantni);
                   // Pod čarou: když je výsledek skupiny jistý, ukaž, kam jednotka jde, nebo ji přeškrtni.
-                  const jiste = kolo.stav === 'uzavreno' || (g.kompletni && !g.shody.some((o) => o.relevantni));
+                  const jiste = skupinaJista(s, kolo, g);
                   const osud = hranice !== null && r.pozice >= hranice && jiste ? osudVKole(s, kolo, r.pozice) : null;
                   return (
                     <div
                       key={r.jednotkaId}
-                      class={`o-radek ${hranice !== null && r.pozice === hranice - 1 ? 'hranice' : ''} ${hranice !== null && r.pozice < hranice ? 'postup' : ''} ${osud?.stav === 'ven' ? 'ven' : ''} ${osud?.stav === 'jinam' ? 'jinam' : ''}`}
+                      class={`o-radek ${hranice !== null && idx === hranice - 1 ? 'hranice' : ''} ${(hranice !== null && r.pozice < hranice && !shoda) || osud?.stav === 'postup' ? 'postup' : ''} ${osud?.stav === 'ven' ? 'ven' : ''} ${osud?.stav === 'jinam' ? 'jinam' : ''}`}
                       data-testid="o-radek"
                     >
                       <span class="o-misto">{r.misto}.</span>
@@ -375,7 +380,7 @@ function VysledkyPohled({ s, z, ted }: { s: Soutez; z: Zobrazeni; ted: number })
                   </div>
                 ))}
               </div>
-              {vice && <PodCarou s={s} kolo={kolo} radky={radky} hranice={hranice} jiste={kolo.stav === 'uzavreno' || (g.kompletni && !g.shody.some((o) => o.relevantni))} />}
+              {vice && <PodCarou s={s} kolo={kolo} radky={radky} hranice={hranice} jiste={skupinaJista(s, kolo, g)} />}
             </section>
           );
         })}
@@ -437,11 +442,13 @@ function PodCarou({ s, kolo, radky, hranice, jiste }: { s: Soutez; kolo: Kolo; r
   for (const r of radky) {
     if (r.pozice < hranice) continue;
     const o = osudVKole(s, kolo, r.pozice);
-    if (o.stav === 'jinam' && o.stitek) podle.set(o.stitek, [...(podle.get(o.stitek) ?? []), r.misto]);
+    if ((o.stav === 'jinam' || o.stav === 'postup') && o.stitek) podle.set(o.stitek, [...(podle.get(o.stitek) ?? []), r.misto]);
   }
   if (podle.size === 0) return null;
   const mista = (m: number[]) => {
     const u = [...new Set(m)].sort((a, b) => a - b);
+    // Tři a víc jednotek (i se sdíleným místem) jsou rozsah: 4., 4. a 6. je „4. AŽ 6.“.
+    if (m.length >= 3 && u.length >= 2) return `${u[0]}. AŽ ${u[u.length - 1]}.`;
     return u.length === 1 ? `${u[0]}.` : u.length === 2 ? `${u[0]}. A ${u[1]}.` : `${u[0]}. AŽ ${u[u.length - 1]}.`;
   };
   return (
@@ -490,7 +497,7 @@ function PostupujiciPohled({ s, z, ted }: { s: Soutez; z: Zobrazeni; ted: number
             <ul>
               {g.map((id, j) => (
                 <li key={id} style={{ animationDelay: `${i * 0.25 + j * 0.08}s` }}>
-                  {kFigurinam ? <Sanitka cislo={(j % 6) + 1} /> : <span class="o-cislo">{cislo(s, id)}</span>}
+                  {kFigurinam ? <Sanitka cislo={(j % 6) + 1} /> : <CisloPred s={s} id={id} />}
                   <span>{jmeno(s, id)}</span>
                 </li>
               ))}
@@ -555,7 +562,7 @@ function LosPohled({ s, ted }: { s: Soutez; ted: number }) {
             <ul>
               {kand.map((id) => (
                 <li key={id}>
-                  <span class="o-cislo">{cislo(s, id)}</span>
+                  <CisloPred s={s} id={id} />
                   <span>{jmeno(s, id)}</span>
                 </li>
               ))}
@@ -573,7 +580,7 @@ function LosPohled({ s, ted }: { s: Soutez; ted: number }) {
   let idx = 0;
   return (
     <>
-      <Hlava s={s} titul={los.zpusob === 'los' ? 'LOSOVÁNÍ SEMIFINÁLE' : 'ROZDĚLENÍ DO SEMIFINÁLE'} podtitul={los.uzamceno ? 'LOS JE UZAMČEN' : los.zpusob === 'had' ? 'PODLE POŘADÍ V KVALIFIKACI' : undefined} ted={ted} />
+      <Hlava s={s} titul={los.zpusob === 'los' ? 'LOSOVÁNÍ SEMIFINÁLE' : 'ROZDĚLENÍ DO SEMIFINÁLE'} podtitul={los.uzamceno ? 'LOS JE UZAMČEN' : los.zpusob === 'had' ? (s.plan?.format === 'k24' ? 'PODLE POŘADÍ V KVALIFIKACI' : 'PODLE POŘADÍ V ROZSTŘELECH') : undefined} ted={ted} />
       <div class={`o-postup sloupcu-${los.skupiny.length} ${animace ? 'losuje' : 'odhaleno'}`}>
         {los.skupiny.map((g, i) => (
           <section key={i} class="o-postup-skupina">
@@ -674,7 +681,7 @@ function StupneVitezu({ s, ted, radky, odkryto }: { s: Soutez; ted: number; radk
               <div class="o-stupen-tym">
                 {videt && (
                   <>
-                    <div class="o-stupen-jmeno">{jmeno(s, r.jednotkaId)}</div>
+                    <div class={`o-stupen-jmeno ${jmeno(s, r.jednotkaId).length > 24 ? 'dlouhe' : ''}`}>{jmeno(s, r.jednotkaId)}</div>
                     {lidi.length > 0 && (
                       <div class={`o-stupen-clenove ${lidi.length > 5 ? 'mnoho' : ''}`}>
                         {lidi.map((x) => (
@@ -900,6 +907,10 @@ const PARAMETRY = [
 function PravidlaPohled({ s }: { s: Soutez }) {
   const tymy = s.rezim === 'tymy';
   const zastavky = osaPravidel(s);
+  // Dlouhá liga (8 a víc kol) se na jeden řádek nevejde: první kolo, kolik kol je mezi, a poslední dvě.
+  const osa: ({ id: string; nazev: string; druh: string; cas: string | null } | null)[] =
+    zastavky.length > 7 ? [zastavky[0], null, ...zastavky.slice(-2)] : zastavky;
+  const mezi = zastavky.length - 3;
   return (
     <div class="o-pravidla" data-testid="o-pravidla">
       <div class="o-pravidla-hlava">
@@ -926,13 +937,17 @@ function PravidlaPohled({ s }: { s: Soutez }) {
       <div class="o-pravidla-pata">
         {zastavky.length > 0 && (
           <div class="o-pravidla-osa" data-testid="o-pravidla-osa">
-            {zastavky.map((k, i) => (
-              <Fragment key={k.id}>
+            {osa.map((k, i) => (
+              <Fragment key={k?.id ?? 'mezi'}>
                 {i > 0 && <span class="o-osa-cara" />}
-                <span class={`o-osa-kolo ${k.druh === 'finale' ? 'finale' : ''}`}>
-                  {k.cas && <span class="o-osa-cas">{k.cas}</span>}
-                  {k.nazev}
-                </span>
+                {k ? (
+                  <span class={`o-osa-kolo ${k.druh === 'finale' ? 'finale' : ''}`}>
+                    {k.cas && <span class="o-osa-cas">{k.cas}</span>}
+                    {k.nazev}
+                  </span>
+                ) : (
+                  <span class="o-osa-kolo">+ {mezi} {mezi < 5 ? 'KOLA' : 'KOL'}</span>
+                )}
               </Fragment>
             ))}
           </div>
@@ -1008,7 +1023,8 @@ const PAVOUK_RADKU_MAX = 18;
 
 function PavoukPohled({ s, ted, druh }: { s: Soutez; ted: number; druh: 'hlavni' | 'male' }) {
   const p = pavouk(s, druh) ?? (druh === 'male' ? pavouk(s, 'hlavni') : null);
-  if (!p) return <PlanSouteze s={s} ted={ted} />;
+  if (!p || p.sloupce.length === 0) return <PlanSouteze s={s} ted={ted} />;
+  const bojHotovy = s.kola.some((k) => k.druh === 'boj' && k.stav === 'uzavreno');
   const pocty = p.sloupce.map((sl) => sl.skupiny.reduce((a, g) => a + Math.max(g.ucastnici.length, g.volnych), 0));
   const kompaktni = pocty.map((n) => n > PAVOUK_RADKU_MAX);
   const nejvic = Math.max(1, ...pocty.filter((_, i) => !kompaktni[i]));
@@ -1035,16 +1051,16 @@ function PavoukPohled({ s, ted, druh }: { s: Soutez; ted: number; druh: 'hlavni'
       {kompaktni.some((x) => x) && (
         <div class="o-pv-legenda" data-testid="o-pv-legenda">
           <span>
-            <span class="o-pv-cip hraje f-2">7</span> {s.rezim === 'tymy' ? 'ČÍSLO TÝMU' : 'ČÍSLO SOUTĚŽÍCÍHO'}
+            <span class="o-pv-cip hraje f-2">12</span> {s.rezim === 'tymy' ? 'ČÍSLO TÝMU' : 'ČÍSLO SOUTĚŽÍCÍHO'}
           </span>
           {stavyCipu.has('ven') && (
             <span>
-              <span class="o-pv-cip ven">7</span> V SOUTĚŽI SKONČIL
+              <span class="o-pv-cip ven">12</span> V SOUTĚŽI SKONČIL
             </span>
           )}
           {stavyCipu.has('jinam') && (
             <span>
-              <span class="o-pv-cip jinam">7</span> HRAJE BOJ O POSTUP
+              <span class="o-pv-cip jinam">12</span> {bojHotovy ? 'HRÁL BOJ O POSTUP' : 'HRAJE BOJ O POSTUP'}
             </span>
           )}
         </div>

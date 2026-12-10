@@ -1,6 +1,6 @@
 // Co ukazuje veřejná obrazovka. Režim AUTOMATICKY sleduje aktuální kolo.
 import { rozjizdkaHotova, stavRozjizdky } from './casovac';
-import { aktivniKola, koloDruhu, slozeniKola } from './poradi';
+import { aktivniKola, koloDruhu, losSedi, slozeniKola } from './poradi';
 import { casovaOsa } from './skluz';
 import { cerstvyVysledekRozstrelu } from './rozstrel';
 import type { Kolo, Rozjizdka, RezimObrazovky, Soutez } from './types';
@@ -107,7 +107,8 @@ export function urciZobrazeni(s: Soutez, ted: number): Zobrazeni {
   const dalsi = dalsiKolo(s);
   if (dalsi?.druh === 'semi') {
     const los = s.losy.find((l) => l.koloId === dalsi.id);
-    if (los) return { ...zakl, rezim: 'los', kolo: dalsi };
+    // Starý los (po opravě se změnili postupující) se neukazuje.
+    if (los && losSedi(los, slozeniKola(s, dalsi).kandidatiLosu)) return { ...zakl, rezim: 'los', kolo: dalsi };
   }
   if (posledni && dalsi) {
     const sl = slozeniKola(s, dalsi);
@@ -133,31 +134,65 @@ export function maPavoukMale(s: Soutez): boolean {
   return s.plan?.format === 'k12' && !!koloDruhu(s, 'male');
 }
 
+/** Na které obrazovce zastavené střídání stojí (pavouk malého finále, který už neplatí, je pavouk), nebo null. */
+export function zastavenoNa(s: Soutez): RezimZobrazeni | null {
+  const z = s.obrazovka.zastaveno;
+  if (!z || z === 'auto') return null;
+  const moznosti = obrazovkyMeziKoly(s);
+  if (moznosti.includes(z)) return z;
+  if (z === 'pavoukMale' && moznosti.includes('pavouk')) return 'pavouk';
+  return moznosti[moznosti.length - 1];
+}
+
 function stridaniMeziKoly(s: Soutez, ted: number): RezimZobrazeni {
   const moznosti = obrazovkyMeziKoly(s);
-  const z = s.obrazovka.zastaveno;
-  if (z) return moznosti.includes(z as RezimZobrazeni) ? (z as RezimZobrazeni) : moznosti[moznosti.length - 1];
-  return moznosti[Math.floor(ted / STRIDANI_MS) % moznosti.length];
+  return zastavenoNa(s) ?? moznosti[Math.floor(ted / STRIDANI_MS) % moznosti.length];
+}
+
+/** Jsme v AUTOMATICKY mezi koly, kde se obrazovky střídají (nebo by střídaly, kdyby nebylo zastaveno)? */
+export function mezikoliSeStridanim(s: Soutez, ted: number): boolean {
+  if (s.obrazovka.rezim !== 'auto') return false;
+  const moznosti = obrazovkyMeziKoly(s);
+  return moznosti.length > 1 && moznosti.includes(urciZobrazeni(s, ted).rezim);
 }
 
 /** Střídají se teď obrazovky mezi koly (AUTOMATICKY, mezi koly, nezastaveno)? */
 export function stridaniBezi(s: Soutez, ted: number): boolean {
-  const z = urciZobrazeni(s, ted);
-  return s.obrazovka.rezim === 'auto' && !s.obrazovka.zastaveno && obrazovkyMeziKoly(s).length > 1 && obrazovkyMeziKoly(s).includes(z.rezim);
+  return !s.obrazovka.zastaveno && mezikoliSeStridanim(s, ted);
 }
 
-/** Začátek každého kola: čas podle času startu, jinak minuta od začátku soutěže („+12 MIN“). */
+/**
+ * Začátek každého kola: čas podle času startu, jinak minuta od začátku soutěže („+12 MIN“).
+ * Po zahájení se odehrané rozjížďky berou podle skutečného času a další kola se posunou za ně.
+ */
 export function zacatkyKol(s: Soutez): Record<string, string> {
   const n = s.nastaveni;
+  const t0 = s.zahajeno;
   const min: Record<string, number> = {};
   let acc = n.uvod;
   for (const krok of casovaOsa(s)) {
-    if (!(krok.koloId in min)) min[krok.koloId] = acc;
-    acc += krok.delka + n.prechod;
+    const start = t0 && krok.zacatek !== null ? (krok.zacatek - t0) / 60000 : acc;
+    if (!(krok.koloId in min)) min[krok.koloId] = start;
+    const konec = t0 && krok.konec !== null ? (krok.konec - t0) / 60000 : start + krok.delka;
+    acc = Math.max(acc, konec + n.prechod);
   }
   const out: Record<string, string> = {};
-  for (const [id, m] of Object.entries(min)) out[id] = s.casStartu ? pricti(s.casStartu, m) : `+${m} MIN`;
+  for (const [id, m] of Object.entries(min)) {
+    // Po zahájení se počítá od skutečného startu: čas startu se posune o to, o kolik později se začalo.
+    const posun = t0 && s.casStartu ? zpozdeniStartu(s.casStartu, t0) : 0;
+    out[id] = s.casStartu ? pricti(s.casStartu, m + posun) : `+${Math.round(m)} MIN`;
+  }
   return out;
+}
+
+/** O kolik minut po plánovaném čase startu se skutečně zahájilo (místní čas, nejvýš 12 hodin, jinak 0). */
+function zpozdeniStartu(hhmm: string, t0: number): number {
+  const d = new Date(t0);
+  const [h, m] = hhmm.split(':').map(Number);
+  let rozdil = d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60 - (h * 60 + m);
+  if (rozdil < -12 * 60) rozdil += 24 * 60;
+  if (rozdil > 12 * 60) rozdil -= 24 * 60;
+  return Math.abs(rozdil) <= 12 * 60 && rozdil > 0 ? rozdil : 0;
 }
 
 /** Zastávky na časové ose pravidel: kola soutěže, před potvrzením plánu kola z návrhu plánu. 2. pokus kvalifikace je s kvalifikací jedna zastávka. */
