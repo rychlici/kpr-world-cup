@@ -3,14 +3,14 @@ import { konecnePoradi } from '../core/poradi';
 import * as P from '../core/prikazy';
 import type { RezimObrazovky } from '../core/types';
 import { stavVyhlaseni } from '../core/vyhlaseni';
-import { NAZEV_REZIMU_OBRAZOVKY, urciZobrazeni } from '../core/zobrazeni';
+import { maPavoukMale, NAZEV_REZIMU_OBRAZOVKY, obrazovkyMeziKoly, STRIDANI_MS, urciZobrazeni } from '../core/zobrazeni';
 import { obchod } from '../data/obchod';
 import { Ikona, potvrd, useTed } from '../ui/spolecne';
 import { akce } from './akce';
 import { stavObrazovky } from './HorniPruh';
 import { useObchod } from './useObchod';
 
-const REZIMY: RezimObrazovky[] = ['auto', 'uvod', 'plan', 'rozjizdka', 'vysledky', 'postupujici', 'los', 'konecne', 'zpracovani', 'cekame', 'tymy', 'abeceda'];
+const REZIMY: RezimObrazovky[] = ['auto', 'uvod', 'pravidla', 'plan', 'rozjizdka', 'vysledky', 'pavouk', 'pavoukMale', 'postupujici', 'los', 'konecne', 'zpracovani', 'cekame', 'tymy', 'abeceda'];
 
 /** Otevře okno obrazovky. Vrátí false, když ho prohlížeč zablokoval. */
 export function otevriObrazovku(): boolean {
@@ -73,7 +73,7 @@ export function ObrazovkaSekce() {
           <span class="stitek svetly">Teď: {NAZEV_REZIMU_OBRAZOVKY[z.rezim]}</span>
         </div>
         <div class="mrizka-rezimu" style="margin:8px 0">
-          {REZIMY.map((r) => (
+          {REZIMY.filter((r) => r !== 'pavoukMale' || maPavoukMale(s)).filter((r) => (r !== 'pavouk' && r !== 'pavoukMale') || (!!s.plan && s.plan.format !== 'liga')).map((r) => (
             <button
               key={r}
               class={`tl male ${s.obrazovka.rezim === r ? 'zvoleno' : ''}`}
@@ -86,6 +86,37 @@ export function ObrazovkaSekce() {
           ))}
         </div>
         <p class="pozn">AUTOMATICKY sleduje aktuální kolo. Obrazovka ukazuje jen zveřejněné výsledky.</p>
+        {obrazovkyMeziKoly(s).length > 1 && (
+          <div class="radek" style="margin:6px 0 10px;align-items:center" data-testid="stridani">
+            {s.obrazovka.zastaveno ? (
+              <>
+                <span class="stitek svetly" data-testid="stridani-stav">Střídání zastaveno: {NAZEV_REZIMU_OBRAZOVKY[s.obrazovka.zastaveno]}</span>
+                <button class="tl hlavni" disabled={o.jenCteni} onClick={() => akce((x, c) => P.spustStridani(x, c), { hotovo: 'Obrazovky se mezi koly zase střídají.' })} data-testid="spustit-stridani">
+                  Spustit střídání
+                </button>
+              </>
+            ) : (
+              <>
+                <span class="stitek svetly" data-testid="stridani-stav">
+                  Mezi koly se po {STRIDANI_MS / 1000} s střídá: {obrazovkyMeziKoly(s).map((r) => NAZEV_REZIMU_OBRAZOVKY[r].toLowerCase()).join(', ')}
+                </span>
+                <button
+                  class="tl"
+                  disabled={o.jenCteni}
+                  onClick={() => {
+                    const ted2 = Date.now();
+                    const ted0 = urciZobrazeni(s, ted2).rezim;
+                    const na = obrazovkyMeziKoly(s).includes(ted0) ? ted0 : obrazovkyMeziKoly(s)[obrazovkyMeziKoly(s).length - 1];
+                    void akce((x, c) => P.zastavStridani(x, c, na), { hotovo: `Střídání zastaveno, obrazovka zůstane na: ${NAZEV_REZIMU_OBRAZOVKY[na].toLowerCase()}.` });
+                  }}
+                  data-testid="zastavit-stridani"
+                >
+                  Zastavit střídání
+                </button>
+              </>
+            )}
+          </div>
+        )}
         <div class="nahled-obrazovky" ref={ram}>
           <iframe src="./obrazovka.html?nahled=1" title="Náhled obrazovky" style={{ transform: `scale(${meritko})` }} tabIndex={-1} />
         </div>

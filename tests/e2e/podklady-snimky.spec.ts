@@ -60,7 +60,10 @@ test('snímky do provozních pravidel', async ({ page, context }) => {
   }
   await page.getByTestId('uzavrit-kolo').click();
   await potvrdDialog(page);
-  await expect(obr.locator('[data-rezim="postupujici"]')).toBeVisible();
+  // Mezi koly se střídá pavouk a rozdělení: obě obrazovky do podkladů.
+  await expect(obr.locator('[data-rezim="pavouk"]')).toBeVisible({ timeout: 35_000 });
+  await obrazovka(obr, 'obr-pavouk');
+  await expect(obr.locator('[data-rezim="postupujici"]')).toBeVisible({ timeout: 20_000 });
   await obrazovka(obr, 'obr-postup');
 
   // Boje o postup: rozjížďka se 4 týmy, pokyn k nepoužitým figurínám.

@@ -160,6 +160,9 @@ export type RezimObrazovky =
   | 'cekame'
   | 'tymy'
   | 'abeceda'
+  | 'pravidla'
+  | 'pavouk' // cesta do finále
+  | 'pavoukMale' // cesta do malého finále (7 až 12 jednotek)
   | 'shoda'; // výsledek rozstřelu ze shody, jen krátce v režimu AUTOMATICKY
 
 export interface StavObrazovky {
@@ -168,6 +171,7 @@ export interface StavObrazovky {
   losOd: number | null; // čas spuštění animace losu
   vyvolana?: { rozjizdkaId: string; kdy: number } | null; // naposledy ručně vyvolaná rozjížďka
   vysledekShody?: { shodaId: string; krok: number; kdy: number } | null; // naposledy potvrzený rozstřel ze shody
+  zastaveno?: RezimObrazovky | null; // AUTOMATICKY mezi koly: zastavené střídání obrazovek na této obrazovce
 }
 
 export interface Soutez {

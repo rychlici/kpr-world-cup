@@ -36,7 +36,7 @@ test('celá soutěž ve dvou oknech: zápis je na obrazovce do 1 s, vyhlášení
 
   // Zbytek kola a další kola.
   await odehrajKolo(page);
-  await expect(obr.locator('[data-rezim="postupujici"], [data-rezim="vysledky"], [data-rezim="cekame"]')).toBeVisible();
+  await expect(obr.locator('[data-rezim="postupujici"], [data-rezim="pavouk"], [data-rezim="pavoukMale"], [data-rezim="vysledky"], [data-rezim="cekame"]')).toBeVisible();
   await snimek(obr, `${info.project.name}-3-po-kole`);
 
   // Výsledky kola ručně.
@@ -248,10 +248,33 @@ test('24 týmů: první 4 z rozjížďky, boje o 17. a 18. místo, rozstřely, s
     await expect(obr.getByText('ROZJÍŽĎKA 4', { exact: true })).toBeVisible();
     await snimek(obr, `${info.project.name}-k24p-0-vysledky-kvalifikace`);
   });
+  // Mezi koly se střídá pavouk a rozdělení k figurínám.
+  await sekce(page, 'obrazovka');
+  await expect(page.getByTestId('stridani-stav')).toContainText('cesta do finále, rozdělení k figurínám');
+  await expect(obr.locator('[data-rezim="pavouk"]')).toBeVisible({ timeout: 35_000 });
+  // Kvalifikace: 16 postupuje, 8 jde do bojů o postup, nikdo není přeškrtnutý.
+  const kvalSloupec = obr.getByTestId('o-pv-kval');
+  await expect(kvalSloupec.locator('[data-stav="postup"]')).toHaveCount(16);
+  await expect(kvalSloupec.locator('[data-stav="jinam"]')).toHaveCount(8);
+  await expect(kvalSloupec.locator('[data-stav="ven"]')).toHaveCount(0);
+  await expect(obr.getByTestId('o-pv-boj').locator('[data-stav="hraje"]')).toHaveCount(8);
+  await snimek(obr, `${info.project.name}-k24p-1-pavouk`);
+  await expect(obr.locator('[data-rezim="postupujici"]')).toBeVisible({ timeout: 20_000 });
+  // Zastavení: obrazovka zůstane na tom, co právě ukazuje.
+  await page.getByTestId('zastavit-stridani').click();
+  await expect(page.getByTestId('stridani-stav')).toContainText('Střídání zastaveno');
+  const drzi = await obr.locator('[data-rezim]').getAttribute('data-rezim');
+  await obr.waitForTimeout(16_000);
+  await expect(obr.locator('[data-rezim]')).toHaveAttribute('data-rezim', drzi!);
+  await page.getByTestId('spustit-stridani').click();
+  await expect(page.getByTestId('stridani-stav')).toContainText('střídá');
+  await page.getByTestId('rezim-postupujici').click();
   await expect(obr.locator('[data-rezim="postupujici"]')).toBeVisible();
   await expect(obr.getByText('BOJ O 17. MÍSTO')).toBeVisible();
   await expect(obr.getByText('BOJ O 18. MÍSTO')).toBeVisible();
   await snimek(obr, `${info.project.name}-k24p-1-postupujici-boje`);
+  await page.getByTestId('rezim-auto').click();
+  await sekce(page, 'kolo');
 
   // Boje o postup: CPR Game, 4 týmy na figurínách 1 až 4.
   const dalsi = page.getByRole('button', { name: /^Na další kolo/ });
@@ -266,7 +289,7 @@ test('24 týmů: první 4 z rozjížďky, boje o 17. a 18. místo, rozstřely, s
   await expect(obr.locator('.o-dlazdice.volna')).toHaveCount(2);
   await snimek(obr, `${info.project.name}-k24p-2-boj`);
   await odehrajKolo(page);
-  await expect(obr.getByText('ROZSTŘEL 3')).toBeVisible();
+  await expect(obr.getByText('ROZSTŘEL 3').first()).toBeVisible();
   await snimek(obr, `${info.project.name}-k24p-3-postupujici-rozstrely`);
 
   for (let i = 0; i < 4; i++) {

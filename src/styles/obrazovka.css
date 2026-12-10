@@ -1154,3 +1154,571 @@ body.obrazovka.bez-kurzoru * {
     rotate: 540deg;
   }
 }
+
+/* =====================================================================
+   Nový vzhled (12/2026): plné tmavě modré plochy, karty místo rámečků,
+   bez přechodů a stínů, limetka jen tam, kam se má dívat celá hala.
+   ===================================================================== */
+.o-jeviste {
+  --karta: #2e3c6c;
+  --karta-2: #1c2645;
+  --karta-svetla: #3a4980;
+  --tlumena: #a9b2cf;
+  --cara: #3b4a80;
+  --ven: #ff5a5f;
+  --r: 12px;
+  background: var(--modra);
+}
+.o-rezim {
+  padding: 36px 64px 44px;
+}
+.o-hlava {
+  border-bottom: 2px solid var(--cara);
+  padding-bottom: 20px;
+  margin-bottom: 28px;
+}
+.o-titul h1 {
+  font-size: 68px;
+}
+.o-podtitul {
+  font-size: 30px;
+}
+.o-plan-radek,
+.o-na-rade,
+.o-radek,
+.o-postup-skupina li,
+.o-rozpis-karta,
+.o-konecne-radek,
+.o-tymdl-tym,
+.o-probiha {
+  background: var(--karta);
+  border-radius: var(--r);
+}
+.o-plan-radek.pripraveno {
+  background: var(--karta-svetla);
+}
+.o-plan-radek.vyhlaseni {
+  background: transparent;
+}
+.o-dlazdice {
+  border-radius: var(--r);
+  box-shadow: none;
+}
+.o-dlazdice.volna {
+  background: var(--karta);
+  opacity: 0.6;
+}
+.o-dl-skore {
+  border-radius: 10px;
+}
+.o-radek.postup {
+  background: var(--karta-svetla);
+}
+.o-radek.hranice {
+  box-shadow: none;
+  position: relative;
+}
+/* Čára leží v mezeře pod řádkem: řádek se nezvětší a víc sloupců vedle sebe zůstane zarovnaných. */
+.o-radek.hranice::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -7px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--limetka);
+}
+.o-radek.ven {
+  background: var(--karta-2);
+  color: #7d88ad;
+}
+.o-radek.ven .o-misto {
+  color: #7d88ad;
+}
+.o-radek.ven .o-jmeno {
+  text-decoration: line-through;
+  text-decoration-color: var(--ven);
+  text-decoration-thickness: 0.09em;
+}
+.o-radek.jinam {
+  background: var(--karta-2);
+}
+.o-stitek {
+  flex: none;
+  font-family: var(--nadpis);
+  font-weight: 800;
+  font-size: 0.55em;
+  letter-spacing: 0.08em;
+  padding: 4px 12px;
+  border-radius: 8px;
+  background: var(--cara);
+  color: var(--bila);
+  white-space: nowrap;
+}
+.o-konecne-radek.skryto {
+  background: var(--karta-2);
+  border: 2px dashed var(--cara);
+}
+.o-tymdl-tym {
+  border-top: 0;
+  box-shadow: inset 0 6px 0 var(--limetka);
+}
+.o-shoda {
+  background: var(--karta-2);
+  border-radius: var(--r);
+}
+.o-tymy-cislo,
+.o-tymdl-cislo,
+.o-zkusebni,
+.o-na-rade-titul,
+.o-shoda-znak {
+  border-radius: 8px;
+}
+.o-znak {
+  border-radius: 10px;
+}
+
+/* ---------- pravidla soutěže ---------- */
+.o-pravidla {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+.o-pravidla-hlava {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.o-pravidla-stitek {
+  font-family: var(--nadpis);
+  font-weight: 800;
+  font-size: 30px;
+  letter-spacing: 0.14em;
+  color: var(--tlumena);
+}
+.o-pravidla-claim {
+  font-family: var(--nadpis);
+  font-weight: 800;
+  font-size: 84px;
+  line-height: 1;
+  margin: 6px 0 0;
+  white-space: nowrap;
+}
+.o-pravidla-claim em {
+  font-style: normal;
+  color: var(--limetka);
+}
+.o-pravidla-perex {
+  margin: -6px 0 0;
+  font-size: 38px;
+  color: var(--tlumena);
+}
+.o-pravidla-parametry {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 24px;
+}
+.o-parametr {
+  background: var(--karta);
+  border-radius: 16px;
+  padding: 20px 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 0;
+}
+.o-parametr svg {
+  height: 150px;
+  width: auto;
+  flex: none;
+}
+.o-parametr-nazev {
+  font-family: var(--nadpis);
+  font-weight: 700;
+  font-size: 28px;
+  letter-spacing: 0.12em;
+  color: var(--tlumena);
+}
+.o-parametr-hodnota {
+  font-family: var(--nadpis);
+  font-weight: 800;
+  font-size: 40px;
+  line-height: 1;
+  white-space: nowrap;
+}
+.o-pravidla-pauza {
+  background: var(--limetka);
+  color: var(--modra);
+  border-radius: 16px;
+  padding: 18px 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.o-pravidla-pauza-titul {
+  font-family: var(--nadpis);
+  font-weight: 800;
+  font-size: 52px;
+  line-height: 1.05;
+  white-space: nowrap;
+}
+.o-pravidla-pauza-text {
+  font-size: 32px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.o-pravidla-pata {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.o-pravidla-osa {
+  background: var(--karta);
+  border-radius: 16px;
+  padding: 16px 28px;
+  display: flex;
+  align-items: flex-end;
+  gap: 20px;
+}
+.o-osa-kolo {
+  display: flex;
+  flex-direction: column;
+  font-family: var(--nadpis);
+  font-weight: 800;
+  font-size: 32px;
+  line-height: 1.05;
+  white-space: nowrap;
+}
+.o-osa-kolo.finale {
+  color: var(--limetka);
+}
+.o-osa-cas {
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--tlumena);
+  font-variant-numeric: tabular-nums;
+}
+.o-osa-cara {
+  flex: 1;
+  min-width: 24px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--cara);
+  margin-bottom: 15px;
+}
+.o-pravidla-shoda {
+  font-size: 30px;
+  color: var(--bila);
+  padding: 0 4px;
+}
+.o-pravidla-shoda em {
+  font-style: normal;
+  font-family: var(--nadpis);
+  font-weight: 800;
+  color: var(--limetka);
+  letter-spacing: 0.06em;
+  margin-right: 10px;
+}
+
+/* ---------- pavouk ---------- */
+.o-pavouk {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  align-items: stretch;
+}
+.o-pv-sipka {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.o-pv-sipka svg {
+  width: 24px;
+  height: 48px;
+}
+.o-pv-sloupec {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  min-height: 0;
+}
+.o-pv-hlava {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: none;
+  min-width: 0;
+}
+.o-pv-nazev {
+  font-family: var(--nadpis);
+  font-weight: 800;
+  font-size: 30px;
+  letter-spacing: 0.06em;
+  color: var(--tlumena);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.o-pv-sloupec.cil .o-pv-nazev,
+.o-pv-sloupec.pripraveno .o-pv-nazev {
+  color: var(--limetka);
+}
+.o-pv-cas {
+  min-height: 1.2em;
+  font-family: var(--nadpis);
+  font-weight: 700;
+  font-size: 22px;
+  letter-spacing: 0.06em;
+  color: var(--bila);
+  font-variant-numeric: tabular-nums;
+}
+.o-pv-cas.uzavreno {
+  color: var(--tlumena);
+}
+.o-pv-cas.pripraveno {
+  color: var(--limetka);
+}
+/* Pavouk potřebuje výšku: nižší hlavička obrazovky. */
+.o-rezim-pavouk .o-hlava,
+.o-rezim-pavoukMale .o-hlava {
+  padding-bottom: 12px;
+  margin-bottom: 16px;
+}
+.o-rezim-pavouk .o-titul h1,
+.o-rezim-pavoukMale .o-titul h1 {
+  font-size: 54px;
+}
+.o-rezim-pavouk .o-podtitul,
+.o-rezim-pavoukMale .o-podtitul {
+  display: none;
+}
+.o-rezim-pavouk .o-logo-kpr,
+.o-rezim-pavoukMale .o-logo-kpr {
+  font-size: 46px;
+}
+.o-rezim-pavouk .o-logo-wc,
+.o-rezim-pavoukMale .o-logo-wc {
+  font-size: 22px;
+}
+.o-rezim-pavouk .o-hodiny,
+.o-rezim-pavoukMale .o-hodiny {
+  font-size: 44px;
+}
+.vel-s {
+  --vyska: 30px;
+  --pismo: 22px;
+}
+.vel-s .o-pv-skupina {
+  padding: 6px 14px 8px;
+}
+.vel-s .o-pv-skupina-nazev {
+  font-size: 18px;
+  margin-bottom: 0;
+}
+.vel-s .o-pv-skupiny {
+  gap: 10px;
+}
+/* Výsledky: kam jdou místa pod čarou, když je víc skupin vedle sebe. */
+.o-pod-carou {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-family: var(--nadpis);
+  font-weight: 800;
+  font-size: 26px;
+  letter-spacing: 0.04em;
+  color: var(--tlumena);
+}
+.o-pv-skupiny {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 14px;
+}
+.o-pv-skupina {
+  background: var(--karta);
+  border-radius: var(--r);
+  padding: 10px 16px 12px;
+  min-width: 0;
+}
+.o-pv-sloupec.cil .o-pv-skupina {
+  box-shadow: inset 0 0 0 3px var(--limetka);
+}
+.o-pv-skupina-nazev {
+  font-family: var(--nadpis);
+  font-weight: 700;
+  font-size: 22px;
+  letter-spacing: 0.1em;
+  color: var(--tlumena);
+  margin-bottom: 4px;
+}
+.o-pv-radek {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: var(--vyska, 44px);
+  font-size: var(--pismo, 28px);
+  min-width: 0;
+}
+.vel-xl {
+  --vyska: 62px;
+  --pismo: 40px;
+}
+.vel-l {
+  --vyska: 48px;
+  --pismo: 32px;
+}
+.vel-m {
+  --vyska: 38px;
+  --pismo: 26px;
+}
+.o-pv-pruh {
+  flex: none;
+  width: 8px;
+  height: 0.95em;
+  border-radius: 3px;
+  background: var(--fb, var(--cara));
+}
+.o-pv-misto {
+  flex: none;
+  width: 1.7em;
+  text-align: right;
+  font-family: var(--nadpis);
+  font-weight: 800;
+  color: var(--limetka);
+}
+.o-pv-jmeno {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--nadpis);
+  font-weight: 700;
+  text-transform: uppercase;
+}
+.o-pv-skore {
+  flex: none;
+  font-family: var(--nadpis);
+  font-weight: 700;
+  font-size: 0.8em;
+  color: var(--tlumena);
+  font-variant-numeric: tabular-nums;
+}
+.o-pv-stitek {
+  flex: none;
+  font-family: var(--nadpis);
+  font-weight: 800;
+  font-size: 0.5em;
+  letter-spacing: 0.08em;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--cara);
+}
+.o-pv-radek.ven {
+  color: #7d88ad;
+}
+.o-pv-radek.ven .o-pv-misto {
+  color: #7d88ad;
+}
+.o-pv-radek.ven .o-pv-jmeno {
+  text-decoration: line-through;
+  text-decoration-color: var(--ven);
+  text-decoration-thickness: 0.1em;
+}
+.o-pv-radek.jinam {
+  color: #c9cfe3;
+}
+.o-pv-volno {
+  border: 2px dashed var(--cara);
+  border-radius: 10px;
+  padding: 14px;
+  text-align: center;
+  font-family: var(--nadpis);
+  font-weight: 700;
+  font-size: 24px;
+  letter-spacing: 0.08em;
+  color: var(--tlumena);
+}
+.o-pv-cipy {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.o-pv-cip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 62px;
+  height: 46px;
+  padding: 0 6px;
+  border-radius: 9px;
+  background: var(--fb, var(--karta-svetla));
+  color: var(--bila);
+  font-family: var(--nadpis);
+  font-weight: 800;
+  font-size: 30px;
+  font-variant-numeric: tabular-nums;
+}
+.o-pv-cip.ven {
+  background: var(--karta-2);
+  color: #7d88ad;
+  text-decoration: line-through;
+  text-decoration-color: var(--ven);
+  text-decoration-thickness: 3px;
+}
+.o-pv-cip.jinam {
+  background: transparent;
+  box-shadow: inset 0 0 0 2px var(--tlumena);
+  color: var(--tlumena);
+}
+.o-pv-cip.volno {
+  background: transparent;
+  box-shadow: inset 0 0 0 2px var(--cara);
+}
+.o-pv-poznamka {
+  flex: none;
+  text-align: center;
+  font-family: var(--nadpis);
+  font-weight: 700;
+  font-size: 22px;
+  letter-spacing: 0.06em;
+  color: var(--tlumena);
+}
+.o-pv-legenda {
+  display: flex;
+  justify-content: center;
+  gap: 48px;
+  margin-top: 16px;
+  font-family: var(--nadpis);
+  font-weight: 700;
+  font-size: 22px;
+  letter-spacing: 0.06em;
+  color: var(--tlumena);
+}
+.o-pv-legenda > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.o-pv-legenda .o-pv-cip {
+  min-width: 44px;
+  height: 34px;
+  font-size: 22px;
+}
+/* 25 až 48 jednotek ve třech sloupcích: nižší řádky, ať se vejde všech 16 pod sebe. */
+.o-tabulka.vel-s .o-radek {
+  line-height: 1.2;
+  padding: 4px 12px;
+}

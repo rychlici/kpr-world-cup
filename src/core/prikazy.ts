@@ -922,6 +922,24 @@ export function nastavObrazovku(s: Soutez, ctx: Ctx, rezim: RezimObrazovky): Vys
   });
 }
 
+/** Zastaví střídání obrazovek mezi koly na té, kterou obrazovka právě ukazuje. */
+export function zastavStridani(s: Soutez, ctx: Ctx, rezim: RezimObrazovky): Vysledek {
+  if (s.obrazovka.zastaveno === rezim) return beze(s);
+  return zmen(s, ctx, (k, h) => {
+    k.obrazovka.zastaveno = rezim;
+    h.push({ akce: 'Střídání obrazovek zastaveno', objekt: 'obrazovka', puvodni: 'střídá se', nova: rezim });
+  });
+}
+
+/** Znovu spustí střídání obrazovek mezi koly. */
+export function spustStridani(s: Soutez, ctx: Ctx): Vysledek {
+  if (!s.obrazovka.zastaveno) return beze(s);
+  return zmen(s, ctx, (k, h) => {
+    h.push({ akce: 'Střídání obrazovek spuštěno', objekt: 'obrazovka', puvodni: k.obrazovka.zastaveno ?? null, nova: 'střídá se' });
+    k.obrazovka.zastaveno = null;
+  });
+}
+
 export function odhalDalsiMisto(s: Soutez, ctx: Ctx, max: number): Vysledek {
   if (s.obrazovka.odhaleno >= max) return beze(s);
   return zmen(s, ctx, (k, h) => {

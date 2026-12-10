@@ -73,6 +73,16 @@ test('prezenční listina: vložit, prezence, rozdělit, opozdilec, obrazovka a 
   await expect(obr.locator('.o-tymy .o-tymy-radek')).toHaveCount(26);
   await expect(obr.getByRole('heading', { name: 'NAJDĚTE SVÉ JMÉNO' })).toBeVisible();
   await snimek(obr, `${info.project.name}-obrazovka-abeceda`);
+  // Pravidla soutěže: u týmů slovo TÝM a rychlé střídání.
+  await page.getByTestId('pravidla-na-obrazovku').click();
+  const pravidla = obr.getByTestId('o-pravidla');
+  await expect(pravidla).toBeVisible();
+  await expect(pravidla).toContainText('VYHRÁVÁ TÝM S NEJPŘESNĚJŠÍ MASÁŽÍ');
+  await expect(pravidla).toContainText('NEPŘERUŠUJTE MASÁŽ, STŘÍDEJTE SE RYCHLE');
+  await expect(pravidla).toContainText('Každá pauza snižuje účinnost resuscitace i vaše skóre.');
+  await expect(pravidla.locator('.o-parametr')).toHaveCount(4);
+  await expect(obr.getByTestId('o-pravidla-osa')).toContainText('FINÁLE');
+  await snimek(obr, `${info.project.name}-obrazovka-pravidla`);
 
   // Karty týmů se jmény.
   const [karty] = await Promise.all([context.waitForEvent('page'), page.getByTestId('tisk-karet').click()]);

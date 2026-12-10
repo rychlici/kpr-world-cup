@@ -1,4 +1,5 @@
 // Veřejná obrazovka pro projektor. Nic neovládá, jen čte uložený stav soutěže.
+import { Fragment } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import logoBile from '../assets/logo-bile.png';
 import { figurina, KRATKY_NAZEV_POLE, NAZEV_REZIMU } from '../core/konstanty';
@@ -9,7 +10,8 @@ import { NA_STUPNICH, stavVyhlaseni } from '../core/vyhlaseni';
 import { casovaOsa } from '../core/skluz';
 import type { Kolo, Rozjizdka, Soutez } from '../core/types';
 import { POLE } from '../core/types';
-import { dalsiKolo, hranicePostupu, rozjizdkaHotova, urciZobrazeni, type Zobrazeni } from '../core/zobrazeni';
+import { dalsiKolo, hranicePostupu, osaPravidel, rozjizdkaHotova, urciZobrazeni, type Zobrazeni } from '../core/zobrazeni';
+import { osudVKole, pavouk, type SloupecPavouka, type UcastnikPavouka } from '../core/pavouk';
 import * as db from '../data/db';
 import { posli, poslouchej } from '../data/sync';
 import { hodiny, pricistMinuty, useTed } from '../ui/spolecne';
@@ -348,11 +350,19 @@ function VysledkyPohled({ s, z, ted }: { s: Soutez; z: Zobrazeni; ted: number })
               <div class={`o-tabulka vel-${rm.vel}`} style={{ gridTemplateRows: `repeat(${rm.radku}, auto)`, gridTemplateColumns: `repeat(${rm.sloupcu}, 1fr)` }}>
                 {radky.map((r) => {
                   const shoda = g.shody.find((o) => o.jednotky.includes(r.jednotkaId) && o.relevantni);
+                  // Pod čarou: když je výsledek skupiny jistý, ukaž, kam jednotka jde, nebo ji přeškrtni.
+                  const jiste = kolo.stav === 'uzavreno' || (g.kompletni && !g.shody.some((o) => o.relevantni));
+                  const osud = hranice !== null && r.pozice >= hranice && jiste ? osudVKole(s, kolo, r.pozice) : null;
                   return (
-                    <div key={r.jednotkaId} class={`o-radek ${hranice !== null && r.pozice === hranice - 1 ? 'hranice' : ''} ${hranice !== null && r.pozice < hranice ? 'postup' : ''}`} data-testid="o-radek">
+                    <div
+                      key={r.jednotkaId}
+                      class={`o-radek ${hranice !== null && r.pozice === hranice - 1 ? 'hranice' : ''} ${hranice !== null && r.pozice < hranice ? 'postup' : ''} ${osud?.stav === 'ven' ? 'ven' : ''} ${osud?.stav === 'jinam' ? 'jinam' : ''}`}
+                      data-testid="o-radek"
+                    >
                       <span class="o-misto">{r.misto}.</span>
                       <span class="o-jmeno">{jmeno(s, r.jednotkaId)}</span>
                       {shoda && <span class="o-shoda-znak">SHODA</span>}
+                      {osud?.stitek && !vice && <span class="o-stitek">{osud.stitek}</span>}
                       <span class="o-skore">{r.skore} %</span>
                     </div>
                   );
@@ -365,6 +375,7 @@ function VysledkyPohled({ s, z, ted }: { s: Soutez; z: Zobrazeni; ted: number })
                   </div>
                 ))}
               </div>
+              {vice && <PodCarou s={s} kolo={kolo} radky={radky} hranice={hranice} jiste={kolo.stav === 'uzavreno' || (g.kompletni && !g.shody.some((o) => o.relevantni))} />}
             </section>
           );
         })}
@@ -416,6 +427,31 @@ function VysledkyPohled({ s, z, ted }: { s: Soutez; z: Zobrazeni; ted: number })
         </div>
       )}
     </>
+  );
+}
+
+/** Pod čarou u více skupin vedle sebe: kam jdou místa pod hranicí („5. A 6. MÍSTO: BOJ O POSTUP“). */
+function PodCarou({ s, kolo, radky, hranice, jiste }: { s: Soutez; kolo: Kolo; radky: { pozice: number; misto: number }[]; hranice: number | null; jiste: boolean }) {
+  if (hranice === null || !jiste) return null;
+  const podle = new Map<string, number[]>();
+  for (const r of radky) {
+    if (r.pozice < hranice) continue;
+    const o = osudVKole(s, kolo, r.pozice);
+    if (o.stav === 'jinam' && o.stitek) podle.set(o.stitek, [...(podle.get(o.stitek) ?? []), r.misto]);
+  }
+  if (podle.size === 0) return null;
+  const mista = (m: number[]) => {
+    const u = [...new Set(m)].sort((a, b) => a - b);
+    return u.length === 1 ? `${u[0]}.` : u.length === 2 ? `${u[0]}. A ${u[1]}.` : `${u[0]}. AŽ ${u[u.length - 1]}.`;
+  };
+  return (
+    <div class="o-pod-carou" data-testid="o-pod-carou">
+      {[...podle].map(([stitek, m]) => (
+        <span key={stitek}>
+          {mista(m)} MÍSTO: {stitek}
+        </span>
+      ))}
+    </div>
   );
 }
 
@@ -809,6 +845,214 @@ function TymyPohled({ s, ted }: { s: Soutez; ted: number }) {
   );
 }
 
+// ---------- pravidla soutěže ----------
+
+function InfoHloubka() {
+  return (
+    <svg viewBox="0 0 70 62" aria-hidden="true">
+      <rect x="30" y="2" width="10" height="58" fill="none" stroke="#a9b2cf" stroke-width="1.2" />
+      <rect x="30" y="34" width="10" height="12" fill="#dcef24" />
+      <line x1="40" y1="34" x2="48" y2="34" stroke="#dcef24" stroke-width="1.2" />
+      <line x1="40" y1="46" x2="48" y2="46" stroke="#dcef24" stroke-width="1.2" />
+      <text x="50" y="38" fill="#fff" font-size="10" font-family="Saira" font-weight="800">5</text>
+      <text x="50" y="50" fill="#fff" font-size="10" font-family="Saira" font-weight="800">6</text>
+      <path d="M14 6 v22 l-5 -6 M14 28 l5 -6" stroke="#fff" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+    </svg>
+  );
+}
+function InfoFrekvence() {
+  return (
+    <svg viewBox="0 0 90 62" aria-hidden="true">
+      <path d="M8 54 A37 37 0 0 1 82 54" fill="none" stroke="#3b4a80" stroke-width="8" />
+      <path d="M33 20.5 A37 37 0 0 1 57 20.5" fill="none" stroke="#dcef24" stroke-width="8" />
+      <line x1="45" y1="54" x2="50" y2="24" stroke="#fff" stroke-width="2.2" stroke-linecap="round" />
+      <circle cx="45" cy="54" r="3.4" fill="#fff" />
+    </svg>
+  );
+}
+function InfoUvolneni() {
+  return (
+    <svg viewBox="0 0 70 62" aria-hidden="true">
+      <path d="M8 46 Q35 22 62 46" fill="none" stroke="#fff" stroke-width="2.2" />
+      <path d="M8 54 Q35 40 62 54" fill="none" stroke="#5a678f" stroke-width="2" stroke-dasharray="3 3" />
+      <path d="M35 30 v-24 l-6 7 M35 6 l6 7" stroke="#dcef24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+    </svg>
+  );
+}
+function InfoPoloha() {
+  return (
+    <svg viewBox="0 0 70 62" aria-hidden="true">
+      <circle cx="35" cy="9" r="7" fill="none" stroke="#a9b2cf" stroke-width="1.6" />
+      <path d="M18 60 V26 Q18 18 26 18 H44 Q52 18 52 26 V60" fill="none" stroke="#a9b2cf" stroke-width="1.6" />
+      <line x1="35" y1="20" x2="35" y2="44" stroke="#5a678f" stroke-width="2" />
+      <circle cx="35" cy="38" r="6" fill="#dcef24" />
+    </svg>
+  );
+}
+
+const PARAMETRY = [
+  { nazev: 'HLOUBKA', hodnota: '5 AŽ 6 CM', obr: InfoHloubka },
+  { nazev: 'FREKVENCE', hodnota: '100 AŽ 120 / MIN', obr: InfoFrekvence },
+  { nazev: 'UVOLNĚNÍ', hodnota: 'ÚPLNÉ', obr: InfoUvolneni },
+  { nazev: 'POLOHA RUKOU', hodnota: 'STŘED HRUDNÍKU', obr: InfoPoloha },
+];
+
+function PravidlaPohled({ s }: { s: Soutez }) {
+  const tymy = s.rezim === 'tymy';
+  const zastavky = osaPravidel(s);
+  return (
+    <div class="o-pravidla" data-testid="o-pravidla">
+      <div class="o-pravidla-hlava">
+        <Logo />
+        <span class="o-pravidla-stitek">PRAVIDLA SOUTĚŽE</span>
+      </div>
+      <h1 class="o-pravidla-claim">
+        VYHRÁVÁ {tymy ? 'TÝM' : 'HRÁČ'} S <em>NEJPŘESNĚJŠÍ</em> MASÁŽÍ
+      </h1>
+      <p class="o-pravidla-perex">Nejde o rychlost ani o sílu. Figurína měří každé stlačení.</p>
+      <div class="o-pravidla-parametry">
+        {PARAMETRY.map((p) => (
+          <div key={p.nazev} class="o-parametr">
+            <p.obr />
+            <span class="o-parametr-nazev">{p.nazev}</span>
+            <span class="o-parametr-hodnota">{p.hodnota}</span>
+          </div>
+        ))}
+      </div>
+      <div class="o-pravidla-pauza">
+        <span class="o-pravidla-pauza-titul">{tymy ? 'NEPŘERUŠUJTE MASÁŽ, STŘÍDEJTE SE RYCHLE' : 'NEPŘERUŠUJTE MASÁŽ'}</span>
+        <span class="o-pravidla-pauza-text">Každá pauza snižuje účinnost resuscitace i vaše skóre.</span>
+      </div>
+      <div class="o-pravidla-pata">
+        {zastavky.length > 0 && (
+          <div class="o-pravidla-osa" data-testid="o-pravidla-osa">
+            {zastavky.map((k, i) => (
+              <Fragment key={k.id}>
+                {i > 0 && <span class="o-osa-cara" />}
+                <span class={`o-osa-kolo ${k.druh === 'finale' ? 'finale' : ''}`}>
+                  {k.cas && <span class="o-osa-cas">{k.cas}</span>}
+                  {k.nazev}
+                </span>
+              </Fragment>
+            ))}
+          </div>
+        )}
+        <div class="o-pravidla-shoda">
+          <em>SHODA?</em> Hloubka, uvolnění, frekvence, poloha rukou. Pak rozstřel 1 min.
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ---------- pavouk ----------
+
+function UcastnikRadek({ s, u }: { s: Soutez; u: UcastnikPavouka }) {
+  return (
+    <div class={`o-pv-radek ${u.stav}`} data-testid="o-pv-radek" data-stav={u.stav}>
+      <span class={`o-pv-pruh ${u.figurina && u.stav !== 'ven' ? `f-${u.figurina}` : ''}`} />
+      {u.misto !== null && <span class="o-pv-misto">{u.misto}.</span>}
+      <span class="o-pv-jmeno">{jmeno(s, u.id)}</span>
+      {u.stitek && <span class="o-pv-stitek">{u.stitek}</span>}
+      {u.skore !== null && <span class="o-pv-skore">{u.skore} %</span>}
+    </div>
+  );
+}
+
+function UcastnikCip({ s, u }: { s: Soutez; u: UcastnikPavouka }) {
+  return (
+    <span class={`o-pv-cip ${u.stav} ${u.figurina && u.stav !== 'ven' ? `f-${u.figurina}` : ''}`} data-testid="o-pv-radek" data-stav={u.stav} title={jmeno(s, u.id)}>
+      {cislo(s, u.id)}
+    </span>
+  );
+}
+
+function SloupecPohled({ s, sl, kompaktni, velikost }: { s: Soutez; sl: SloupecPavouka; kompaktni: boolean; velikost: string }) {
+  return (
+    <section class={`o-pv-sloupec ${sl.cil ? 'cil' : ''} ${sl.stav} ${kompaktni ? 'kompaktni' : ''} vel-${velikost}`} data-testid={`o-pv-${sl.druh}`}>
+      <header class="o-pv-hlava">
+        <span class="o-pv-nazev">{sl.nazev}</span>
+        <span class={`o-pv-cas ${sl.stav}`}>{sl.stav === 'uzavreno' ? 'HOTOVO' : sl.stav === 'pripraveno' ? 'TEĎ' : sl.cas ?? ''}</span>
+      </header>
+      <div class="o-pv-skupiny">
+        {sl.skupiny.map((g, i) => (
+          <div key={i} class="o-pv-skupina">
+            {g.nazev && <div class="o-pv-skupina-nazev">{g.nazev}</div>}
+            {kompaktni ? (
+              <div class="o-pv-cipy">
+                {g.ucastnici.map((u) => (
+                  <UcastnikCip key={u.id} s={s} u={u} />
+                ))}
+                {Array.from({ length: g.volnych }, (_, j) => (
+                  <span key={`v${j}`} class="o-pv-cip volno" />
+                ))}
+              </div>
+            ) : (
+              <>
+                {g.ucastnici.map((u) => (
+                  <UcastnikRadek key={u.id} s={s} u={u} />
+                ))}
+                {g.volnych > 0 && <div class="o-pv-volno">{g.volnych} {g.volnych === 1 ? 'MÍSTO' : g.volnych <= 4 ? 'MÍSTA' : 'MÍST'}</div>}
+              </>
+            )}
+          </div>
+        ))}
+      </div>
+      {sl.poznamka && <div class="o-pv-poznamka">{sl.poznamka}</div>}
+    </section>
+  );
+}
+
+/** Nad kolik jednotek ve sloupci se místo řádků se jmény ukazují čipy s čísly. */
+const PAVOUK_RADKU_MAX = 18;
+
+function PavoukPohled({ s, ted, druh }: { s: Soutez; ted: number; druh: 'hlavni' | 'male' }) {
+  const p = pavouk(s, druh) ?? (druh === 'male' ? pavouk(s, 'hlavni') : null);
+  if (!p) return <PlanSouteze s={s} ted={ted} />;
+  const pocty = p.sloupce.map((sl) => sl.skupiny.reduce((a, g) => a + Math.max(g.ucastnici.length, g.volnych), 0));
+  const kompaktni = pocty.map((n) => n > PAVOUK_RADKU_MAX);
+  const nejvic = Math.max(1, ...pocty.filter((_, i) => !kompaktni[i]));
+  const velikost = nejvic <= 6 ? 'xl' : nejvic <= 9 ? 'l' : nejvic <= 13 ? 'm' : 's';
+  const sablona = p.sloupce.map((_, i) => (kompaktni[i] ? 'minmax(0, 0.85fr)' : 'minmax(0, 1fr)')).join(' 56px ');
+  const stavyCipu = new Set(p.sloupce.filter((_, i) => kompaktni[i]).flatMap((sl) => sl.skupiny.flatMap((g) => g.ucastnici.map((u) => u.stav))));
+  return (
+    <>
+      <Hlava s={s} titul={p.titul} podtitul={s.nazev} ted={ted} />
+      <div class={`o-pavouk sloupcu-${p.sloupce.length}`} style={{ gridTemplateColumns: sablona }} data-testid="o-pavouk">
+        {p.sloupce.map((sl, i) => (
+          <Fragment key={sl.koloId}>
+            {i > 0 && (
+              <div class="o-pv-sipka" aria-hidden="true">
+                <svg viewBox="0 0 24 48">
+                  <path d="M4 4 L20 24 L4 44" fill="none" stroke="#dcef24" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </div>
+            )}
+            <SloupecPohled s={s} sl={sl} kompaktni={kompaktni[i]} velikost={velikost} />
+          </Fragment>
+        ))}
+      </div>
+      {kompaktni.some((x) => x) && (
+        <div class="o-pv-legenda" data-testid="o-pv-legenda">
+          <span>
+            <span class="o-pv-cip hraje f-2">7</span> {s.rezim === 'tymy' ? 'ČÍSLO TÝMU' : 'ČÍSLO SOUTĚŽÍCÍHO'}
+          </span>
+          {stavyCipu.has('ven') && (
+            <span>
+              <span class="o-pv-cip ven">7</span> V SOUTĚŽI SKONČIL
+            </span>
+          )}
+          {stavyCipu.has('jinam') && (
+            <span>
+              <span class="o-pv-cip jinam">7</span> HRAJE BOJ O POSTUP
+            </span>
+          )}
+        </div>
+      )}
+    </>
+  );
+}
+
 function Zpracovani({ s, ted }: { s: Soutez; ted: number }) {
   return (
     <div class="o-stred">
@@ -915,6 +1159,15 @@ export function Obrazovka() {
         break;
       case 'shoda':
         obsah = <RozstrelPohled s={s} z={z} ted={ted} />;
+        break;
+      case 'pravidla':
+        obsah = <PravidlaPohled s={s} />;
+        break;
+      case 'pavouk':
+        obsah = <PavoukPohled s={s} ted={ted} druh="hlavni" />;
+        break;
+      case 'pavoukMale':
+        obsah = <PavoukPohled s={s} ted={ted} druh="male" />;
         break;
       default:
         obsah = <Cekame s={s} z={z} ted={ted} />;

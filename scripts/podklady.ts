@@ -261,10 +261,14 @@ function provozni(): string {
   .snimek img { display:block; width:100%; border:.35mm solid var(--linka); border-radius:1mm; }
   .snimek figcaption { font-size:8.6pt; line-height:1.3; margin-top:1.3mm; }
   .snimek.vedle { width:100%; display:grid; gap:5mm; align-items:center; } .snimek.vedle figcaption { margin-top:0; font-size:9.4pt; }
-  .snimek figcaption b { font-family:Saira; font-weight:800; text-transform:uppercase; letter-spacing:.03em; }`;
+  .snimek figcaption b { font-family:Saira; font-weight:800; text-transform:uppercase; letter-spacing:.03em; }
+  .s1 .sekce { margin:2.6mm 0 1.5mm; } .s1 .box { padding:2mm 2.8mm; } .s1 ul.check li, .s1 ul.odr li { margin:.4mm 0; } .s1 .zvyrazni { padding:2.4mm 3.5mm; }
+  .sekce .c.obr { width:auto; padding:0 2mm; background:none; color:var(--modra); border:.4mm solid var(--modra); font-size:8pt; letter-spacing:.06em; }`;
   const sObr = snimek('obr-rozjizdka') !== null;
   const krok = (n: number, t: string) => `<div><span class="n">${n}</span><span>${t}</span></div>`;
-  const s1 = `<section class="strana">${velkaHlava('Provozní pravidla pro lektory')}<div class="obsah" style="padding-top:4mm">
+  // Obrazové strany navazují na textovou část: místo čísla mají odkaz na ni, ať se čísla neopakují.
+  const sekceObr = (k: number, nazev: string) => `<h2 class="sekce"><span class="c obr">K ČÁSTI ${k}</span>${nazev}</h2>`;
+  const s1 = `<section class="strana s1">${velkaHlava('Provozní pravidla pro lektory')}<div class="obsah" style="padding-top:2.5mm">
     <div class="zvyrazni"><b>Aplikace plánuje a počítá. Lektoři řídí a rozhodují.</b> Na začátku zadáte počet lidí, režim a čas, aplikace navrhne plán kol a délky pokusů. Plán zkontrolujete a potvrdíte. Během soutěže hlídá skluz a pořadí, rozhodnutí ale vždy dělá lektor. Když selže technika, pokračujete podle papírové zálohy.</div>
     ${sekce(1, 'Kdo co dělá')}
     <div class="mrizka m2">
@@ -377,7 +381,7 @@ function provozni(): string {
   // Obrazové strany: každá hned za textem, ke kterému patří. Bez snímků se vynechají.
   const PATA = 'KPR WORLD CUP · Provozní pravidla pro lektory';
   const obrA = !sObr ? '' : `<section class="strana">${hlava()}<div class="obsah">
-    ${sekce(5, 'Rozjížďka v obrazech')}
+    ${sekceObr(5, 'Rozjížďka v obrazech')}
     <div class="snimky">
       ${obrazek('admin-qcpr', '<b>Pruh nad rozjížďkami.</b> Co nastavit v QCPR a jak dlouhý je pokus. Lektor 1 podle něj nastaví tablet.', 186)}
       ${obrazek('admin-rozjizdka', '<b>Karta rozjížďky v administraci.</b> Lektor 2 ji vyvolá na obrazovku, pak klikne na figurínu a zapíše výsledek. Zelený štítek ZVEŘEJNĚNO znamená, že výsledek už je na obrazovce.', 186)}
@@ -387,12 +391,12 @@ function provozni(): string {
     </div>
   </div>${pata(PATA, 3)}</section>`;
   const obrB = !sObr ? '' : `<section class="strana">${hlava()}<div class="obsah">
-    ${sekce(7, 'Shoda v obrazech')}
+    ${sekceObr(7, 'Shoda v obrazech')}
     <div class="snimky">
       ${obrazek('admin-shoda', '<b>Karta shody v administraci.</b> Hodnoty týmů vedle sebe. Lektor klikne na týmy od nejlepšího, vybere rozhodující parametr a uloží. Když rozhodnout nejde, založí rozstřel.', 110, true)}
       ${obrazek('obr-rozstrel', '<b>Výsledek rozstřelu na obrazovce.</b> Ukáže se sám na 20 sekund po potvrzení rozstřelu. Vpravo je napsané, kam tým jde dál. Stejný výsledek zůstane v administraci nad rozjížďkami, dokud ho neskryjete. Skončí rozstřel znovu shodou? Rozhodněte podle parametrů, jinak založte další rozstřel.', 91, true)}
     </div>
-    ${sekce(11, 'Vyhlášení v obrazech')}
+    ${sekceObr(11, 'Vyhlášení v obrazech')}
     <div class="snimky">
       ${obrazek('obr-tabulka', '<b>Tabulka.</b> Místa od posledního po 4. s výsledky. První tři zůstanou zakrytá s nápisem NA STUPNÍCH VÍTĚZŮ.', 91)}
       ${obrazek('obr-stupne', '<b>Stupně vítězů.</b> Odkrývají se 3., 2. a 1. místo. Po vítězi konfety a poděkování všem.', 91)}

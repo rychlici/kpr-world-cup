@@ -1,6 +1,7 @@
 // Co ukazuje veřejná obrazovka. Režim AUTOMATICKY sleduje aktuální kolo.
 import { rozjizdkaHotova, stavRozjizdky } from './casovac';
-import { aktivniKola, slozeniKola } from './poradi';
+import { aktivniKola, koloDruhu, slozeniKola } from './poradi';
+import { casovaOsa } from './skluz';
 import { cerstvyVysledekRozstrelu } from './rozstrel';
 import type { Kolo, Rozjizdka, RezimObrazovky, Soutez } from './types';
 
@@ -27,6 +28,9 @@ export const NAZEV_REZIMU_OBRAZOVKY: Record<RezimObrazovky, string> = {
   cekame: 'ČEKÁME NA DALŠÍ KOLO',
   tymy: 'ROZDĚLENÍ DO TÝMŮ',
   abeceda: 'JMÉNA PODLE ABECEDY',
+  pravidla: 'PRAVIDLA SOUTĚŽE',
+  pavouk: 'CESTA DO FINÁLE',
+  pavoukMale: 'CESTA DO MALÉHO FINÁLE',
   shoda: 'VÝSLEDEK ROZSTŘELU ZE SHODY',
 };
 
@@ -107,7 +111,77 @@ export function urciZobrazeni(s: Soutez, ted: number): Zobrazeni {
   }
   if (posledni && dalsi) {
     const sl = slozeniKola(s, dalsi);
-    if (sl.ok || sl.potrebujeLos) return { ...zakl, rezim: 'postupujici' };
+    if (sl.ok || sl.potrebujeLos) return { ...zakl, rezim: stridaniMeziKoly(s, ted) };
   }
   return { ...zakl, rezim: 'cekame' };
+}
+
+/** Jak dlouho je mezi koly vidět jedna obrazovka, než se vystřídá další. */
+export const STRIDANI_MS = 15_000;
+
+/** Obrazovky, které se mezi koly střídají: pavouk, případně pavouk malého finále, a rozdělení k figurínám. */
+export function obrazovkyMeziKoly(s: Soutez): RezimZobrazeni[] {
+  if (!s.plan || s.plan.format === 'liga') return ['postupujici'];
+  const out: RezimZobrazeni[] = ['pavouk'];
+  if (maPavoukMale(s)) out.push('pavoukMale');
+  out.push('postupujici');
+  return out;
+}
+
+/** Pavouk malého finále má smysl jen u 7 až 12 jednotek, když se malé finále hraje. */
+export function maPavoukMale(s: Soutez): boolean {
+  return s.plan?.format === 'k12' && !!koloDruhu(s, 'male');
+}
+
+function stridaniMeziKoly(s: Soutez, ted: number): RezimZobrazeni {
+  const moznosti = obrazovkyMeziKoly(s);
+  const z = s.obrazovka.zastaveno;
+  if (z) return moznosti.includes(z as RezimZobrazeni) ? (z as RezimZobrazeni) : moznosti[moznosti.length - 1];
+  return moznosti[Math.floor(ted / STRIDANI_MS) % moznosti.length];
+}
+
+/** Střídají se teď obrazovky mezi koly (AUTOMATICKY, mezi koly, nezastaveno)? */
+export function stridaniBezi(s: Soutez, ted: number): boolean {
+  const z = urciZobrazeni(s, ted);
+  return s.obrazovka.rezim === 'auto' && !s.obrazovka.zastaveno && obrazovkyMeziKoly(s).length > 1 && obrazovkyMeziKoly(s).includes(z.rezim);
+}
+
+/** Začátek každého kola: čas podle času startu, jinak minuta od začátku soutěže („+12 MIN“). */
+export function zacatkyKol(s: Soutez): Record<string, string> {
+  const n = s.nastaveni;
+  const min: Record<string, number> = {};
+  let acc = n.uvod;
+  for (const krok of casovaOsa(s)) {
+    if (!(krok.koloId in min)) min[krok.koloId] = acc;
+    acc += krok.delka + n.prechod;
+  }
+  const out: Record<string, string> = {};
+  for (const [id, m] of Object.entries(min)) out[id] = s.casStartu ? pricti(s.casStartu, m) : `+${m} MIN`;
+  return out;
+}
+
+/** Zastávky na časové ose pravidel: kola soutěže, před potvrzením plánu kola z návrhu plánu. 2. pokus kvalifikace je s kvalifikací jedna zastávka. */
+export function osaPravidel(s: Soutez): { id: string; nazev: string; druh: Kolo['druh']; cas: string | null }[] {
+  const liga = s.plan?.format === 'liga';
+  const nazev = (druh: Kolo['druh'], n: string) => (druh === 'kval' && !liga ? 'KVALIFIKACE' : n);
+  const kola = aktivniKola(s);
+  if (kola.length > 0) {
+    const casy = zacatkyKol(s);
+    return kola.filter((k) => k.druh !== 'kval2').map((k) => ({ id: k.id, nazev: nazev(k.druh, k.nazev), druh: k.druh, cas: casy[k.id] ?? null }));
+  }
+  if (!s.plan) return [];
+  const n = s.nastaveni;
+  let acc = n.uvod;
+  const out: { id: string; nazev: string; druh: Kolo['druh']; cas: string | null }[] = [];
+  s.plan.kola.forEach((k, i) => {
+    if (k.druh !== 'kval2') out.push({ id: `plan-${i}`, nazev: nazev(k.druh, k.nazev), druh: k.druh, cas: s.casStartu ? pricti(s.casStartu, acc) : `+${acc} MIN` });
+    acc += k.rozjizdek * (k.delka + n.prechod);
+  });
+  return out;
+}
+
+function pricti(hhmm: string, minut: number): string {
+  const [h, m] = hhmm.split(':').map(Number);
+  const t = (h * 60 + m + Math.round(minut)) % (24 * 60);
+  return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
 }
