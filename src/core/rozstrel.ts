@@ -33,15 +33,13 @@ function kamDal(s: Soutez, sh: Shoda, id: string): string | null {
   const kolo = kola[i];
   if (kolo && kolo.stav !== 'uzavreno' && sh.kontext === 'postup') return kamDalPodleMista(s, kolo, id);
   // Kolo je uzavřené a další ještě není připravené: místo v kole už cíl určuje (u 19 až 24 třeba rovnou ROZSTŘELY, i když se boje ještě nehrály).
-  if (kolo && kolo.stav === 'uzavreno' && sh.kontext === 'postup' && kola[i + 1]?.stav === 'planovano') {
-    const podleMista = kamDalPodleMista(s, kolo, id);
-    if (podleMista) return podleMista;
-  }
+  const podleMista = kolo && kolo.stav === 'uzavreno' && sh.kontext === 'postup' ? kamDalPodleMista(s, kolo, id) : null;
+  if (podleMista && kola[i + 1]?.stav === 'planovano') return podleMista;
   let nejakeOk = false;
   for (const k of kola.slice(i + 1)) {
     if (k.stav === 'uzavreno') continue;
     const sl = k.stav === 'planovano' ? slozeniKola(s, k) : { ok: true, potrebujeLos: false, kandidatiLosu: [] as string[], skupiny: k.skupiny, jednotky: k.jednotky };
-    if (!sl.ok && !sl.potrebujeLos) return null; // složení ještě není jasné (čeká jiná shoda)
+    if (!sl.ok && !sl.potrebujeLos) return podleMista; // složení ještě není jasné: platí místo v kole, jinak nevíme
     nejakeOk = true;
     if (sl.potrebujeLos) {
       if (sl.kandidatiLosu.includes(id)) return k.nazev;

@@ -212,3 +212,45 @@ describe('Časy kol po zahájení', () => {
     expect(min(ted[fin])).toBeGreaterThanOrEqual(min(plan[fin]) + 15);
   });
 });
+
+describe('Časy kol se skutečným časem zahájení', () => {
+  const hhmm = (ms: number) => {
+    const d = new Date(Math.round(ms / 60000) * 60000);
+    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  };
+  for (const [popis, posun] of [['dřív než v plánu', 10], ['později než v plánu', -25], ['přes půlnoc', 0]] as const) {
+    it(`zahájení ${popis}: kvalifikace ukáže skutečný čas startu`, () => {
+      const sim = novaSim(0, 'tymy', 120, { velikosti: Array(12).fill(2), male: true });
+      if (popis === 'přes půlnoc') sim.h.t = new Date(2026, 11, 10, 23, 55).getTime();
+      sim.s = { ...sim.s, casStartu: hhmm(sim.h.t + posun * 60000) };
+      spust(sim, (s, c) => P.zahajSoutez(s, c));
+      sim.h.posun(5 * 60000);
+      const kval = koloDruhu(sim.s, 'kval');
+      spust(sim, (s, c) => P.pripravKolo(s, c, kval.id));
+      const r = sim.s.rozjizdky.filter((x) => x.koloId === kval.id).sort((a, b) => a.cislo - b.cislo)[0];
+      spust(sim, (s, c) => P.vyvolejRozjizdku(s, c, r.id));
+      const z = zacatkyKol(sim.s);
+      expect(z[kval.id]).toBe(hhmm(sim.s.rozjizdky.find((x) => x.id === r.id)!.vyvolano!));
+      // Finále je až po kvalifikaci.
+      expect(z[koloDruhu(sim.s, 'finale').id]).not.toBe(z[kval.id]);
+    });
+  }
+
+  it('kolo odehrané před zahájením bez času startu neukáže záporné minuty', () => {
+    const sim = novaSim(0, 'tymy', 120, { velikosti: Array(12).fill(2), male: true });
+    hrajDo(sim, 'kval');
+    spust(sim, (s, c) => P.zahajSoutez(s, c));
+    expect(Object.values(zacatkyKol(sim.s)).every((x) => !x.includes('-'))).toBe(true);
+  });
+});
+
+describe('21 jednotek po kvalifikaci', () => {
+  it('6. místo má štítek ROZSTŘELY a boje o postup jdou připravit', () => {
+    const sim = novaSim(0, 'tymy', 150, { velikosti: Array(21).fill(4) });
+    hrajDo(sim, 'kval');
+    const kval = koloDruhu(sim.s, 'kval');
+    expect(osudVKole(sim.s, kval, 5).stitek).toBe('ROZSTŘELY');
+    spust(sim, (s, c) => P.pripravKolo(s, c, koloDruhu(s, 'boj').id));
+    expect(koloDruhu(sim.s, 'boj').stav).toBe('pripraveno');
+  });
+});

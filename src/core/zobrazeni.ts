@@ -178,21 +178,17 @@ export function zacatkyKol(s: Soutez): Record<string, string> {
   }
   const out: Record<string, string> = {};
   for (const [id, m] of Object.entries(min)) {
-    // Po zahájení se počítá od skutečného startu: čas startu se posune o to, o kolik později se začalo.
-    const posun = t0 && s.casStartu ? zpozdeniStartu(s.casStartu, t0) : 0;
-    out[id] = s.casStartu ? pricti(s.casStartu, m + posun) : `+${Math.round(m)} MIN`;
+    const minut = Math.max(0, m);
+    // Po zahájení s časem startu: skutečný čas, tedy zahájení plus minuty od něj.
+    if (t0 && s.casStartu) out[id] = hodinyZ(t0 + minut * 60000);
+    else out[id] = s.casStartu ? pricti(s.casStartu, minut) : `+${Math.round(minut)} MIN`;
   }
   return out;
 }
 
-/** O kolik minut po plánovaném čase startu se skutečně zahájilo (místní čas, nejvýš 12 hodin, jinak 0). */
-function zpozdeniStartu(hhmm: string, t0: number): number {
-  const d = new Date(t0);
-  const [h, m] = hhmm.split(':').map(Number);
-  let rozdil = d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60 - (h * 60 + m);
-  if (rozdil < -12 * 60) rozdil += 24 * 60;
-  if (rozdil > 12 * 60) rozdil -= 24 * 60;
-  return Math.abs(rozdil) <= 12 * 60 && rozdil > 0 ? rozdil : 0;
+function hodinyZ(ms: number): string {
+  const d = new Date(Math.round(ms / 60000) * 60000);
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
 /** Zastávky na časové ose pravidel: kola soutěže, před potvrzením plánu kola z návrhu plánu. 2. pokus kvalifikace je s kvalifikací jedna zastávka. */
@@ -217,6 +213,6 @@ export function osaPravidel(s: Soutez): { id: string; nazev: string; druh: Kolo[
 
 function pricti(hhmm: string, minut: number): string {
   const [h, m] = hhmm.split(':').map(Number);
-  const t = (h * 60 + m + Math.round(minut)) % (24 * 60);
+  const t = (((h * 60 + m + Math.round(minut)) % 1440) + 1440) % 1440;
   return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
 }
