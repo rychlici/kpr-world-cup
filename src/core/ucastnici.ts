@@ -1,15 +1,30 @@
 // Účastníci: načtení prezenční listiny a míchání do týmů.
 // Jména se drží mimo soutěž (vlastní úložiště), takže se nedostanou do zálohy, exportu ani historie.
 
+import { odhadPohlavi, pohlaviZTextu, type Pohlavi } from './pohlavi';
+
 export type Kriterium = 'pobocka' | 'pozice';
 export const KRITERIA: Kriterium[] = ['pobocka', 'pozice'];
 export const NAZEV_KRITERIA: Record<Kriterium, string> = { pobocka: 'Pobočka', pozice: 'Pozice' };
+
+/** Podle čeho se dělí do týmů, v pořadí přednosti. */
+export type Vlastnost = 'pohlavi' | Kriterium;
+export const VLASTNOSTI: Vlastnost[] = ['pohlavi', 'pobocka', 'pozice'];
+export const NAZEV_VLASTNOSTI: Record<Vlastnost, string> = { pohlavi: 'Pohlaví', pobocka: 'Pobočka', pozice: 'Pozice' };
+/** michat: rozprostřít do různých týmů, spolu: stejné do jednoho týmu, ne: nebrat v potaz. */
+export type Zpusob = 'michat' | 'spolu' | 'ne';
+export type Rozdelit = Record<Vlastnost, Zpusob>;
+export const VYCHOZI_ROZDELENI: Rozdelit = { pohlavi: 'michat', pobocka: 'ne', pozice: 'ne' };
 
 export interface Ucastnik {
   id: string;
   jmeno: string;
   pobocka: string;
   pozice: string;
+  /** M, Z, nebo prázdné (neurčeno). Starší seznamy ho nemají, doplní se odhadem ze jména. */
+  pohlavi?: Pohlavi;
+  /** Pohlaví určil lektor nebo soubor, při změně jména se už neodhaduje. */
+  pohlaviRucne?: boolean;
   pritomen: boolean;
   tym: number | null; // číslo týmu (Jednotka.cislo)
 }
@@ -17,11 +32,18 @@ export interface Ucastnik {
 export interface SeznamUcastniku {
   soutezId: string;
   ucastnici: Ucastnik[];
+  /** Starší nastavení míchání, už se nepoužívá. */
   podle: Kriterium[];
+  rozdelit?: Rozdelit;
   nesmiSpolu: [string, string][];
   rozdeleno: number | null;
   zmeneno: number;
 }
+
+export const nastaveniRozdeleni = (seznam: Pick<SeznamUcastniku, 'rozdelit'>): Rozdelit => ({ ...VYCHOZI_ROZDELENI, ...seznam.rozdelit });
+
+/** Účastník s pohlavím: u starších seznamů se doplní odhadem ze jména. */
+export const sPohlavim = (u: Ucastnik): Ucastnik => (u.pohlavi === undefined ? { ...u, pohlavi: odhadPohlavi(u.jmeno) } : u);
 
 /** Jak dlouho po konci soutěže se jména ještě drží (vyhlášení, focení). */
 export const SMAZAT_PO_KONCI_MS = 2 * 60 * 60 * 1000;
@@ -66,12 +88,13 @@ function rozdelRadek(r: string, odd: string): string[] {
   return out;
 }
 
-export type RoleSloupce = 'jmeno' | 'prijmeni' | 'pobocka' | 'pozice' | 'tym' | 'nic';
+export type RoleSloupce = 'jmeno' | 'prijmeni' | 'pobocka' | 'pozice' | 'pohlavi' | 'tym' | 'nic';
 export const NAZEV_ROLE: Record<RoleSloupce, string> = {
   jmeno: 'Jméno',
   prijmeni: 'Příjmení',
   pobocka: 'Pobočka',
   pozice: 'Pozice',
+  pohlavi: 'Pohlaví',
   tym: 'Číslo týmu',
   nic: 'Nepoužít',
 };
@@ -84,6 +107,7 @@ function roleZahlavi(bunka: string): RoleSloupce | null {
   if (/^(c\.?|cislo|por\.? ?c\.?|poradi|#|podpis|datum|e-?mail|telefon|tel\.?|os\.? ?c(islo)?\.?|osobni cislo|poznamka|poznamky)$/.test(t)) return 'nic';
   if (/^(nazev tymu|jmeno tymu|team name)$/.test(t)) return 'nic';
   if (/^(tym|team|druzstvo|cislo tymu|c\.? tymu|tym c\.?|team number)$/.test(t)) return 'tym';
+  if (/^(pohlavi|pohlavie|gender|sex|m ?\/ ?z|muz ?\/ ?zena)$/.test(t)) return 'pohlavi';
   // Čeština i slovenština: jméno/meno, příjmení/priezvisko.
   if (/(jmeno|meno) a (prijmeni|priezvisko)|(prijmeni|priezvisko) a (jmeno|meno)|cele (jmeno|meno)|^ucastnik|^zamestnan|^name$|^full name/.test(t)) return 'jmeno';
   if (/prijmeni|priezvisk|surname|last name/.test(t)) return 'prijmeni';
@@ -99,6 +123,12 @@ export function jeAnoNe(hodnoty: string[]): boolean {
   const h = hodnoty.map(bezDiakritiky).filter(Boolean);
   return h.length > 0 && h.every((x) => ANO_NE.test(x));
 }
+
+/** Sloupec jen s M/Ž, muž/žena. */
+const jePohlavi = (hodnoty: string[]) => {
+  const h = hodnoty.map((x) => x.trim()).filter(Boolean);
+  return h.length > 0 && h.every((x) => pohlaviZTextu(x) !== null);
+};
 
 const jeCislo = (t: string) => /^\s*\d+[.)]?\s*$/.test(t);
 const maPismeno = (t: string) => /\p{L}/u.test(t);
@@ -128,6 +158,10 @@ export function navrhniSloupce(radky: string[][]): { zahlavi: number | null; rol
   for (let c = 0, k = 0; c < sirka && k < poradi.length; c++) {
     if (radky.every((r) => !r[c] || jeCislo(r[c]))) continue;
     if (!textovy(c)) continue;
+    if (jePohlavi(radky.slice(1).map((r) => r[c] ?? ''))) {
+      if (k > 0 && !role.includes('pohlavi')) role[c] = 'pohlavi';
+      continue;
+    }
     if (k > 0 && jeAnoNe(radky.slice(1).map((r) => r[c] ?? ''))) continue;
     role[c] = poradi[k++];
   }
@@ -138,6 +172,8 @@ export interface NovyUcastnik {
   jmeno: string;
   pobocka: string;
   pozice: string;
+  /** Pohlaví ze sloupce v souboru. */
+  pohlavi?: Pohlavi;
   /** Číslo týmu ze souboru s hotovým rozdělením, null když ho člověk nemá. */
   tym?: number | null;
 }
@@ -147,7 +183,7 @@ const SLOVA_MIMO = /^(prezencni listina|podpis|celkem|jmeno|prijmeni|ucastnici|s
 /** Z řádků a rozdělení sloupců udělá seznam lidí. Prázdné řádky a zjevné nadpisy vynechá. */
 export function ucastniciZRadku(radky: string[][], zahlavi: number | null, role: RoleSloupce[]): NovyUcastnik[] {
   const sl = (r: RoleSloupce) => role.indexOf(r);
-  const [cj, cp, cb, cz, ct] = [sl('jmeno'), sl('prijmeni'), sl('pobocka'), sl('pozice'), sl('tym')];
+  const [cj, cp, cb, cz, ct, cg] = [sl('jmeno'), sl('prijmeni'), sl('pobocka'), sl('pozice'), sl('tym'), sl('pohlavi')];
   const out: NovyUcastnik[] = [];
   radky.forEach((r, i) => {
     if (zahlavi !== null && i <= zahlavi) return;
@@ -159,6 +195,7 @@ export function ucastniciZRadku(radky: string[][], zahlavi: number | null, role:
       jmeno,
       pobocka: cb >= 0 ? (r[cb] ?? '').trim() : '',
       pozice: cz >= 0 ? (r[cz] ?? '').trim() : '',
+      ...(cg >= 0 && pohlaviZTextu(r[cg] ?? '') ? { pohlavi: pohlaviZTextu(r[cg] ?? '')! } : {}),
       ...(ct >= 0 ? { tym: /^\d{1,2}$/.test((r[ct] ?? '').trim()) ? Number((r[ct] ?? '').trim()) : null } : {}),
     });
   });
@@ -186,6 +223,7 @@ interface Clovek {
   id: string;
   pobocka: string;
   pozice: string;
+  pohlavi?: Pohlavi;
 }
 
 function zamichej<T>(pole: T[], nahoda: () => number): T[] {
@@ -197,21 +235,41 @@ function zamichej<T>(pole: T[], nahoda: () => number): T[] {
   return a;
 }
 
-const hodnota = (c: Clovek, k: Kriterium) => bezDiakritiky(c[k]);
-/** Váha kritéria: první zvolené je nejdůležitější. */
-const vahy = (podle: Kriterium[]) => podle.map((k, i) => ({ k, w: i === 0 ? 10 : 3 }));
+/** Hodnota vlastnosti, prázdná znamená neznámou (nepočítá se). */
+const hodnota = (c: Clovek, k: Vlastnost) => (k === 'pohlavi' ? c.pohlavi ?? '' : bezDiakritiky(c[k]));
+/** Váha podle přednosti: pohlaví, pak pobočka, pak pozice. */
+const VAHA: Record<Vlastnost, number> = { pohlavi: 30, pobocka: 10, pozice: 3 };
 const POKUTA_DVOJICE = 1000;
 
-/** Cena jednoho týmu: počet dvojic se stejnou pobočkou nebo pozicí a zakázané dvojice. */
-function cenaTymu(clenove: Clovek[], podle: { k: Kriterium; w: number }[], zakazane: Set<string>): number {
+type Pravidlo = { k: Vlastnost; z: Exclude<Zpusob, 'ne'>; w: number };
+
+/** Nastavení míchání: nové (rozdelit) nebo starší seznam kritérií (podle) = promíchat. */
+export type NastaveniMichani = Partial<Rozdelit> | Kriterium[];
+function pravidla(n: NastaveniMichani): Pravidlo[] {
+  const r: Partial<Rozdelit> = Array.isArray(n) ? Object.fromEntries(n.map((k) => [k, 'michat'])) : n;
+  return VLASTNOSTI.filter((k) => r[k] && r[k] !== 'ne').map((k) => ({ k, z: r[k] as Exclude<Zpusob, 'ne'>, w: VAHA[k] }));
+}
+
+function pocty(clenove: Clovek[], k: Vlastnost): Map<string, number> {
+  const m = new Map<string, number>();
+  for (const c of clenove) {
+    const v = hodnota(c, k);
+    if (v) m.set(v, (m.get(v) ?? 0) + 1);
+  }
+  return m;
+}
+
+/** Cena jednoho týmu: u promíchání dvojice se stejnou hodnotou, u dohromady dvojice s různou, plus zakázané dvojice. */
+function cenaTymu(clenove: Clovek[], pr: Pravidlo[], zakazane: Set<string>): number {
   let cena = 0;
-  for (const { k, w } of podle) {
-    const pocty = new Map<string, number>();
-    for (const c of clenove) {
-      const v = hodnota(c, k);
-      if (v) pocty.set(v, (pocty.get(v) ?? 0) + 1);
+  for (const { k, z, w } of pr) {
+    let stejne = 0;
+    let celkem = 0;
+    for (const n of pocty(clenove, k).values()) {
+      stejne += (n * (n - 1)) / 2;
+      celkem += n;
     }
-    for (const n of pocty.values()) cena += (w * n * (n - 1)) / 2;
+    cena += w * (z === 'michat' ? stejne : (celkem * (celkem - 1)) / 2 - stejne);
   }
   if (zakazane.size) {
     for (let i = 0; i < clenove.length; i++) {
@@ -224,56 +282,96 @@ function cenaTymu(clenove: Clovek[], podle: { k: Kriterium; w: number }[], zakaz
 const par = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);
 
 export interface VolbyMichani {
-  podle: Kriterium[];
+  /** Nové nastavení; když chybí, platí podle (starší: seznam kritérií k promíchání). */
+  rozdelit?: Partial<Rozdelit>;
+  podle?: Kriterium[];
   nesmiSpolu: [string, string][];
   nahoda: () => number;
 }
 
+/** Výběr týmů, jejichž velikosti dají přesně (nebo co nejvíc) daný součet. */
+function vyberTymy(volne: number[], velikosti: number[], cil: number): number[] {
+  const z: (number[] | null)[] = Array.from({ length: cil + 1 }, () => null);
+  z[0] = [];
+  for (const t of volne) {
+    for (let s = cil; s >= velikosti[t]; s--) if (!z[s] && z[s - velikosti[t]]) z[s] = [...z[s - velikosti[t]]!, t];
+  }
+  for (let s = cil; s >= 0; s--) if (z[s]) return z[s]!;
+  return [];
+}
+
 /**
- * Rozdělí lidi do týmů daných velikostí. Nejdřív rozdá lidi seřazené podle pobočky a pozice dokola
- * jako karty, pak výměnami dvojic sníží počet lidí ze stejné pobočky a pozice v jednom týmu.
+ * Rozdělí lidi do týmů daných velikostí. Nejdřív počáteční rozdání (u Dohromady skupiny do celých týmů,
+ * jinak dokola jako karty), pak výměnami dvojic sníží cenu podle zvolených pravidel.
  * Vrací pro každý tým seznam id.
  */
 export function rozdelDoTymu(lidi: Clovek[], velikosti: number[], v: VolbyMichani): string[][] {
   const celkem = velikosti.reduce((a, b) => a + b, 0);
   if (celkem !== lidi.length) throw new Error(`Velikosti týmů (${celkem}) nesedí s počtem lidí (${lidi.length}).`);
   const T = velikosti.length;
-  const w = vahy(v.podle);
+  const pr = pravidla(v.rozdelit ?? v.podle ?? []);
   const zakazane = new Set(v.nesmiSpolu.map(([a, b]) => par(a, b)));
+  const tymy: Clovek[][] = velikosti.map(() => []);
 
-  // 1. Pořadí: skupiny podle kritérií (největší první), uvnitř náhodně.
+  // 1. Pořadí: skupiny podle pravidel (největší první), uvnitř náhodně.
   let poradi = zamichej(lidi, v.nahoda);
-  if (v.podle.length) {
-    const klic = (c: Clovek) => v.podle.map((k) => hodnota(c, k)).join('|');
-    const prvni = (c: Clovek) => hodnota(c, v.podle[0]);
+  if (pr.length) {
+    const klic = (c: Clovek) => pr.map((p) => hodnota(c, p.k)).join('|');
+    const prvni = (c: Clovek) => hodnota(c, pr[0].k);
     const velikostSkupiny = new Map<string, number>();
     for (const c of poradi) velikostSkupiny.set(prvni(c), (velikostSkupiny.get(prvni(c)) ?? 0) + 1);
     const nahodnyRad = new Map<string, number>();
     for (const c of poradi) if (!nahodnyRad.has(klic(c))) nahodnyRad.set(klic(c), v.nahoda());
     poradi = [...poradi].sort(
       (a, b) =>
+        Number(!prvni(a)) - Number(!prvni(b)) ||
         velikostSkupiny.get(prvni(b))! - velikostSkupiny.get(prvni(a))! ||
         prvni(a).localeCompare(prvni(b)) ||
         nahodnyRad.get(klic(a))! - nahodnyRad.get(klic(b))!,
     );
   }
 
-  // 2. Rozdání dokola, týmy v náhodném pořadí, plný tým se přeskočí.
-  const tymy: Clovek[][] = velikosti.map(() => []);
+  // 2. Rozdání. U Dohromady na prvním místě: každá skupina do týmů, které přesně zaplní.
+  let zbyvaji = poradi;
+  if (pr[0]?.z === 'spolu') {
+    let volne = zamichej(
+      velikosti.map((_, i) => i),
+      v.nahoda,
+    );
+    const skupiny = new Map<string, Clovek[]>();
+    for (const c of poradi) if (hodnota(c, pr[0].k)) skupiny.set(hodnota(c, pr[0].k), [...(skupiny.get(hodnota(c, pr[0].k)) ?? []), c]);
+    zbyvaji = poradi.filter((c) => !hodnota(c, pr[0].k));
+    const navic: Clovek[] = [];
+    for (const g of [...skupiny.values()].sort((a, b) => b.length - a.length)) {
+      const vybrane = vyberTymy(volne, velikosti, g.length);
+      volne = volne.filter((t) => !vybrane.includes(t));
+      // Dokola po vybraných týmech, ať se uvnitř skupiny rozprostře i další pravidlo.
+      let i = 0;
+      for (const c of g) {
+        const kam = vybrane.map((_, x) => vybrane[(i + x) % vybrane.length]).find((t) => tymy[t].length < velikosti[t]);
+        if (kam === undefined) navic.push(c);
+        else {
+          tymy[kam].push(c);
+          i = (vybrane.indexOf(kam) + 1) % Math.max(1, vybrane.length);
+        }
+      }
+    }
+    zbyvaji = [...navic, ...zbyvaji];
+  }
   const kolem = zamichej(
     velikosti.map((_, i) => i),
     v.nahoda,
   );
   let t = 0;
-  for (const c of poradi) {
+  for (const c of zbyvaji) {
     while (tymy[kolem[t % T]].length >= velikosti[kolem[t % T]]) t++;
     tymy[kolem[t % T]].push(c);
     t++;
   }
 
   // 3. Vylepšení výměnami dvojic.
-  if (w.length || zakazane.size) {
-    const ceny = tymy.map((x) => cenaTymu(x, w, zakazane));
+  if (pr.length || zakazane.size) {
+    const ceny = tymy.map((x) => cenaTymu(x, pr, zakazane));
     const kroku = Math.min(60000, 400 * lidi.length);
     let bezZlepseni = 0;
     for (let i = 0; i < kroku && bezZlepseni < 6000; i++) {
@@ -286,8 +384,8 @@ export function rozdelDoTymu(lidi: Clovek[], velikosti: number[], v: VolbyMichan
       const ta = [...tymy[a]];
       const tb = [...tymy[b]];
       [ta[ia], tb[ib]] = [tb[ib], ta[ia]];
-      const ca = cenaTymu(ta, w, zakazane);
-      const cb = cenaTymu(tb, w, zakazane);
+      const ca = cenaTymu(ta, pr, zakazane);
+      const cb = cenaTymu(tb, pr, zakazane);
       const rozdil = ca + cb - ceny[a] - ceny[b];
       if (rozdil <= 0) {
         tymy[a] = ta;
@@ -302,46 +400,50 @@ export function rozdelDoTymu(lidi: Clovek[], velikosti: number[], v: VolbyMichan
 }
 
 export interface StatistikaKriteria {
-  kriterium: Kriterium;
+  kriterium: Vlastnost;
+  zpusob: Exclude<Zpusob, 'ne'>;
   nejvic: number; // nejvíc lidí se stejnou hodnotou v jednom týmu
   nejmene: number; // lepší rozdělení neexistuje
   hodnot: number;
+  smisene: number; // týmy s víc různými hodnotami (u Dohromady)
+  neurceno: number; // lidé bez hodnoty
+  /** Jen pohlaví: kolik žen a mužů je v týmu (nejméně, nejvíc). */
+  zeny?: [number, number];
+  muzi?: [number, number];
 }
 
-/** Kontrola rozdělení pro lektora: kolik nejvíc lidí ze stejné pobočky je v jednom týmu a jestli to jde lépe. */
-export function statistikaRozdeleni(lidi: Clovek[], tymy: string[][], podle: Kriterium[]): StatistikaKriteria[] {
+/** Kontrola rozdělení pro lektora: jak dobře rozdělení splnilo zvolená pravidla. */
+export function statistikaRozdeleni(lidi: Clovek[], tymy: string[][], podle: NastaveniMichani): StatistikaKriteria[] {
   const podleId = new Map(lidi.map((c) => [c.id, c]));
-  const T = tymy.filter((x) => x.length).length || 1;
-  return podle.map((k) => {
-    const celkem = new Map<string, number>();
-    for (const c of lidi) {
-      const v = hodnota(c, k);
-      if (v) celkem.set(v, (celkem.get(v) ?? 0) + 1);
-    }
-    let nejvic = 0;
-    for (const t of tymy) {
-      const p = new Map<string, number>();
-      for (const id of t) {
-        const c = podleId.get(id);
-        const v = c ? hodnota(c, k) : '';
-        if (v) p.set(v, (p.get(v) ?? 0) + 1);
-      }
-      nejvic = Math.max(nejvic, ...p.values(), 0);
-    }
+  const plne = tymy.filter((x) => x.length);
+  const T = plne.length || 1;
+  return pravidla(podle).map(({ k, z }) => {
+    const celkem = pocty(lidi, k);
+    const vTymech = plne.map((t) => pocty(t.map((id) => podleId.get(id)!).filter(Boolean), k));
+    const nejvic = Math.max(0, ...vTymech.flatMap((p) => [...p.values()]));
     const nejmene = Math.max(0, ...[...celkem.values()].map((n) => Math.ceil(n / T)));
-    return { kriterium: k, nejvic, nejmene, hodnot: celkem.size };
+    const smisene = vTymech.filter((p) => p.size > 1).length;
+    const neurceno = lidi.filter((c) => !hodnota(c, k)).length;
+    const rozsah = (h: string): [number, number] => {
+      const n = vTymech.map((p) => p.get(h) ?? 0);
+      return [Math.min(...n), Math.max(...n)];
+    };
+    return { kriterium: k, zpusob: z, nejvic, nejmene, hodnot: celkem.size, smisene, neurceno, ...(k === 'pohlavi' ? { zeny: rozsah('Z'), muzi: rozsah('M') } : {}) };
   });
 }
 
-/** Kam přidat opozdilce: nejmenší tým, kde je nejméně lidí z jeho pobočky a pozice. */
-export function kamOpozdilce(clovek: Clovek, tymy: { cislo: number; clenove: Clovek[] }[], podle: Kriterium[], nahoda: () => number): number | null {
+/** Kam přidat opozdilce: nejmenší tým podle pravidel (u promíchání nejméně stejných, u dohromady nejvíc stejných). */
+export function kamOpozdilce(clovek: Clovek, tymy: { cislo: number; clenove: Clovek[] }[], podle: NastaveniMichani, nahoda: () => number): number | null {
   const volne = tymy.filter((t) => t.clenove.length < MAX_V_TYMU);
   if (!volne.length) return null;
+  const pr = pravidla(podle);
   const skore = (t: { clenove: Clovek[] }) => {
     let s = t.clenove.length * 1000;
-    for (const { k, w } of vahy(podle)) {
+    for (const { k, z, w } of pr) {
       const v = hodnota(clovek, k);
-      if (v) s += w * t.clenove.filter((c) => hodnota(c, k) === v).length;
+      if (!v) continue;
+      if (z === 'michat') s += w * t.clenove.filter((c) => hodnota(c, k) === v).length;
+      else s += w * 1000 * t.clenove.filter((c) => hodnota(c, k) && hodnota(c, k) !== v).length;
     }
     return s;
   };

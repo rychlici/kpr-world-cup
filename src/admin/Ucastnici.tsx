@@ -7,25 +7,31 @@ import {
   duplicity,
   kamOpozdilce,
   kontrolaRozdeleniZeSouboru,
-  KRITERIA,
   MAX_V_TYMU,
-  NAZEV_KRITERIA,
   NAZEV_ROLE,
+  NAZEV_VLASTNOSTI,
+  nastaveniRozdeleni,
   navrhniSloupce,
   poctyVTymech,
   rozdelDoTymu,
   rozdelText,
   rovnomerneVelikosti,
+  sPohlavim,
   seradJmena,
   statistikaRozdeleni,
   tabulkyRozdeleni,
   ucastniciZRadku,
+  VLASTNOSTI,
   type Kriterium,
   type NovyUcastnik,
+  type StatistikaKriteria,
+  type Vlastnost,
+  type Zpusob,
   type RoleSloupce,
   type SeznamUcastniku,
   type Ucastnik,
 } from '../core/ucastnici';
+import { DALSI_POHLAVI, odhadPohlavi, ZNACKA_POHLAVI } from '../core/pohlavi';
 import { obchod } from '../data/obchod';
 import { vytvorXlsx } from '../data/xlsx';
 import { ChybaSouboru, nactiSoubor, type InfoSouboru } from '../data/soubory';
@@ -55,14 +61,14 @@ function pridejDoSeznamu(seznam: SeznamUcastniku, novi: NovyUcastnik[], s: Soute
   const ucastnici = [...seznam.ucastnici];
   const zarazeni: string[] = [];
   for (const n of novi) {
-    const u: Ucastnik = { id: P.noveId(), jmeno: n.jmeno, pobocka: n.pobocka, pozice: n.pozice, pritomen: true, tym: null };
+    const u: Ucastnik = { id: P.noveId(), jmeno: n.jmeno, pobocka: n.pobocka, pozice: n.pozice, pohlavi: n.pohlavi ?? odhadPohlavi(n.jmeno), pohlaviRucne: !!n.pohlavi, pritomen: true, tym: null };
     const zeSouboru = typeof n.tym === 'number' && s.jednotky.some((j) => j.cislo === n.tym) ? n.tym : null;
     if (seznam.rozdeleno && zeSouboru !== null && ucastnici.filter((x) => x.pritomen && x.tym === zeSouboru).length < MAX_V_TYMU) {
       u.tym = zeSouboru;
       zarazeni.push(`${u.jmeno} → tým ${u.tym}`);
     } else if (seznam.rozdeleno) {
       const tymy = s.jednotky.map((j) => ({ cislo: j.cislo, clenove: ucastnici.filter((x) => x.pritomen && x.tym === j.cislo) }));
-      u.tym = kamOpozdilce(u, tymy, seznam.podle, nahoda);
+      u.tym = kamOpozdilce(u, tymy, nastaveniRozdeleni(seznam), nahoda);
       zarazeni.push(u.tym === null ? `${u.jmeno}: všechny týmy jsou plné` : `${u.jmeno} → tým ${u.tym}`);
     }
     ucastnici.push(u);
@@ -111,7 +117,9 @@ export function UcastniciSekce() {
   const [dvojice, setDvojice] = useState<[string, string]>(['', '']);
 
   if (!nacteno) return null;
-  const seznam = ulozeny ?? prazdnySeznam(s.id);
+  const puvodni = ulozeny ?? prazdnySeznam(s.id);
+  const seznam: SeznamUcastniku = { ...puvodni, ucastnici: puvodni.ucastnici.map(sPohlavim) };
+  const nastaveni = nastaveniRozdeleni(seznam);
   const lidi = seznam.ucastnici;
   const pritomni = lidi.filter((u) => u.pritomen);
   const bezi = soutezBezi(s);
@@ -164,9 +172,7 @@ export function UcastniciSekce() {
       zaklad = { ...seznam, ucastnici: [], rozdeleno: null, nesmiSpolu: [] };
     }
     const r = pridejDoSeznamu(zaklad, novi, s);
-    // Pobočku a pozici míchej jen podle sloupců, které v seznamu opravdu jsou.
-    const podle = KRITERIA.filter((k) => r.seznam.ucastnici.some((u) => u[k].trim()));
-    await uloz({ ...r.seznam, podle: zaklad.ucastnici.length ? r.seznam.podle : podle });
+    await uloz(r.seznam);
     setNacitani(null);
     setImport(false);
     setText('');
@@ -210,11 +216,12 @@ export function UcastniciSekce() {
       jmeno: x.jmeno,
       pobocka: x.pobocka,
       pozice: x.pozice,
+      pohlavi: x.pohlavi ?? odhadPohlavi(x.jmeno),
+      pohlaviRucne: !!x.pohlavi,
       pritomen: true,
       tym: typeof x.tym === 'number' && soutez.jednotky.some((j) => j.cislo === x.tym) ? x.tym : null,
     }));
-    const podle = KRITERIA.filter((kr) => ucastnici.some((u) => u[kr].trim()));
-    await uloz({ ...seznam, ucastnici, podle, nesmiSpolu: [], rozdeleno: Date.now() });
+    await uloz({ ...seznam, ucastnici, nesmiSpolu: [], rozdeleno: Date.now() });
     setNacitani(null);
     setImport(false);
     setText('');
@@ -273,7 +280,7 @@ export function UcastniciSekce() {
     const velikosti = soutez.jednotky.map((j) => j.clenu);
     const idPritomnych = new Set(pritomni.map((u) => u.id));
     const tymy = rozdelDoTymu(pritomni, velikosti, {
-      podle: seznam.podle,
+      rozdelit: nastaveni,
       nesmiSpolu: seznam.nesmiSpolu.filter(([a, b]) => idPritomnych.has(a) && idPritomnych.has(b)),
       nahoda,
     });
@@ -288,10 +295,11 @@ export function UcastniciSekce() {
     if (!u) return;
     const nova = { ...u, ...zmena };
     if (zmena.pritomen === false) nova.tym = null;
+    if (zmena.jmeno !== undefined && !u.pohlaviRucne) nova.pohlavi = odhadPohlavi(nova.jmeno);
     let hlaseni = '';
     if (zmena.pritomen === true && seznam.rozdeleno && nova.tym === null) {
       const tymy = s.jednotky.map((j) => ({ cislo: j.cislo, clenove: lidi.filter((x) => x.pritomen && x.tym === j.cislo) }));
-      nova.tym = kamOpozdilce(nova, tymy, seznam.podle, nahoda);
+      nova.tym = kamOpozdilce(nova, tymy, nastaveni, nahoda);
       hlaseni = nova.tym === null ? 'Všechny týmy jsou plné.' : `${nova.jmeno} jde do týmu ${nova.tym}.`;
     }
     if (zmena.tym !== undefined && zmena.tym !== null) {
@@ -313,7 +321,7 @@ export function UcastniciSekce() {
       u.pritomen = true;
       if (seznam.rozdeleno) {
         const tymy = s.jednotky.map((j) => ({ cislo: j.cislo, clenove: ucastnici.filter((x) => x.pritomen && x.tym === j.cislo) }));
-        u.tym = kamOpozdilce(u, tymy, seznam.podle, nahoda);
+        u.tym = kamOpozdilce(u, tymy, nastaveni, nahoda);
         if (u.tym !== null) zarazeni.push(`${u.jmeno} → tým ${u.tym}`);
       }
     }
@@ -340,8 +348,14 @@ export function UcastniciSekce() {
   const soucet = s.jednotky.reduce((a, j) => a + j.clenu, 0);
   const vTymech = s.jednotky.map((j) => ({ j, clenove: seradJmena(pritomni.filter((u) => u.tym === j.cislo)) }));
   const nezarazeni = pritomni.filter((u) => u.tym === null || !s.jednotky.some((j) => j.cislo === u.tym));
-  const statistika = seznam.rozdeleno ? statistikaRozdeleni(pritomni, vTymech.map((t) => t.clenove.map((u) => u.id)), seznam.podle) : [];
+  const statistika = seznam.rozdeleno ? statistikaRozdeleni(pritomni, vTymech.map((t) => t.clenove.map((u) => u.id)), nastaveni) : [];
   const maSloupec = (k: Kriterium) => lidi.some((u) => u[k].trim());
+  const muzu = pritomni.filter((u) => u.pohlavi === 'M').length;
+  const zen = pritomni.filter((u) => u.pohlavi === 'Z').length;
+  const neurceno = pritomni.length - muzu - zen;
+  const nejmensiTym = Math.min(...s.jednotky.map((j) => j.clenu), MAX_V_TYMU);
+  const lzeNastavit = (k: Vlastnost) => (k === 'pohlavi' ? muzu + zen > 0 : maSloupec(k));
+  const zmenRozdeleni = (k: Vlastnost, z: Zpusob) => void uloz({ ...seznam, rozdelit: { ...nastaveni, [k]: z } });
   const h = hledat.trim().toLowerCase();
   const zobrazeni = seradJmena(lidi).filter((u) => !h || `${u.jmeno} ${u.pobocka} ${u.pozice}`.toLowerCase().includes(h) || String(u.tym) === h);
   const smazaniKdy = ulozeny ? kdySmazat(ulozeny, s.ukonceno) : null;
@@ -354,6 +368,12 @@ export function UcastniciSekce() {
           {lidi.length > 0 && (
             <span class="stitek svetly" data-testid="ucastnici-pocet">
               Přítomno {pritomni.length} z {lidi.length}
+            </span>
+          )}
+          {pritomni.length > 0 && (
+            <span class="stitek svetly" data-testid="pohlavi-pocet">
+              Muži {muzu}, ženy {zen}
+              {neurceno > 0 ? `, neurčeno ${neurceno}` : ''}
             </span>
           )}
         </div>
@@ -457,6 +477,7 @@ export function UcastniciSekce() {
                   <tr>
                     <th title="Přítomen">Je tu</th>
                     <th>Jméno</th>
+                    <th title="Pohlaví: kliknutím přepnete M, Ž, ?">M/Ž</th>
                     <th>Pobočka</th>
                     <th>Pozice</th>
                     <th>Tým</th>
@@ -469,11 +490,27 @@ export function UcastniciSekce() {
                       <td>
                         <input type="checkbox" checked={u.pritomen} disabled={ro} aria-label={`${u.jmeno} je přítomen`} onChange={(e) => void zmenUcastnika(u.id, { pritomen: (e.target as HTMLInputElement).checked })} />
                       </td>
-                      {(['jmeno', 'pobocka', 'pozice'] as const).map((k) => (
-                        <td key={k}>
-                          <input type="text" value={u[k]} disabled={ro} maxLength={80} onChange={(e) => void zmenUcastnika(u.id, { [k]: (e.target as HTMLInputElement).value.trim() })} />
-                        </td>
-                      ))}
+                      {(['jmeno', 'pohlavi', 'pobocka', 'pozice'] as const).map((k) =>
+                        k === 'pohlavi' ? (
+                          <td key={k}>
+                            <button
+                              type="button"
+                              class={`tl male pohlavi ${u.pohlavi ? '' : 'neurceno'}`}
+                              disabled={ro}
+                              title="Pohlaví pro rozdělení do týmů. Kliknutím přepnete M, Ž, neurčeno."
+                              aria-label={`Pohlaví ${u.jmeno}: ${u.pohlavi === 'M' ? 'muž' : u.pohlavi === 'Z' ? 'žena' : 'neurčeno'}`}
+                              data-testid="pohlavi-prepnout"
+                              onClick={() => void zmenUcastnika(u.id, { pohlavi: DALSI_POHLAVI[u.pohlavi ?? ''], pohlaviRucne: true })}
+                            >
+                              {ZNACKA_POHLAVI[u.pohlavi ?? '']}
+                            </button>
+                          </td>
+                        ) : (
+                          <td key={k}>
+                            <input type="text" value={u[k]} disabled={ro} maxLength={80} onChange={(e) => void zmenUcastnika(u.id, { [k]: (e.target as HTMLInputElement).value.trim() })} />
+                          </td>
+                        ),
+                      )}
                       <td>
                         <select
                           value={u.tym ?? ''}
@@ -520,7 +557,7 @@ export function UcastniciSekce() {
                 Přidat
               </button>
             </form>
-            {seznam.rozdeleno && <p class="pozn">Když jsou týmy rozdělené, přidaný člověk jde do nejmenšího týmu s nejmenším zastoupením jeho pobočky a pozice.</p>}
+            {seznam.rozdeleno && <p class="pozn">Když jsou týmy rozdělené, přidaný člověk jde do nejmenšího vhodného týmu podle nastavení rozdělení. Pohlaví aplikace odhadne ze jména, v seznamu ho můžete přepnout.</p>}
           </>
         )}
       </div>
@@ -531,26 +568,38 @@ export function UcastniciSekce() {
             <h2>Rozdělení do týmů</h2>
             {seznam.rozdeleno && <span class="stitek ok">Rozděleno v {hodiny(seznam.rozdeleno)}</span>}
           </div>
-          <div class="radek" style="margin:6px 0">
-            <b>Míchat podle:</b>
-            {KRITERIA.map((k) => (
-              <label key={k} class="radek" style="gap:4px">
-                <input
-                  type="checkbox"
-                  checked={seznam.podle.includes(k)}
-                  disabled={ro || bezi || !maSloupec(k)}
-                  data-testid={`michat-${k}`}
-                  onChange={(e) => {
-                    const zap = (e.target as HTMLInputElement).checked;
-                    void uloz({ ...seznam, podle: KRITERIA.filter((x) => (x === k ? zap : seznam.podle.includes(x))) });
-                  }}
-                />
-                {NAZEV_KRITERIA[k]}
-                {!maSloupec(k) && <span class="pozn">(v seznamu chybí)</span>}
-              </label>
+          <div class="rozdelit-volby" data-testid="rozdelit-volby">
+            {VLASTNOSTI.map((k) => (
+              <div key={k} class="radek" style="margin:4px 0">
+                <b style="min-width:80px">{NAZEV_VLASTNOSTI[k]}</b>
+                {(['michat', 'spolu', 'ne'] as const).map((z) => (
+                  <button
+                    key={z}
+                    type="button"
+                    class={`tl male ${nastaveni[k] === z ? 'tmave' : ''}`}
+                    aria-pressed={nastaveni[k] === z}
+                    disabled={ro || bezi || (!lzeNastavit(k) && z !== 'ne')}
+                    data-testid={`rozdelit-${k}-${z}`}
+                    onClick={() => zmenRozdeleni(k, z)}
+                  >
+                    {NAZEV_ZPUSOBU[k][z]}
+                  </button>
+                ))}
+                {!lzeNastavit(k) && <span class="pozn">({k === 'pohlavi' ? 'u nikoho není určené' : 'v seznamu chybí'})</span>}
+              </div>
             ))}
           </div>
-          <p class="pozn">Bez zaškrtnutí aplikace míchá čistě náhodně. Se zaškrtnutím rozprostře každou pobočku a pozici do co nejvíc týmů.</p>
+          <p class="pozn">Přednost má pohlaví, pak pobočka, pak pozice. Nerozlišovat znamená, že se na to při míchání nehledí.</p>
+          {nastaveni.pohlavi !== 'ne' && neurceno > 0 && (
+            <div class="zprava info" data-testid="pohlavi-neurceno">
+              {neurceno} {neurceno === 1 ? 'člověk nemá' : neurceno < 5 ? 'lidé nemají' : 'lidí nemá'} určené pohlaví, aplikace {neurceno === 1 ? 'ho' : 'je'} zařadí kamkoli. Určete ho v seznamu kliknutím na otazník.
+            </div>
+          )}
+          {nastaveni.pohlavi === 'spolu' && muzu > 0 && zen > 0 && Math.min(muzu, zen) < nejmensiTym && (
+            <div class="zprava varovani" data-testid="pohlavi-malo">
+              {zen < muzu ? `Žen je jen ${zen}` : `Mužů je jen ${muzu}`}, na samostatný tým to nestačí. Zvolte u pohlaví Rovnoměrně.
+            </div>
+          )}
 
           <details style="margin:8px 0">
             <summary>
@@ -610,8 +659,7 @@ export function UcastniciSekce() {
               )}
               {statistika.map((x) => (
                 <p key={x.kriterium} class="pozn" data-testid={`statistika-${x.kriterium}`}>
-                  {NAZEV_KRITERIA[x.kriterium]}: v jednom týmu {x.nejvic === 1 ? 'je nejvýš 1 člověk' : `jsou nejvýš ${x.nejvic} ${x.nejvic < 5 ? 'lidé' : 'lidí'}`} ze stejné {x.kriterium === 'pobocka' ? 'pobočky' : 'pozice'}
-                  {x.nejvic <= x.nejmene ? ', lépe to nejde.' : `, nejlépe by šlo ${x.nejmene}. Zkuste zamíchat znovu nebo ubrat podmínky.`}
+                  {popisStatistiky(x)}
                 </p>
               ))}
               <div class="tymy-mrizka" data-testid="tymy-mrizka">
@@ -663,6 +711,32 @@ export function UcastniciSekce() {
   );
 }
 
+const NAZEV_ZPUSOBU: Record<Vlastnost, Record<Zpusob, string>> = {
+  pohlavi: { michat: 'Rovnoměrně', spolu: 'Muži proti ženám', ne: 'Nerozlišovat' },
+  pobocka: { michat: 'Promíchat', spolu: 'Dohromady', ne: 'Nerozlišovat' },
+  pozice: { michat: 'Promíchat', spolu: 'Dohromady', ne: 'Nerozlišovat' },
+};
+
+const lidiSlovo = (n: number) => (n === 1 ? 'člověk' : n < 5 ? 'lidé' : 'lidí');
+
+/** Jedna věta pod rozdělením: jak dobře se splnilo pravidlo. */
+function popisStatistiky(x: StatistikaKriteria): string {
+  const nazev = NAZEV_VLASTNOSTI[x.kriterium];
+  const neurceno = x.kriterium === 'pohlavi' && x.neurceno ? ` ${x.neurceno} ${x.neurceno === 1 ? 'člověk nemá' : x.neurceno < 5 ? 'lidé nemají' : 'lidí nemá'} pohlaví určené.` : '';
+  if (x.kriterium === 'pohlavi' && x.zpusob === 'michat') {
+    const r = ([a, b]: [number, number]) => (a === b ? `${a}` : `${a} až ${b}`);
+    return `Pohlaví: v každém týmu ${r(x.zeny!)} ${x.zeny![1] === 1 ? 'žena' : x.zeny![1] < 5 ? 'ženy' : 'žen'} a ${r(x.muzi!)} ${x.muzi![1] === 1 ? 'muž' : x.muzi![1] < 5 ? 'muži' : 'mužů'}${x.nejvic <= x.nejmene ? ', rovnoměrněji to nejde.' : '. Zkuste zamíchat znovu.'}${neurceno}`;
+  }
+  if (x.zpusob === 'spolu') {
+    const cisty = x.kriterium === 'pohlavi' ? 'jen muži, nebo jen ženy' : `z jedné ${x.kriterium === 'pobocka' ? 'pobočky' : 'pozice'}`;
+    return x.smisene === 0
+      ? `${nazev}: všechny týmy jsou ${cisty}.${neurceno}`
+      : `${nazev}: ${x.smisene} ${x.smisene === 1 ? 'tým je smíšený' : x.smisene < 5 ? 'týmy jsou smíšené' : 'týmů je smíšených'}, ostatní jsou ${cisty}.${neurceno}`;
+  }
+  const ze = x.kriterium === 'pobocka' ? 'pobočky' : 'pozice';
+  return `${nazev}: v jednom týmu ${x.nejvic === 1 ? 'je nejvýš 1 člověk' : `jsou nejvýš ${x.nejvic} ${lidiSlovo(x.nejvic)}`} ze stejné ${ze}${x.nejvic <= x.nejmene ? ', lépe to nejde.' : `, nejlépe by šlo ${x.nejmene}. Zkuste zamíchat znovu nebo ubrat podmínky.`}`;
+}
+
 function NahledSloupcu({
   n,
   onZmena,
@@ -680,7 +754,7 @@ function NahledSloupcu({
   const novi = ucastniciZRadku(n.radky, n.zahlavi, n.role);
   const kontrola = kontrolaRozdeleniZeSouboru(novi);
   const ukazka = n.radky.slice(0, 8);
-  const role: RoleSloupce[] = ['jmeno', 'prijmeni', 'pobocka', 'pozice', 'tym', 'nic'];
+  const role: RoleSloupce[] = ['jmeno', 'prijmeni', 'pobocka', 'pozice', 'pohlavi', 'tym', 'nic'];
   return (
     <div class="nahled-sloupcu" data-testid="nahled-sloupcu">
       <h3>Co je ve kterém sloupci</h3>

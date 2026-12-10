@@ -857,3 +857,17 @@ tr.nepritomen td {
   font-size: 13px;
   padding: 2px 4px;
 }
+/* Pohlaví v seznamu účastníků: jedno tlačítko M, Ž, ?. */
+.ucastnici-tabulka .tl.pohlavi {
+  min-width: 40px;
+  padding: 2px 8px;
+  font-weight: 700;
+}
+.ucastnici-tabulka .tl.pohlavi.neurceno {
+  border-style: dashed;
+  color: var(--chyba);
+}
+.rozdelit-volby .radek {
+  flex-wrap: wrap;
+  gap: 6px;
+}

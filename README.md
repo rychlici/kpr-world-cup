@@ -55,7 +55,7 @@ Data soutěže se ukládají v prohlížeči, a to zvlášť pro každou variant
 
 ## Účastníci a rozdělení do týmů
 
-Aplikace umí z prezenční listiny sama namíchat týmy, třeba tak, aby se promíchaly pobočky a pozice napříč firmou. Najdete to nahoře v sekci **Týmy**.
+Aplikace umí z prezenční listiny sama namíchat týmy, třeba tak, aby v každém týmu byli muži i ženy, nebo aby se promíchaly pobočky a pozice napříč firmou. Najdete to nahoře v sekci **Týmy**.
 
 **1. Načtěte seznam.** Jde to předem doma i ráno na místě.
 
@@ -66,13 +66,23 @@ Aplikace umí z prezenční listiny sama namíchat týmy, třeba tak, aby se pro
 | Fotka nebo naskenované PDF | Otevřete ji na Macu v Náhledu, označte text myší, zkopírujte (Cmd+C) a vložte do pole (Cmd+V). Mac text přečte sám a bez internetu. Ručně psaná jména po načtení projděte. |
 | Cokoliv jiného | Vložte do pole: jedno jméno na řádek, pobočku a pozici za středník. Z Excelu stačí označit sloupce a zkopírovat. |
 
-Aplikace pak ukáže náhled a sama odhadne, kde je jméno, příjmení, pobočka a pozice. Rozumí českému i slovenskému záhlaví (Meno a priezvisko, Krajina, Pozícia). Když se splete, sloupec v náhledu přepnete. Starý formát .xls a soubory z Numbers uložte jako .xlsx nebo tabulku zkopírujte.
+Aplikace pak ukáže náhled a sama odhadne, kde je jméno, příjmení, pobočka, pozice a případně pohlaví (sloupec Pohlaví, M/Ž). Rozumí českému i slovenskému záhlaví (Meno a priezvisko, Krajina, Pozícia). Když se splete, sloupec v náhledu přepnete. Starý formát .xls a soubory z Numbers uložte jako .xlsx nebo tabulku zkopírujte.
 
 **Filtr v Excelu:** řádky skryté filtrem nebo ručně aplikace nenačte, stejně jako je v Excelu nevidíte. V náhledu napíše, kolik jich vynechala. Když chcete načíst všechny, zrušte v Excelu filtr a soubor uložte.
 
 **2. Odškrtejte prezenci.** Kdo nepřišel, tomu zrušte zaškrtnutí. Kdo chybí na seznamu, toho dopište dole. Stejná jména aplikace hlásí.
 
-**3. Rozdělte.** Zvolte, podle čeho míchat (pobočka, pozice, nebo nic a pak čistě náhodně), případně dvojice, které nesmí být spolu, třeba vedoucí a podřízený. Tlačítko **Rozdělit** spočítá týmy z počtu přítomných a plán se podle toho sám přepočítá. Byl už plán potvrzený, aplikace ho odemkne a vy ho potvrdíte znovu. Pod tlačítkem uvidíte kontrolu, například „v jednom týmu jsou nejvýš 2 lidé ze stejné pobočky, lépe to nejde“. Nelíbí se vám výsledek? **Zamíchat znovu**.
+**Pohlaví.** Aplikace ho odhadne ze jména (Nováková, Jana, Petr, Malý…), nebo ho vezme ze sloupce Pohlaví v souboru. U každého je ve sloupci M/Ž štítek **M**, **Ž** nebo **?**, kliknutím ho přepnete. Otazník znamená, že si aplikace není jistá, třeba u jmen Nikola, Saša nebo cizích jmen. Nahoře vidíte součet, například „Muži 14, ženy 10, neurčeno 2“.
+
+**3. Rozdělte.** U pohlaví, pobočky a pozice zvolte, jak s nimi naložit:
+
+| | Promíchat | Dohromady | Nerozlišovat |
+|---|---|---|---|
+| **Pohlaví** | **Rovnoměrně** (výchozí): v každém týmu co nejvyrovnanější poměr mužů a žen | **Muži proti ženám**: týmy jen mužské a jen ženské | na pohlaví se nehledí |
+| **Pobočka** | lidé z jedné pobočky do různých týmů | tým z jedné pobočky, pobočky proti sobě | výchozí, nehledí se |
+| **Pozice** | různé pozice v jednom týmu | stejná pozice spolu | výchozí, nehledí se |
+
+Přednost má pohlaví, pak pobočka, pak pozice. Když je všude Nerozlišovat, míchá se čistě náhodně. Lidé s pohlavím **?** jdou kamkoli, aplikace na ně upozorní. U Muži proti ženám aplikace upozorní, když jedno pohlaví nestačí ani na jeden tým. Volitelně zadejte dvojice, které nesmí být spolu, třeba vedoucí a podřízený. Tlačítko **Rozdělit** spočítá týmy z počtu přítomných a plán se podle toho sám přepočítá. Byl už plán potvrzený, aplikace ho odemkne a vy ho potvrdíte znovu. Pod tlačítkem uvidíte kontrolu, například „v každém týmu 0 až 1 žena a 1 až 2 muži, rovnoměrněji to nejde“ nebo „všechny týmy jsou jen muži, nebo jen ženy“. Nelíbí se vám výsledek? **Zamíchat znovu**.
 
 **4. Rozdejte týmy.**
 - **Týmy na obrazovku**: projektor ukáže každý tým jako dlaždici s číslem a jmény členů, aby se lidé rovnou seskupili. Písmo se samo zvětší, aby bylo co největší. Když je týmů hodně a písmo by bylo moc malé, střídají se dvě strany po 20 sekundách.
@@ -80,11 +90,11 @@ Aplikace pak ukáže náhled a sama odhadne, kde je jméno, příjmení, pobočk
 - **Karty týmů se jmény**: karty k vytištění, dvě na A4, se jmény členů. Tým si dopíše název.
 - **Seznam podle abecedy**: k vyvěšení u vstupu, na druhé straně přehled týmů pro lektory.
 
-**Opozdilec.** Dopište ho dole nebo mu zaškrtněte prezenci. Aplikace ho dá do nejmenšího týmu, kde je nejméně lidí z jeho pobočky, a řekne kam. Ručně jde kohokoliv přesunout v seznamu ve sloupci Tým. Po zahájení soutěže se týmy už znovu nemíchají.
+**Opozdilec.** Dopište ho dole nebo mu zaškrtněte prezenci. Aplikace ho dá do nejmenšího vhodného týmu podle zvoleného rozdělení (třeba ženu do týmu, kde žena chybí) a řekne kam. Ručně jde kohokoliv přesunout v seznamu ve sloupci Tým. Po zahájení soutěže se týmy už znovu nemíchají.
 
 **Rozdělení ke schválení a přenos.** Tlačítko **Rozdělení do Excelu** stáhne soubor se dvěma listy: týmy se jmény a seznam podle abecedy. Pošlete ho klientovi. Chce někoho přehodit? Ať v listu „Rozdělení do týmů“ přepíše číslo ve sloupci Tým, nic jiného měnit nemusí. Na akci založte novou soutěž (sekce Soutěže, tlačítko Nová soutěž) a v Účastnících načtěte tento soubor jako seznam. Aplikace pozná sloupec Tým, ukáže kolik týmů a lidí v souboru je, a po potvrzení převezme rozdělení přesně podle souboru, včetně počtu týmů. Nic se znovu nemíchá. Takhle přenesete rozdělení i na jiný počítač nebo do jiné soutěže. Načíst rozdělení jde jen před zahájením soutěže. V jednom týmu může být nejvýš 6 lidí a týmy musí být číslované od 1 bez mezer.
 
-**Jména a soukromí.** Jména zůstávají jen v prohlížeči na tomto MacBooku. Nejsou v soutěži, takže se nedostanou do zálohy, exportu výsledků ani historie, ukládají se tam jen počty členů. Jediná výjimka je soubor Rozdělení do Excelu, který stáhnete sami, ten posílejte jen klientovi. Aplikace je sama smaže 2 hodiny po konci soutěže (seznam, ze kterého soutěž nikdy nebyla, po 30 dnech). Smazat je jde i hned tlačítkem **Smazat jména teď**. Když soutěž obnovujete ze zálohy na jiném počítači, jména tam nebudou. Vytištěné karty a seznam proto ponechte u sebe.
+**Jména a soukromí.** Jména i pohlaví zůstávají jen v prohlížeči na tomto MacBooku. Pohlaví se nikde neukazuje, ani na obrazovce, ani v Excelu s rozdělením. Nejsou v soutěži, takže se nedostanou do zálohy, exportu výsledků ani historie, ukládají se tam jen počty členů. Jediná výjimka je soubor Rozdělení do Excelu, který stáhnete sami, ten posílejte jen klientovi. Aplikace je sama smaže 2 hodiny po konci soutěže (seznam, ze kterého soutěž nikdy nebyla, po 30 dnech). Smazat je jde i hned tlačítkem **Smazat jména teď**. Když soutěž obnovujete ze zálohy na jiném počítači, jména tam nebudou. Vytištěné karty a seznam proto ponechte u sebe.
 
 ## Zapojení MacBooku a projektoru
 

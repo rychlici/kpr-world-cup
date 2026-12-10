@@ -37,6 +37,14 @@ test('prezenční listina: vložit, prezence, rozdělit, opozdilec, obrazovka a 
   await page.getByRole('checkbox', { name: 'Člověk26 Testovací je přítomen' }).uncheck();
   await expect(page.getByTestId('ucastnici-pocet')).toHaveText('Přítomno 25 z 26');
 
+  // Jména bez rozpoznatelného pohlaví: aplikace na to upozorní.
+  await expect(page.getByTestId('pohlavi-pocet')).toContainText('neurčeno 25');
+  await expect(page.getByTestId('pohlavi-neurceno')).toBeVisible();
+  // Pobočky se míchají jen na přání.
+  await expect(page.getByTestId('rozdelit-pobocka-ne')).toHaveAttribute('aria-pressed', 'true');
+  await page.getByTestId('rozdelit-pobocka-michat').click();
+  await expect(page.getByTestId('rozdelit-pobocka-michat')).toHaveAttribute('aria-pressed', 'true');
+
   // Rozdělení: plán se přepočítá na 25 lidí, velikosti týmů sedí.
   await page.getByTestId('rozdelit').click();
   const mrizka = page.getByTestId('tymy-mrizka');
@@ -113,7 +121,7 @@ test('prezenční listina z Excelu a z PDF', async ({ page }) => {
   await expect(page.getByTestId('nahled-pocet')).toContainText('Novák Jan');
   await page.getByTestId('nacist-ucastniky').click();
   await expect(page.getByTestId('ucastnici-pocet')).toHaveText('Přítomno 12 z 12');
-  await expect(page.getByTestId('michat-pozice')).toBeChecked();
+  await expect(page.getByTestId('rozdelit-pozice-michat')).toBeEnabled();
 
   // PDF nahradí seznam.
   await page.getByRole('button', { name: 'Načíst další' }).click();
@@ -123,8 +131,8 @@ test('prezenční listina z Excelu a z PDF', async ({ page }) => {
   await page.getByTestId('nacist-ucastniky').click();
   await potvrdDialog(page);
   await expect(page.getByTestId('ucastnici-pocet')).toHaveText('Přítomno 12 z 12');
-  // V PDF není pozice, míchá se jen podle pobočky.
-  await expect(page.getByTestId('michat-pozice')).toBeDisabled();
+  // V PDF není pozice, podle ní míchat nejde.
+  await expect(page.getByTestId('rozdelit-pozice-michat')).toBeDisabled();
   await page.getByTestId('rozdelit').click();
   await expect(page.getByTestId('tymy-mrizka').locator('.tym-box')).toHaveCount(4); // 12 lidí: 4 týmy po 3
 });
@@ -159,4 +167,30 @@ test('rozdělení do Excelu a zpět do jiné soutěže se stejnými týmy', asyn
   const nove = await page.getByTestId('tymy-mrizka').locator('.tym-box').evaluateAll((b) => b.map((x) => [...x.querySelectorAll('.tym-clen')].map((c) => c.textContent?.trim()).sort().join('|')));
   expect(nove).toEqual(puvodni);
   await snimek(page, `${info.project.name}-prevzate-rozdeleni`);
+});
+
+test('pohlaví: odhad ze jména, přepnutí, rovnoměrně a muži proti ženám', async ({ page }, info) => {
+  await novaSoutez(page, 12);
+  const jmena = ['Novák Jan', 'Svobodová Eva', 'Dvořák Petr', 'Malá Lucie', 'Černý Tomáš', 'Veselá Hana', 'Horák Martin', 'Králová Jana', 'Pokorný Jakub', 'Marková Petra', 'Beneš Lukáš', 'Nikola Fiala'];
+  await page.getByTestId('ucastnici-text').fill(jmena.join('\n'));
+  await page.getByTestId('ucastnici-nacist-text').click();
+  await page.getByTestId('nacist-ucastniky').click();
+  await expect(page.getByTestId('pohlavi-pocet')).toHaveText('Muži 6, ženy 5, neurčeno 1');
+  // Nikola: lektor určí ručně, jedním klikem M.
+  await page.getByRole('button', { name: 'Pohlaví Nikola Fiala: neurčeno' }).click();
+  await expect(page.getByTestId('pohlavi-pocet')).toHaveText('Muži 7, ženy 5');
+  await page.getByRole('button', { name: 'Pohlaví Nikola Fiala: muž' }).click();
+  await expect(page.getByTestId('pohlavi-pocet')).toHaveText('Muži 6, ženy 6');
+
+  // Výchozí je rovnoměrně: 12 lidí ve 4 trojicích, v každém týmu 1 až 2 ženy.
+  await expect(page.getByTestId('rozdelit-pohlavi-michat')).toHaveAttribute('aria-pressed', 'true');
+  await page.getByTestId('rozdelit').click();
+  await expect(page.getByTestId('statistika-pohlavi')).toContainText('v každém týmu 1 až 2 ženy a 1 až 2 muži, rovnoměrněji to nejde');
+
+  // Muži proti ženám: 6 žen a 6 mužů do 4 trojic, týmy čisté.
+  await page.getByTestId('rozdelit-pohlavi-spolu').click();
+  await page.getByTestId('rozdelit').click();
+  await potvrdDialog(page);
+  await expect(page.getByTestId('statistika-pohlavi')).toContainText('všechny týmy jsou jen muži, nebo jen ženy');
+  await snimek(page, `${info.project.name}-ucastnici-pohlavi`);
 });
