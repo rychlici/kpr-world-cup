@@ -113,6 +113,9 @@ export function KoloSekce({ onSekce }: { onSekce: (s: Sekce) => void }) {
     ? poradiKola(s, kolo).skupiny.flatMap((g) => g.shody.filter((x) => !x.relevantni && g.kompletni))
     : [];
 
+  const maleCeka = kolo.druh === 'finale' ? kola.find((k) => k.druh === 'male' && k.stav !== 'uzavreno') : undefined;
+  const finaleCeka = kolo.druh === 'male' && kolo.stav !== 'uzavreno' ? kola.find((k) => k.druh === 'finale' && k.stav !== 'uzavreno') : undefined;
+
   return (
     <>
       <div class="radek" style="margin-bottom:10px" role="tablist">
@@ -142,6 +145,28 @@ export function KoloSekce({ onSekce }: { onSekce: (s: Sekce) => void }) {
       <PokynQcpr kolo={kolo} />
 
       <VysledekRozstreluKarta s={s} />
+
+      {s.kola.filter((k) => k.zruseno).map((k) => (
+        <div key={k.id} class="zprava varovani radek mezera" data-testid="male-zrusene">
+          <span>
+            <b>{k.nazev} je zrušené</b> ({k.zruseno!.duvod}). Jeho výsledky se nezveřejní, místa za finále určí kvalifikace.
+          </span>
+          {!(s.ukonceno && s.obrazovka.odhaleno > 0) && (
+            <button class="tl male" disabled={o.jenCteni} data-testid="vratit-male" onClick={() => akce((x, c) => P.vratMaleFinale(x, c, k.id), { hotovo: 'Malé finále je zpět v soutěži.' })}>
+              Vrátit malé finále
+            </button>
+          )}
+        </div>
+      ))}
+
+      {maleCeka && (
+        <div class="zprava info radek mezera" data-testid="male-ceka">
+          Malé finále ještě není uzavřené. Finále na něj nečeká, soutěž ale skončí, až ho uzavřete nebo zrušíte.
+          <button class="tl male tmave" onClick={() => setKoloId(maleCeka.id)}>
+            Na malé finále
+          </button>
+        </div>
+      )}
 
       {kolo.stav === 'planovano' && <PripravaKola s={s} kolo={kolo} />}
 
@@ -276,6 +301,40 @@ export function KoloSekce({ onSekce }: { onSekce: (s: Sekce) => void }) {
               </button>
             </div>
           )}
+        </div>
+      )}
+      {kolo.druh === 'male' && kolo.stav !== 'uzavreno' && (
+        <div class="karta" data-testid="male-moznosti">
+          {finaleCeka && (
+            <div class="radek mezera">
+              <span class="pozn">Finále na malé finále nečeká. Když se tu něco zdrží, pokračujte finále a výsledky doplňte potom.</span>
+              <button class="tl tmave" data-testid="na-finale" onClick={() => setKoloId(finaleCeka.id)}>
+                Na finále
+              </button>
+            </div>
+          )}
+          <div class="radek mezera" style="margin-top:10px">
+            <span class="pozn">Malé finále se nedohraje? Zrušte ho. Výsledky se nezveřejní a místa za finále určí kvalifikace.</span>
+            <button
+              class="tl nebezpeci"
+              disabled={o.jenCteni}
+              data-testid="zrusit-male"
+              onClick={async () => {
+                const duvod = await potvrd({
+                  nadpis: 'Zrušit malé finále?',
+                  text: 'Výsledky malého finále se nikde nezveřejní, ani ty už zapsané. Místa za finále určí kvalifikace. Do začátku vyhlášení jde malé finále vrátit.',
+                  ano: 'Zrušit malé finále',
+                  nebezpeci: true,
+                  vstup: { popis: 'Důvod (zapíše se do historie)', povinny: true },
+                });
+                if (duvod === null) return;
+                const r = await akce((x, c) => P.zrusMaleFinale(x, c, kolo.id, duvod), { hotovo: 'Malé finále je zrušené.' });
+                if (r.ok) setKoloId(null);
+              }}
+            >
+              Zrušit malé finále
+            </button>
+          </div>
         </div>
       )}
       {kolo.stav === 'uzavreno' && dalsiKolo(s) && (

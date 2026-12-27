@@ -852,6 +852,10 @@ tr.nepritomen td {
 .tym-clen {
   padding: 1px 0;
 }
+.tym-prazdny {
+  font-weight: 800;
+  color: var(--cervena, #b00020);
+}
 .tym-clen .pozn {
   font-size: 12px;
 }

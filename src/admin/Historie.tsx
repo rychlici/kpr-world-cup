@@ -6,6 +6,7 @@ import { obchod } from '../data/obchod';
 import { povolSlozku, stahni, stavSlozky, umiSlozku, vyberSlozku, type StavSlozky } from '../data/zaloha';
 import { hodinySek, Ikona, potvrd } from '../ui/spolecne';
 import { oznam } from './akce';
+import { NouzovyExcel } from './NouzovyExcel';
 import { Archiv, NacistZalohu } from './Start';
 import { useObchod } from './useObchod';
 
@@ -149,6 +150,7 @@ export function HistorieSekce({ onNova }: { onNova: (r: 'nova' | 'zkusebni' | 'p
             <Ikona nazev="tisk" /> Tisková výsledková listina
           </button>
         </div>
+        {s.kola.length > 0 && <NouzovyExcel />}
       </div>
 
 

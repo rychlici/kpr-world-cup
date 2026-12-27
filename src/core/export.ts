@@ -94,7 +94,7 @@ export function csvPokusy(s: Soutez): string {
       for (const p of s.pokusy.filter((x) => x.rozjizdkaId === r.id).sort((a, b) => a.figurina - b.figurina)) {
         const j = s.jednotky.find((x) => x.id === p.jednotkaId);
         radky.push([
-          k.nazev, r.nazev, p.figurina, figurina(p.figurina)?.nazev ?? '', j?.cislo ?? '', j?.nazev ?? '',
+          k.zruseno ? `${k.nazev} (ZRUŠENO, NEZVEŘEJNĚNO)` : k.nazev, r.nazev, p.figurina, figurina(p.figurina)?.nazev ?? '', j?.cislo ?? '', j?.nazev ?? '',
           p.umisteni ?? '', p.hodnoty.celkem, ...POLE.map((x) => p.hodnoty[x]), STAV_POKUSU[p.stav],
           p.zverejneno ? new Date(p.zverejneno).toLocaleString('cs-CZ') : '', p.poznamka,
         ]);

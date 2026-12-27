@@ -38,23 +38,25 @@ export { rozjizdkaHotova };
 
 export function aktualniRozjizdky(s: Soutez): { aktualni: Rozjizdka | null; naRade: Rozjizdka | null } {
   // Vyvolaná rozjížďka běží, dokud nejsou zveřejněné všechny výsledky. Čas měří QCPR.
+  const zrusena = new Set(s.kola.filter((k) => k.vypusteno).map((k) => k.id));
   const otevrene = s.rozjizdky
-    .filter((r) => r.vyvolano !== null && stavRozjizdky(s, r) !== 'DOKONCENO')
+    .filter((r) => !zrusena.has(r.koloId) && r.vyvolano !== null && stavRozjizdky(s, r) !== 'DOKONCENO')
     .sort((a, b) => (a.vyvolano ?? 0) - (b.vyvolano ?? 0));
   // Ručně vyvolaná rozjížďka má přednost: dokud není hotová, nebo když ji lektor vyvolal až po posledním zveřejnění.
   const v = s.obrazovka.vyvolana;
   const vr = v ? s.rozjizdky.find((r) => r.id === v.rozjizdkaId) ?? null : null;
   const koloVr = vr ? s.kola.find((k) => k.id === vr.koloId) : null;
   const posledniZverejneni = vr ? Math.max(0, ...s.pokusy.filter((p) => p.rozjizdkaId === vr.id).map((p) => p.zverejneno ?? 0)) : 0;
-  const preferovana = vr && koloVr?.stav === 'pripraveno' && (!rozjizdkaHotova(s, vr) || v!.kdy > posledniZverejneni) ? vr : null;
+  const preferovana = vr && !koloVr?.vypusteno && koloVr?.stav === 'pripraveno' && (!rozjizdkaHotova(s, vr) || v!.kdy > posledniZverejneni) ? vr : null;
   const aktualni = preferovana ?? otevrene[0] ?? null;
   const naRade = otevrene.find((r) => r.id !== aktualni?.id && (r.vyvolano ?? 0) > (aktualni?.vyvolano ?? 0)) ?? null;
   return { aktualni, naRade };
 }
 
+/** Kolo, které se hraje. Když je vedle nedokončeného malého finále připravené i finále, je to finále. */
 export function aktualniKolo(s: Soutez): Kolo | null {
-  const kola = aktivniKola(s);
-  return kola.find((k) => k.stav === 'pripraveno') ?? null;
+  const otevrena = aktivniKola(s).filter((k) => k.stav === 'pripraveno');
+  return otevrena.find((k) => k.druh === 'finale') ?? otevrena[0] ?? null;
 }
 
 export function posledniUzavreneKolo(s: Soutez): Kolo | null {
@@ -91,7 +93,8 @@ export function urciZobrazeni(s: Soutez, ted: number): Zobrazeni {
   if (rezim !== 'auto') {
     if (rezim === 'rozjizdka' && !aktualni) {
       // Ukaž poslední vyvolanou rozjížďku, aby obrazovka nebyla prázdná.
-      const posl = [...s.rozjizdky].filter((r) => r.vyvolano !== null).sort((a, b) => (b.vyvolano ?? 0) - (a.vyvolano ?? 0))[0] ?? null;
+      const zrusena = new Set(s.kola.filter((k) => k.vypusteno).map((k) => k.id));
+      const posl = [...s.rozjizdky].filter((r) => !zrusena.has(r.koloId) && r.vyvolano !== null).sort((a, b) => (b.vyvolano ?? 0) - (a.vyvolano ?? 0))[0] ?? null;
       return { ...zakl, rezim, rozjizdka: posl };
     }
     return { ...zakl, rezim };
@@ -104,6 +107,8 @@ export function urciZobrazeni(s: Soutez, ted: number): Zobrazeni {
     const maVysledky = s.pokusy.some((p) => p.stav === 'zverejneno' && s.rozjizdky.some((r) => r.id === p.rozjizdkaId && r.koloId === kolo.id));
     return { ...zakl, rezim: maVysledky ? 'vysledky' : 'cekame' };
   }
+  // Finále je odehrané a malé finále ještě ne: výsledky finále se před vyhlášením neukazují.
+  if (posledni?.druh === 'finale') return { ...zakl, rezim: 'zpracovani' };
   const dalsi = dalsiKolo(s);
   if (dalsi?.druh === 'semi') {
     const los = s.losy.find((l) => l.koloId === dalsi.id);

@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   duplicity,
   kamOpozdilce,
+  kamVracejiciho,
+  procBezTymu,
   kontrolaRozdeleniZeSouboru,
   rovnomerneVelikosti,
   tabulkyRozdeleni,
@@ -231,6 +233,33 @@ describe('míchání do týmů', () => {
 
   it('nesedí počet lidí s velikostmi týmů', () => {
     expect(() => rozdelDoTymu(firma(), [5, 5], { podle: [], nesmiSpolu: [], nahoda: semenna(1) })).toThrow();
+  });
+
+  it('opozdilec nejde do týmu s někým, s kým nesmí být spolu', () => {
+    const c = (id: string) => ({ id, pobocka: '', pozice: '' });
+    const tymy = [
+      { cislo: 1, clenove: [c('a')] },
+      { cislo: 2, clenove: [c('b'), c('d'), c('e')] },
+    ];
+    expect(kamOpozdilce(c('x'), tymy, [], semenna(1))).toBe(1);
+    expect(kamOpozdilce(c('x'), tymy, [], semenna(1), [['a', 'x']])).toBe(2);
+    expect(kamOpozdilce(c('x'), tymy, [], semenna(1), [['x', 'a']])).toBe(2);
+    expect(kamOpozdilce(c('x'), tymy, [], semenna(1), [['x', 'a'], ['b', 'x']])).toBeNull();
+    expect(procBezTymu('X', tymy)).toMatch(/nesmí být spolu/);
+    expect(procBezTymu('X', [{ clenove: Array.from({ length: 6 }, (_, i) => c(String(i))) }])).toMatch(/plné/);
+  });
+
+  it('odškrtnutý člověk se vrátí do svého týmu, i když je jiný menší', () => {
+    const c = (id: string) => ({ id, pobocka: '', pozice: '' });
+    const tymy = [
+      { cislo: 1, clenove: [c('a')] },
+      { cislo: 2, clenove: [c('b'), c('d'), c('e')] },
+    ];
+    expect(kamVracejiciho({ ...c('x'), puvodniTym: 2 }, tymy, [], semenna(1))).toBe(2);
+    expect(kamVracejiciho({ ...c('x'), puvodniTym: 2 }, tymy, [], semenna(1), [['x', 'b']])).toBe(1);
+    expect(kamVracejiciho({ ...c('x'), puvodniTym: 9 }, tymy, [], semenna(1))).toBe(1);
+    const plny = [tymy[0], { cislo: 2, clenove: Array.from({ length: 6 }, (_, i) => c(`p${i}`)) }];
+    expect(kamVracejiciho({ ...c('x'), puvodniTym: 2 }, plny, [], semenna(1))).toBe(1);
   });
 
   it('opozdilec jde do nejmenšího týmu bez lidí z jeho pobočky', () => {

@@ -49,7 +49,13 @@ function planovanychRozjizdek(s: Soutez, k: Kolo): number {
 
 export function casovaOsa(s: Soutez): KrokCasu[] {
   const out: KrokCasu[] = [];
-  for (const k of aktivniKola(s)) {
+  const kola = aktivniKola(s);
+  // Finále se může hrát před malým finále: v ose jdou tak, jak opravdu začaly.
+  const zacatekKola = (k: Kolo) => Math.min(...rozjizdkyKola(s, k.id).map((r) => casyRozjizdky(s, r).zacatek ?? Infinity));
+  const im = kola.findIndex((k) => k.druh === 'male');
+  const fi = kola.findIndex((k) => k.druh === 'finale');
+  if (im >= 0 && fi === im + 1 && zacatekKola(kola[fi]) < zacatekKola(kola[im])) [kola[im], kola[fi]] = [kola[fi], kola[im]];
+  for (const k of kola) {
     if (k.stav === 'planovano') {
       for (let i = 0; i < planovanychRozjizdek(s, k); i++) out.push({ koloId: k.id, nazev: k.nazev, delka: k.delka, zacatek: null, konec: null });
     } else {

@@ -599,7 +599,8 @@ export function slozeniKola(s: Soutez, kolo: Kolo): Slozeni {
   const kola = aktivniKola(s);
   const idx = kola.findIndex((k) => k.id === kolo.id);
   const pred = kola.slice(0, idx);
-  const neuzavrene = pred.find((k) => k.stav !== 'uzavreno');
+  // Na malém finále žádné další kolo nestojí: finále na něj nečeká.
+  const neuzavrene = pred.find((k) => k.stav !== 'uzavreno' && k.druh !== 'male');
   if (neuzavrene) return chybaSlozeni(`Nejdřív uzavřete kolo ${neuzavrene.nazev}.`);
   const vsechny = [...s.jednotky].sort((a, b) => a.cislo - b.cislo).map((j) => j.id);
   const f = formatSouteze(s);

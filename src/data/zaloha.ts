@@ -48,8 +48,8 @@ export async function zapisDoSlozky(nazev: string, obsah: string): Promise<void>
   await w.close();
 }
 
-export function stahni(nazev: string, obsah: string, typ = 'application/json') {
-  const blob = new Blob([obsah], { type: `${typ};charset=utf-8` });
+export function stahni(nazev: string, obsah: string | Uint8Array<ArrayBuffer>, typ = 'application/json') {
+  const blob = new Blob([obsah], { type: typeof obsah === 'string' ? `${typ};charset=utf-8` : typ });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;

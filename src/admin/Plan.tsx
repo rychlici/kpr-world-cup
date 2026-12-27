@@ -11,6 +11,7 @@ import { POLE } from '../core/types';
 import { pricistMinuty, potvrd, useTed } from '../ui/spolecne';
 import { akce } from './akce';
 import type { Sekce } from './App';
+import { NouzovyExcel } from './NouzovyExcel';
 import { popisVelikosti } from './Start';
 import { useObchod } from './useObchod';
 
@@ -474,6 +475,7 @@ function PotvrzenyPlan({ s, onSekce }: { s: Soutez; onSekce: (x: Sekce) => void 
               Odemknout plán
             </button>
           </div>
+          <NouzovyExcel />
         </div>
       )}
       {sk.zahajeno && (

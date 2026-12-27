@@ -1,6 +1,6 @@
 // Plánovač podle bodů 4.2 a 4.3 zadání. Pracuje jen s délkami v minutách.
 import { ROZSAH } from './konstanty';
-import { MAX_JEDNOTEK, navrhTymu, nejmeneTymu, rozdelVelikosti } from './tymy';
+import { DOPORUCENO_V_TYMU, MAX_JEDNOTEK, MAX_V_TYMU, navrhTymu, nejmeneTymu, rozdelVelikosti, varovaniVelkeTymy } from './tymy';
 import type { Format, PlanKola, Rezim, VolbyPlanu } from './types';
 
 export interface VstupPlanu {
@@ -201,12 +201,14 @@ export function naplanuj(v: VstupPlanu): VystupPlanu {
   if (v.volby.velikosti && v.volby.velikosti.length > 0) {
     velikosti = [...v.volby.velikosti];
     rucne = true;
-    if (velikosti.some((x) => !Number.isInteger(x) || x < 1 || x > 6)) {
-      return prazdnyVystup('Velikost týmu musí být 1 až 6 lidí.');
+    if (velikosti.some((x) => !Number.isInteger(x) || x < 1 || x > MAX_V_TYMU)) {
+      return prazdnyVystup(`Velikost týmu musí být 1 až ${MAX_V_TYMU} lidí.`);
     }
     if (Math.max(...velikosti) - Math.min(...velikosti) > 1) {
       varovani.push('Týmy se liší o více než jednoho člověka.');
     }
+    const velke = varovaniVelkeTymy(velikosti.map((x, i) => (x > DOPORUCENO_V_TYMU ? i + 1 : 0)).filter(Boolean));
+    if (velke) varovani.push(velke);
   } else if (v.rezim === 'jednotlivci') {
     if (!Number.isInteger(v.lidi) || v.lidi < 2) return prazdnyVystup('Soutěž potřebuje aspoň 2 soutěžící.');
     if (v.lidi > MAX_JEDNOTEK) {

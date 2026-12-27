@@ -7,6 +7,7 @@ import {
   dorovnejTymy,
   duplicity,
   kamOpozdilce,
+  kamVracejiciho,
   kontrolaRozdeleniZeSouboru,
   MAX_V_TYMU,
   NAZEV_ROLE,
@@ -14,6 +15,7 @@ import {
   nastaveniRozdeleni,
   navrhniSloupce,
   poctyVTymech,
+  procBezTymu,
   rozdelDoTymu,
   rozdelText,
   rovnomerneVelikosti,
@@ -32,6 +34,7 @@ import {
   type SeznamUcastniku,
   type Ucastnik,
 } from '../core/ucastnici';
+import { DOPORUCENO_V_TYMU, varovaniVelkeTymy } from '../core/tymy';
 import { DALSI_POHLAVI, odhadPohlavi, ZNACKA_POHLAVI } from '../core/pohlavi';
 import { obchod } from '../data/obchod';
 import { vytvorXlsx } from '../data/xlsx';
@@ -69,8 +72,8 @@ function pridejDoSeznamu(seznam: SeznamUcastniku, novi: NovyUcastnik[], s: Soute
       zarazeni.push(`${u.jmeno} → tým ${u.tym}`);
     } else if (seznam.rozdeleno) {
       const tymy = s.jednotky.map((j) => ({ cislo: j.cislo, clenove: ucastnici.filter((x) => x.pritomen && x.tym === j.cislo) }));
-      u.tym = kamOpozdilce(u, tymy, nastaveniRozdeleni(seznam), nahoda);
-      zarazeni.push(u.tym === null ? `${u.jmeno}: všechny týmy jsou plné` : `${u.jmeno} → tým ${u.tym}`);
+      u.tym = kamOpozdilce(u, tymy, nastaveniRozdeleni(seznam), nahoda, seznam.nesmiSpolu);
+      zarazeni.push(u.tym === null ? procBezTymu(u.jmeno, tymy) : `${u.jmeno} → tým ${u.tym}`);
     }
     ucastnici.push(u);
   }
@@ -287,7 +290,7 @@ export function UcastniciSekce() {
     });
     const kam = new Map<string, number>();
     tymy.forEach((t, i) => t.forEach((id) => kam.set(id, soutez.jednotky[i].cislo)));
-    await uloz({ ...seznam, ucastnici: lidi.map((u) => ({ ...u, tym: u.pritomen ? kam.get(u.id) ?? null : null })), rozdeleno: Date.now() });
+    await uloz({ ...seznam, ucastnici: lidi.map((u) => ({ ...u, tym: u.pritomen ? kam.get(u.id) ?? null : null, puvodniTym: null })), rozdeleno: Date.now() });
     oznam(`Rozděleno do ${velikosti.length} týmů.${prepocteno ? ' Plán se přepočítal podle prezence, zkontrolujte ho.' : ''}`, 'ok');
   };
 
@@ -338,17 +341,26 @@ export function UcastniciSekce() {
     oznam(`Přesunuto ${presuny.length}. Mění se jen týmy ${dotcene.join(', ')}.`, 'ok');
   };
 
+  /** Odešel poslední člověk týmu: řekni to hned, tým by nastoupil prázdný. */
+  const hlasPrazdnyTym = (odesel: Ucastnik) => {
+    if (!seznam.rozdeleno || !odesel.pritomen || odesel.tym === null) return;
+    if (!lidi.some((x) => x.id !== odesel.id && x.pritomen && x.tym === odesel.tym)) oznam(`Tým ${odesel.tym} nemá ani jednoho člověka. Dorovnejte týmy.`, 'chyba');
+  };
   const zmenUcastnika = async (id: string, zmena: Partial<Ucastnik>) => {
     const u = lidi.find((x) => x.id === id);
     if (!u) return;
     const nova = { ...u, ...zmena };
-    if (zmena.pritomen === false) nova.tym = null;
+    if (zmena.pritomen === false) {
+      nova.puvodniTym = u.tym;
+      nova.tym = null;
+    }
     if (zmena.jmeno !== undefined && !u.pohlaviRucne) nova.pohlavi = odhadPohlavi(nova.jmeno);
     let hlaseni = '';
     if (zmena.pritomen === true && seznam.rozdeleno && nova.tym === null) {
       const tymy = s.jednotky.map((j) => ({ cislo: j.cislo, clenove: lidi.filter((x) => x.pritomen && x.tym === j.cislo) }));
-      nova.tym = kamOpozdilce(nova, tymy, nastaveni, nahoda);
-      hlaseni = nova.tym === null ? 'Všechny týmy jsou plné.' : `${nova.jmeno} jde do týmu ${nova.tym}.`;
+      nova.tym = kamVracejiciho(nova, tymy, nastaveni, nahoda, seznam.nesmiSpolu);
+      hlaseni = nova.tym === null ? `${procBezTymu(nova.jmeno, tymy)}.` : nova.tym === nova.puvodniTym ? `${nova.jmeno} se vrací do týmu ${nova.tym}.` : `${nova.jmeno} jde do týmu ${nova.tym}.`;
+      nova.puvodniTym = null;
     }
     if (zmena.tym !== undefined && zmena.tym !== null) {
       const v = lidi.filter((x) => x.pritomen && x.tym === zmena.tym && x.id !== id).length;
@@ -359,6 +371,7 @@ export function UcastniciSekce() {
     }
     await uloz({ ...seznam, ucastnici: lidi.map((x) => (x.id === id ? nova : x)) });
     if (hlaseni) oznam(hlaseni, nova.tym === null ? 'chyba' : 'ok');
+    if (nova.tym !== u.tym) hlasPrazdnyTym(u);
   };
 
   const vsichniPritomni = async () => {
@@ -369,8 +382,9 @@ export function UcastniciSekce() {
       u.pritomen = true;
       if (seznam.rozdeleno) {
         const tymy = s.jednotky.map((j) => ({ cislo: j.cislo, clenove: ucastnici.filter((x) => x.pritomen && x.tym === j.cislo) }));
-        u.tym = kamOpozdilce(u, tymy, nastaveni, nahoda);
-        if (u.tym !== null) zarazeni.push(`${u.jmeno} → tým ${u.tym}`);
+        u.tym = kamVracejiciho(u, tymy, nastaveni, nahoda, seznam.nesmiSpolu);
+        u.puvodniTym = null;
+        zarazeni.push(u.tym === null ? procBezTymu(u.jmeno, tymy) : `${u.jmeno} → tým ${u.tym}`);
       }
     }
     await uloz({ ...seznam, ucastnici });
@@ -381,6 +395,7 @@ export function UcastniciSekce() {
     const ok = await potvrd({ nadpis: `Odebrat ${u.jmeno}?`, text: 'Člověk zmizí ze seznamu. Když jen nepřišel, stačí odškrtnout přítomnost.', ano: 'Odebrat' });
     if (ok === null) return;
     await uloz({ ...seznam, ucastnici: lidi.filter((x) => x.id !== u.id), nesmiSpolu: seznam.nesmiSpolu.filter((p) => !p.includes(u.id)) });
+    hlasPrazdnyTym(u);
   };
 
   const smazJmena = async () => {
@@ -395,6 +410,8 @@ export function UcastniciSekce() {
   const podleId = new Map(lidi.map((u) => [u.id, u]));
   const soucet = s.jednotky.reduce((a, j) => a + j.clenu, 0);
   const vTymech = s.jednotky.map((j) => ({ j, clenove: seradJmena(pritomni.filter((u) => u.tym === j.cislo)) }));
+  const prazdne = seznam.rozdeleno ? vTymech.filter((t) => t.clenove.length === 0).map((t) => t.j.cislo) : [];
+  const velke = varovaniVelkeTymy(vTymech.filter((t) => t.clenove.length > DOPORUCENO_V_TYMU).map((t) => t.j.cislo));
   const nezarazeni = pritomni.filter((u) => u.tym === null || !s.jednotky.some((j) => j.cislo === u.tym));
   const statistika = seznam.rozdeleno ? statistikaRozdeleni(pritomni, vTymech.map((t) => t.clenove.map((u) => u.id)), nastaveni) : [];
   const maSloupec = (k: Kriterium) => lidi.some((u) => u[k].trim());
@@ -710,6 +727,16 @@ export function UcastniciSekce() {
 
           {seznam.rozdeleno && (
             <>
+              {prazdne.length > 0 && (
+                <div class="zprava chyba" data-testid="tym-bez-lidi">
+                  {prazdne.length > 1 ? 'Týmy' : 'Tým'} {prazdne.join(', ')} {prazdne.length > 1 ? 'nemají' : 'nemá'} ani jednoho člověka. Klikněte na Dorovnat týmy, nebo někoho přesuňte v seznamu výše.
+                </div>
+              )}
+              {velke && (
+                <div class="zprava varovani" data-testid="tym-velky">
+                  {velke}
+                </div>
+              )}
               {nezarazeni.length > 0 && (
                 <div class="zprava varovani">
                   Bez týmu: {nezarazeni.map((u) => u.jmeno).join(', ')}. {bezi ? 'Přiřaďte je v seznamu ručně.' : 'Rozdělení nesedí s plánem, zamíchejte znovu.'}
@@ -724,6 +751,7 @@ export function UcastniciSekce() {
                 {vTymech.map(({ j, clenove }) => (
                   <div key={j.id} class="tym-box">
                     <div class="tym-box-hlava">{oznaceni(j)}</div>
+                    {clenove.length === 0 && <div class="tym-clen tym-prazdny">Nikdo</div>}
                     {clenove.map((u) => (
                       <div key={u.id} class="tym-clen">
                         {u.jmeno}

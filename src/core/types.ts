@@ -69,6 +69,8 @@ export interface Kolo {
   jednotky: string[];
   skupiny: string[][]; // složení skupin (rozstřely, semifinále) nebo rozjížděk
   uzavreno: { kdy: number; kdo: string } | null;
+  /** Malé finále zrušené lektorem (má i `vypusteno`). Výsledky zůstávají uložené, ale nikde se nezveřejní. */
+  zruseno?: { kdy: number; duvod: string } | null;
 }
 
 export type TypRozjizdky = 'bezna' | 'opravna' | 'shoda';

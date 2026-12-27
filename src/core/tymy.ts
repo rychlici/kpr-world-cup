@@ -3,6 +3,15 @@
 // co nejlépe zaplněné rozjížďky (6 figurín), větší týmy.
 
 export const MAX_JEDNOTEK = 48;
+/** Nejvíc lidí v týmu, platí všude. Nad doporučený počet aplikace jen upozorní. */
+export const MAX_V_TYMU = 6;
+export const DOPORUCENO_V_TYMU = 5;
+
+/** Upozornění na týmy nad doporučenou velikost, nebo null. */
+export function varovaniVelkeTymy(cisla: number[]): string | null {
+  if (!cisla.length) return null;
+  return `${cisla.length > 1 ? 'Týmy' : 'Tým'} ${cisla.join(', ')} ${cisla.length > 1 ? 'mají' : 'má'} víc než ${DOPORUCENO_V_TYMU} lidí. Jde to, ale každý bude masírovat kratší dobu.`;
+}
 
 export function rozdelVelikosti(lidi: number, tymu: number): number[] {
   const zaklad = Math.floor(lidi / tymu);

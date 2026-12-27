@@ -74,30 +74,43 @@ const sloupec = (i: number) => {
   return s;
 };
 
+/** Styly buněk (pořadí odpovídá cellXfs). */
+export const STYL = { bezny: 0, tucny: 1, vstup: 2, pruh: 3, zalomit: 4 } as const;
+
+/** Hodnota, hodnota se stylem, nebo vzorec (anglické názvy funkcí, oddělovač čárka, bez rovnítka). */
+export type BunkaXlsx = string | number | null | { v: string | number | null; s: number } | { f: string; s: number };
+
 export interface ListXlsx {
   nazev: string;
-  radky: (string | number | null)[][];
+  radky: BunkaXlsx[][];
   sirky?: number[];
+  skryte?: number[]; // skryté sloupce (od 0)
+  zvyraznit?: { oblast: string; text: string }; // buňky, které začínají textem, červeně
 }
 
 /** Sešit s listy. První řádek každého listu je tučné záhlaví a zůstává při posouvání nahoře. */
 export function vytvorXlsx(listy: ListXlsx[]): Uint8Array<ArrayBuffer> {
   const listyXml = listy.map((l) => {
-    const sloupce = l.sirky?.length ? `<cols>${l.sirky.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols>` : '';
+    const sloupce = l.sirky?.length ? `<cols>${l.sirky.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"${l.skryte?.includes(i) ? ' hidden="1"' : ''}/>`).join('')}</cols>` : '';
     const radky = l.radky
       .map((r, ri) => {
         const bunky = r
-          .map((h, ci) => {
-            if (h === null || h === '') return '';
+          .map((b, ci) => {
             const ref = `${sloupec(ci)}${ri + 1}`;
-            const styl = ri === 0 ? ' s="1"' : '';
+            const s = ri === 0 ? 1 : b !== null && typeof b === 'object' ? b.s : 0;
+            const styl = s ? ` s="${s}"` : '';
+            if (b !== null && typeof b === 'object' && 'f' in b) return `<c r="${ref}"${styl}><f>${xml(b.f)}</f></c>`;
+            const h = b !== null && typeof b === 'object' ? b.v : b;
+            if (h === null || h === '') return s > 1 ? `<c r="${ref}"${styl}/>` : '';
             return typeof h === 'number' ? `<c r="${ref}"${styl}><v>${h}</v></c>` : `<c r="${ref}"${styl} t="inlineStr"><is><t xml:space="preserve">${xml(h)}</t></is></c>`;
           })
           .join('');
         return `<row r="${ri + 1}">${bunky}</row>`;
       })
       .join('');
-    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>${sloupce}<sheetData>${radky}</sheetData></worksheet>`;
+    const z = l.zvyraznit;
+    const podminka = z ? `<conditionalFormatting sqref="${z.oblast}"><cfRule type="beginsWith" dxfId="0" priority="1" operator="beginsWith" text="${xml(z.text)}"><formula>LEFT(${z.oblast.split(':')[0]},${z.text.length})="${xml(z.text)}"</formula></cfRule></conditionalFormatting>` : '';
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>${sloupce}<sheetData>${radky}</sheetData>${podminka}</worksheet>`;
   });
   const soubory: [string, string][] = [
     [
@@ -107,7 +120,7 @@ export function vytvorXlsx(listy: ListXlsx[]): Uint8Array<ArrayBuffer> {
     ['_rels/.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
     [
       'xl/workbook.xml',
-      `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${listy.map((l, i) => `<sheet name="${xml(l.nazev.slice(0, 31))}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets></workbook>`,
+      `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${listy.map((l, i) => `<sheet name="${xml(l.nazev.slice(0, 31))}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets>${listy.some((l) => l.radky.some((r) => r.some((b) => b !== null && typeof b === 'object' && 'f' in b))) ? '<calcPr calcId="191029" fullCalcOnLoad="1"/>' : ''}</workbook>`,
     ],
     [
       'xl/_rels/workbook.xml.rels',
@@ -115,7 +128,7 @@ export function vytvorXlsx(listy: ListXlsx[]): Uint8Array<ArrayBuffer> {
     ],
     [
       'xl/styles.xml',
-      `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs></styleSheet>`,
+      `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFF6CC"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFEDF1F5"/></patternFill></fill></fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFC9CED4"/></left><right style="thin"><color rgb="FFC9CED4"/></right><top style="thin"><color rgb="FFC9CED4"/></top><bottom style="thin"><color rgb="FFC9CED4"/></bottom><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="5"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="0" fontId="0" fillId="2" borderId="1" xfId="0" applyFill="1" applyBorder="1"/><xf numFmtId="0" fontId="0" fillId="3" borderId="0" xfId="0" applyFill="1"/><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles><dxfs count="1"><dxf><font><b/><color rgb="FFB00020"/></font><fill><patternFill><bgColor rgb="FFFFD9DE"/></patternFill></fill></dxf></dxfs></styleSheet>`,
     ],
     ...listyXml.map((x, i): [string, string] => [`xl/worksheets/sheet${i + 1}.xml`, x]),
   ];

@@ -2,6 +2,7 @@
 // Jména se drží mimo soutěž (vlastní úložiště), takže se nedostanou do zálohy, exportu ani historie.
 
 import { odhadPohlavi, pohlaviZTextu, type Pohlavi } from './pohlavi';
+import { MAX_V_TYMU } from './tymy';
 
 export type Kriterium = 'pobocka' | 'pozice';
 export const KRITERIA: Kriterium[] = ['pobocka', 'pozice'];
@@ -27,6 +28,8 @@ export interface Ucastnik {
   pohlaviRucne?: boolean;
   pritomen: boolean;
   tym: number | null; // číslo týmu (Jednotka.cislo)
+  /** Tým, ze kterého byl odškrtnutý. Po opětovném zaškrtnutí se do něj vrátí. */
+  puvodniTym?: number | null;
 }
 
 export interface SeznamUcastniku {
@@ -49,7 +52,7 @@ export const sPohlavim = (u: Ucastnik): Ucastnik => (u.pohlavi === undefined ? {
 export const SMAZAT_PO_KONCI_MS = 2 * 60 * 60 * 1000;
 /** Seznam připravený dopředu, ze kterého nikdy nebyla soutěž, se smaže po této době. */
 export const SMAZAT_NEPOUZITY_MS = 30 * 24 * 60 * 60 * 1000;
-export const MAX_V_TYMU = 6;
+export { MAX_V_TYMU };
 
 // ---------- čtení textu a tabulek ----------
 
@@ -432,9 +435,12 @@ export function statistikaRozdeleni(lidi: Clovek[], tymy: string[][], podle: Nas
   });
 }
 
-/** Kam přidat opozdilce: nejmenší tým podle pravidel (u promíchání nejméně stejných, u dohromady nejvíc stejných). */
-export function kamOpozdilce(clovek: Clovek, tymy: { cislo: number; clenove: Clovek[] }[], podle: NastaveniMichani, nahoda: () => number): number | null {
-  const volne = tymy.filter((t) => t.clenove.length < MAX_V_TYMU);
+/**
+ * Kam přidat opozdilce: nejmenší tým podle pravidel (u promíchání nejméně stejných, u dohromady nejvíc stejných).
+ * Do týmu s někým, s kým nesmí být spolu, nejde. Když jiný volný tým není, vrátí null a zařadí ho lektor.
+ */
+export function kamOpozdilce(clovek: Clovek, tymy: { cislo: number; clenove: Clovek[] }[], podle: NastaveniMichani, nahoda: () => number, nesmiSpolu: [string, string][] = []): number | null {
+  const volne = tymy.filter((t) => t.clenove.length < MAX_V_TYMU && !zakazanySoused(clovek.id, t.clenove, nesmiSpolu));
   if (!volne.length) return null;
   const pr = pravidla(podle);
   const skore = (t: { clenove: Clovek[] }) => {
@@ -450,6 +456,23 @@ export function kamOpozdilce(clovek: Clovek, tymy: { cislo: number; clenove: Clo
   const nejlepsi = Math.min(...volne.map(skore));
   const kandidati = volne.filter((t) => skore(t) === nejlepsi);
   return kandidati[Math.floor(nahoda() * kandidati.length)].cislo;
+}
+
+const zakazanySoused = (id: string, clenove: Clovek[], nesmiSpolu: [string, string][]) =>
+  nesmiSpolu.some(([a, b]) => (a === id && clenove.some((c) => c.id === b)) || (b === id && clenove.some((c) => c.id === a)));
+
+/** Zaškrtnutý člověk jde zpátky do svého týmu. Když je plný, zmizel nebo v něm je někdo, s kým být nesmí, jde tam, kam opozdilec. */
+export function kamVracejiciho(clovek: Clovek & { puvodniTym?: number | null }, tymy: { cislo: number; clenove: Clovek[] }[], podle: NastaveniMichani, nahoda: () => number, nesmiSpolu: [string, string][] = []): number | null {
+  const svuj = tymy.find((t) => t.cislo === clovek.puvodniTym);
+  if (svuj && svuj.clenove.length < MAX_V_TYMU && !zakazanySoused(clovek.id, svuj.clenove, nesmiSpolu)) return svuj.cislo;
+  return kamOpozdilce(clovek, tymy, podle, nahoda, nesmiSpolu);
+}
+
+/** Proč opozdilec nemá tým: buď je všude plno, nebo v každém volném týmu je někdo, s kým být nesmí. */
+export function procBezTymu(jmeno: string, tymy: { clenove: Clovek[] }[]): string {
+  return tymy.every((t) => t.clenove.length >= MAX_V_TYMU)
+    ? `${jmeno}: všechny týmy jsou plné`
+    : `${jmeno}: v každém volném týmu je někdo, s kým nesmí být spolu, zařaďte ho ručně`;
 }
 
 export interface Presun {

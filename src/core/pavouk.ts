@@ -158,9 +158,7 @@ function sloupec(s: Soutez, kolo: Kolo, casy: Record<string, string>, cil: boole
     });
     return { ...zaklad, skupiny };
   }
-  // Finále 7 až 12 záleží jen na kvalifikaci: malé finále před ním na složení nic nemění.
-  const bezMalehoFinale = kolo.druh === 'finale' && s.plan?.format === 'k12' ? { ...s, kola: s.kola.map((k) => (k.druh === 'male' ? { ...k, vypusteno: true } : k)) } : s;
-  const sl = slozeniKola(bezMalehoFinale, kolo);
+  const sl = slozeniKola(s, kolo);
   if (sl.ok && sl.skupiny.length > 0 && jeKval(kolo) && s.plan?.format === 'k48') {
     // 25 až 48: kvalifikace se počítá ze všech rozjížděk dohromady, stejně jako po startu jedna skupina.
     return { ...zaklad, skupiny: [{ nazev: null, ucastnici: sl.jednotky.map((id) => ({ id, misto: null, skore: null, figurina: null, stav: 'hraje', stitek: null })), volnych: 0 }] };

@@ -27,6 +27,7 @@ import type {
 import { POLE } from './types';
 import { NAZEV_REZIMU_OBRAZOVKY } from './zobrazeni';
 import { oznaceni, oznaceniId } from './jmena';
+import { MAX_V_TYMU } from './tymy';
 
 export class ChybaPrikazu extends Error {}
 /** Akce potřebuje výslovné potvrzení lektora (například přepsání výsledku). */
@@ -244,7 +245,7 @@ export function upravJednotku(s: Soutez, ctx: Ctx, id: string, zmena: { nazev?: 
       j.nazev = n.slice(0, 40);
     }
     if (zmena.clenu !== undefined) {
-      if (!Number.isInteger(zmena.clenu) || zmena.clenu < 1 || zmena.clenu > 6) throw new ChybaPrikazu('Počet členů musí být 1 až 6.');
+      if (!Number.isInteger(zmena.clenu) || zmena.clenu < 1 || zmena.clenu > MAX_V_TYMU) throw new ChybaPrikazu(`Počet členů musí být 1 až ${MAX_V_TYMU}.`);
       j.clenu = zmena.clenu;
     }
     h.push({ akce: 'Úprava týmu', objekt: oznaceni(j), puvodni: pred, nova: { nazev: j.nazev, clenu: j.clenu } });
@@ -274,7 +275,7 @@ export function nastavClenyTymu(s: Soutez, ctx: Ctx, pocty: Record<number, numbe
   if (!zmeny.length) return beze(s);
   for (const j of zmeny) {
     const n = pocty[j.cislo];
-    if (!Number.isInteger(n) || n < 1 || n > 6) throw new ChybaPrikazu(`${oznaceni(j)} by měl ${n} členů. Tým může mít 1 až 6 lidí.`);
+    if (!Number.isInteger(n) || n < 1 || n > MAX_V_TYMU) throw new ChybaPrikazu(`${oznaceni(j)} by měl ${n} členů. Tým může mít 1 až ${MAX_V_TYMU} lidí.`);
   }
   return zmen(s, ctx, (k, h) => {
     const pred: Record<number, number> = {};
@@ -883,10 +884,49 @@ function zavriKolo(k: Soutez, ctx: Ctx, koloId: string, h: ZapisHistorie[], akce
   ko.uzavreno = { kdy: ctx.ted, kdo: ctx.kdo };
   for (const r of k.rozjizdky.filter((x) => x.koloId === koloId && !x.ukonceno)) r.ukonceno = ctx.ted;
   h.push({ akce, objekt: ko.nazev, puvodni: 'otevřené', nova: 'uzavřené' });
-  if (!aktivniKola(k).some((x) => x.stav !== 'uzavreno')) {
-    k.ukonceno = ctx.ted;
-    h.push({ akce: 'Soutěž dokončena', objekt: 'soutěž', puvodni: null, nova: ctx.ted });
-  }
+  dokonciSoutez(k, ctx, h);
+}
+
+/** Když jsou všechna hraná kola uzavřená, soutěž končí. Volá se uvnitř zmen. */
+function dokonciSoutez(k: Soutez, ctx: Ctx, h: ZapisHistorie[]) {
+  if (k.ukonceno || aktivniKola(k).some((x) => x.stav !== 'uzavreno')) return;
+  k.ukonceno = ctx.ted;
+  h.push({ akce: 'Soutěž dokončena', objekt: 'soutěž', puvodni: null, nova: ctx.ted });
+}
+
+/**
+ * ZRUŠIT MALÉ FINÁLE: nedohraje se (nebo nezačne) a jeho výsledky se nezveřejní.
+ * Místa za finále určí kvalifikace. Nic se nemaže, dokud nezačne vyhlášení, jde malé finále vrátit.
+ */
+export function zrusMaleFinale(s: Soutez, ctx: Ctx, koloId: string, duvod: string): Vysledek {
+  const kolo = najdi(s.kola, koloId, 'Kolo');
+  if (kolo.druh !== 'male') throw new ChybaPrikazu('Zrušit jde jen malé finále.');
+  if (kolo.vypusteno) return beze(s);
+  if (kolo.stav === 'uzavreno') throw new ChybaPrikazu('Malé finále je už uzavřené.');
+  if (!duvod.trim()) throw new ChybaPrikazu('Napište důvod (zapíše se do historie).');
+  return zmen(s, ctx, (k, h) => {
+    const ko = najdi(k.kola, koloId, 'Kolo');
+    ko.vypusteno = true;
+    ko.zruseno = { kdy: ctx.ted, duvod: duvod.trim() };
+    const vyv = k.obrazovka.vyvolana;
+    if (vyv && k.rozjizdky.some((r) => r.id === vyv.rozjizdkaId && r.koloId === koloId)) k.obrazovka.vyvolana = null;
+    h.push({ akce: 'Malé finále zrušeno, výsledky se nezveřejní', objekt: ko.nazev, puvodni: 'v plánu', nova: { duvod: duvod.trim() } });
+    dokonciSoutez(k, ctx, h);
+  });
+}
+
+/** Vrátí zrušené malé finále i s tím, co v něm bylo zapsané. Jen do začátku vyhlášení. */
+export function vratMaleFinale(s: Soutez, ctx: Ctx, koloId: string): Vysledek {
+  const kolo = najdi(s.kola, koloId, 'Kolo');
+  if (!kolo.zruseno) return beze(s);
+  if (s.ukonceno && s.obrazovka.odhaleno > 0) throw new ChybaPrikazu('Vyhlášení už začalo, malé finále nejde vrátit.');
+  return zmen(s, ctx, (k, h) => {
+    const ko = najdi(k.kola, koloId, 'Kolo');
+    ko.vypusteno = false;
+    ko.zruseno = null;
+    k.ukonceno = null;
+    h.push({ akce: 'Malé finále vráceno do soutěže', objekt: ko.nazev, puvodni: 'zrušené', nova: 'v plánu' });
+  });
 }
 
 /**
@@ -928,7 +968,8 @@ export function zrusPripravuKola(s: Soutez, ctx: Ctx, koloId: string): Vysledek 
     throw new ChybaPrikazu('V kole už je zapsaný výsledek nebo stav pokusu. Přípravu nejde zrušit.');
   }
   const kola = aktivniKola(s);
-  if (kola.slice(kola.findIndex((x) => x.id === koloId) + 1).some((x) => x.stav !== 'planovano')) throw new ChybaPrikazu('Další kolo už je připravené.');
+  // Na malém finále finále nestojí, jeho příprava jde zrušit i vedle připraveného finále.
+  if (kolo.druh !== 'male' && kola.slice(kola.findIndex((x) => x.id === koloId) + 1).some((x) => x.stav !== 'planovano')) throw new ChybaPrikazu('Další kolo už je připravené.');
   return zmen(s, ctx, (k, h) => {
     k.rozjizdky = k.rozjizdky.filter((r) => !rozjIds.has(r.id));
     k.pokusy = k.pokusy.filter((p) => !rozjIds.has(p.rozjizdkaId));
@@ -1207,6 +1248,8 @@ export function vypustKolo(s: Soutez, ctx: Ctx, koloId: string): Vysledek {
         h.push({ akce: 'Kolo znovu otevřeno po vypuštění 2. pokusu', objekt: kv.nazev, puvodni: 'uzavřeno', nova: duvody });
       }
     }
+    // Finále už může být odehrané: vypuštěním malého finále pak soutěž končí.
+    dokonciSoutez(k, ctx, h);
   });
 }
 
