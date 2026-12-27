@@ -15,6 +15,8 @@ import {
   pokusProShodu,
   nazevSkupiny,
   poradiProSemiHadem,
+  rozhodujeUmisteni,
+  vysledekVKole,
   rozjizdkyKola,
   slozeniKola,
   type OtevrenaShoda,
@@ -476,7 +478,7 @@ export function ukonciRozjizdku(s: Soutez, ctx: Ctx, rozjId: string): Vysledek {
 
 // ---------- výsledky ----------
 
-export function zkontrolujHodnoty(s: Soutez, r: Rozjizdka, h: Hodnoty): Hodnoty {
+export function zkontrolujHodnoty(s: Soutez, r: Rozjizdka, h: Hodnoty, umisteni: number | null = null): Hodnoty {
   const povolena = s.nastaveni.pole[r.rezimQcpr];
   const out: Hodnoty = { celkem: null, hloubka: null, uvolneni: null, frekvence: null, poloha: null };
   const over = (v: number | null, nazev: string) => {
@@ -485,7 +487,8 @@ export function zkontrolujHodnoty(s: Soutez, r: Rozjizdka, h: Hodnoty): Hodnoty 
     return v;
   };
   out.celkem = over(h.celkem, NAZEV_POLE.celkem);
-  if (out.celkem === null) throw new ChybaPrikazu('Celkové skóre je povinné.');
+  // V CPR Game rozhoduje zadané místo, procenta se dají doplnit později.
+  if (out.celkem === null && umisteni === null) throw new ChybaPrikazu('Celkové skóre je povinné.');
   for (const p of POLE) {
     if (r.typ === 'shoda' || povolena[p]) out[p] = over(h[p], NAZEV_POLE[p]);
   }
@@ -494,6 +497,9 @@ export function zkontrolujHodnoty(s: Soutez, r: Rozjizdka, h: Hodnoty): Hodnoty 
 
 const stejneHodnoty = (a: Hodnoty, b: Hodnoty) =>
   a.celkem === b.celkem && POLE.every((p) => a[p] === b[p]);
+
+/** Hodnoty do historie, v CPR Game i se zadaným místem. */
+const doHistorie = (h: Hodnoty, umisteni: number | null) => (umisteni === null ? h : { misto: umisteni, ...h });
 
 function popisPokusu(s: Soutez, p: Pokus) {
   const r = s.rozjizdky.find((x) => x.id === p.rozjizdkaId);
@@ -505,22 +511,24 @@ function koloPokusu(s: Soutez, p: Pokus): Kolo {
   return najdi(s.kola, r.koloId, 'Kolo');
 }
 
-export function ulozVysledek(s: Soutez, ctx: Ctx, pokusId: string, hodnoty: Hodnoty, prepsat = false): Vysledek {
+export function ulozVysledek(s: Soutez, ctx: Ctx, pokusId: string, hodnoty: Hodnoty, prepsat = false, umisteni: number | null = null): Vysledek {
   const p = najdi(s.pokusy, pokusId, 'Pokus');
   const r = najdi(s.rozjizdky, p.rozjizdkaId, 'Rozjížďka');
   if (p.stav === 'neplatny') throw new ChybaPrikazu('Pokus je označený jako NEPLATNÝ.');
   if (p.stav === 'zverejneno') throw new ChybaPrikazu('Výsledek je zveřejněný. Použijte opravu.');
   if (koloPokusu(s, p).stav === 'uzavreno' && r.typ !== 'shoda') throw new ChybaPrikazu('Kolo je uzavřené.');
-  const h = zkontrolujHodnoty(s, r, hodnoty);
-  if (p.stav === 'zadano' && stejneHodnoty(p.hodnoty, h)) return beze(s);
+  const h = zkontrolujHodnoty(s, r, hodnoty, umisteni);
+  if (p.stav === 'zadano' && stejneHodnoty(p.hodnoty, h) && (p.umisteni ?? null) === umisteni) return beze(s);
   if (p.stav === 'zadano' && !prepsat) throw new PotrebujePotvrzeni('Tento výsledek už je zadaný. Opravdu ho přepsat?');
   return zmen(s, ctx, (k, hist) => {
     const x = najdi(k.pokusy, pokusId, 'Pokus');
-    const pred = { ...x.hodnoty };
+    const pred = doHistorie({ ...x.hodnoty }, x.umisteni ?? null);
     x.hodnoty = h;
+    if (umisteni !== null) x.umisteni = umisteni;
+    else delete x.umisteni;
     const prvni = x.stav === 'nezadano';
     x.stav = 'zadano';
-    hist.push({ akce: prvni ? 'Výsledek zadán' : 'Výsledek přepsán', objekt: popisPokusu(k, x), puvodni: prvni ? null : pred, nova: h });
+    hist.push({ akce: prvni ? 'Výsledek zadán' : 'Výsledek přepsán', objekt: popisPokusu(k, x), puvodni: prvni ? null : pred, nova: doHistorie(h, umisteni) });
   });
 }
 
@@ -532,7 +540,7 @@ export function zverejniVysledek(s: Soutez, ctx: Ctx, pokusId: string): Vysledek
     const x = najdi(k.pokusy, pokusId, 'Pokus');
     x.stav = 'zverejneno';
     x.zverejneno = ctx.ted;
-    h.push({ akce: 'Výsledek zkontrolován a zveřejněn', objekt: popisPokusu(k, x), puvodni: null, nova: x.hodnoty });
+    h.push({ akce: 'Výsledek zkontrolován a zveřejněn', objekt: popisPokusu(k, x), puvodni: null, nova: doHistorie(x.hodnoty, x.umisteni ?? null) });
   });
 }
 
@@ -549,17 +557,136 @@ export function ulozAZverejni(s: Soutez, ctx: Ctx, pokusId: string, hodnoty: Hod
   return { s: b.s, historie: [...a.historie, ...b.historie], zmena: a.zmena || b.zmena };
 }
 
+// ---------- zápis celé rozjížďky ----------
+
+export interface ZapisPokusu {
+  pokusId: string;
+  hodnoty: Hodnoty;
+  umisteni: number | null; // místo ve skupině, jen v CPR Game
+}
+
+/** V CPR Game zadává pořadí lektor. V Tréninku se řadí podle procent. */
+export const zadavaPoradi = (r: Pick<Rozjizdka, 'rezimQcpr'>): boolean => r.rezimQcpr === 'hra';
+
+/** Opravná rozjížďka nebo opakování rozstřelu: tým se zařazuje mezi ty, kdo už výsledek mají. */
+const zarazujeSe = (r: Rozjizdka) => r.typ === 'opravna' || jeOpakovaniRozstrelu(r);
+
+/** Kdo se s rozjížďkou řadí do jednoho pořadí a jejich platné zveřejněné pokusy mimo tuto rozjížďku. */
+export function skupinaRozjizdky(s: Soutez, r: Rozjizdka): { ids: string[]; jinde: Pokus[] } {
+  const prvni = r.obsazeni[0]?.jednotkaId ?? '';
+  let ids: string[];
+  let platny: (id: string) => Pokus | null;
+  if (r.typ === 'shoda') {
+    const sh = najdi(s.shody, r.shodaId!, 'Shoda');
+    const hlavni = hlavniRozstrel(s, r, prvni);
+    ids = [...new Set(hlavni.obsazeni.map((o) => o.jednotkaId))];
+    platny = (id) => {
+      const p = pokusVRozstrelu(s, hlavni, sh, id);
+      return p?.stav === 'zverejneno' ? p : null;
+    };
+  } else {
+    const kolo = najdi(s.kola, r.koloId, 'Kolo');
+    ids = kolo.skupiny.find((g) => g.includes(prvni)) ?? kolo.jednotky;
+    platny = (id) => vysledekVKole(s, kolo.id, id);
+  }
+  const jinde = ids.map(platny).filter((p): p is Pokus => p !== null && p.rozjizdkaId !== r.id);
+  return { ids, jinde };
+}
+
+/** Zkontroluje místa zadaná v CPR Game: každý má jedno, žádné se neopakuje. */
+function zkontrolujUmisteni(s: Soutez, r: Rozjizdka, zapisy: ZapisPokusu[]) {
+  if (!zadavaPoradi(r)) {
+    if (zapisy.some((z) => z.umisteni !== null)) throw new ChybaPrikazu('Pořadí se zadává jen v CPR Game.');
+    return;
+  }
+  const { ids, jinde } = skupinaRozjizdky(s, r);
+  const obsazeno = new Map<number, string>();
+  const jm = (pokusId: string) => jmeno(s, najdi(s.pokusy, pokusId, 'Pokus').jednotkaId);
+  const zapsane = new Set(zapisy.map((z) => z.pokusId));
+  for (const p of s.pokusy) {
+    if (p.rozjizdkaId === r.id && p.stav === 'zverejneno' && !zapsane.has(p.id) && p.umisteni) obsazeno.set(p.umisteni, jmeno(s, p.jednotkaId));
+  }
+  if (!zarazujeSe(r)) for (const p of jinde) if (p.umisteni) obsazeno.set(p.umisteni, jmeno(s, p.jednotkaId));
+  for (const z of zapisy) {
+    if (z.umisteni === null) throw new ChybaPrikazu(`${jm(z.pokusId)}: zadejte pořadí z CPR Game.`);
+    if (!Number.isInteger(z.umisteni) || z.umisteni < 1 || z.umisteni > ids.length) throw new ChybaPrikazu(`${jm(z.pokusId)}: pořadí musí být 1 až ${ids.length}.`);
+    const kdo = obsazeno.get(z.umisteni);
+    if (kdo) throw new ChybaPrikazu(`${z.umisteni}. místo má ${kdo} i ${jm(z.pokusId)}. Každé místo jen jednou.`);
+    obsazeno.set(z.umisteni, jm(z.pokusId));
+  }
+  // Soutěž rozehraná ve starší verzi: část skupiny pořadí nemá, do doplnění se řadí podle procent.
+  const bezPoradi = [...jinde, ...s.pokusy.filter((p) => p.rozjizdkaId === r.id && p.stav === 'zverejneno' && !zapsane.has(p.id))].some((p) => !p.umisteni);
+  if (bezPoradi && zapisy.some((z) => z.hodnoty.celkem === null)) throw new ChybaPrikazu('Některý tým ze skupiny ještě nemá zadané pořadí, proto jsou teď povinná i procenta.');
+}
+
+/** Po zařazení týmu z opravné rozjížďky posune ostatní, aby se žádné místo neopakovalo. */
+function posunOstatni(k: Soutez, r: Rozjizdka, h: ZapisHistorie[]) {
+  if (!zadavaPoradi(r) || !zarazujeSe(r)) return;
+  const { ids, jinde } = skupinaRozjizdky(k, r);
+  const pevna = new Set(k.pokusy.filter((p) => p.rozjizdkaId === r.id && p.stav === 'zverejneno' && p.umisteni).map((p) => p.umisteni!));
+  const ostatni = jinde.filter((p) => p.umisteni).sort((a, b) => a.umisteni! - b.umisteni!);
+  if (!ostatni.some((p) => pevna.has(p.umisteni!))) return;
+  const volna = ids.map((_, i) => i + 1).filter((m) => !pevna.has(m));
+  const popis = () => ostatni.map((p) => `${p.umisteni}. ${jmeno(k, p.jednotkaId)}`);
+  const pred = popis();
+  ostatni.forEach((p, i) => {
+    p.umisteni = volna[i];
+  });
+  h.push({ akce: 'Pořadí ostatních posunuto po opravné rozjížďce', objekt: r.nazev, puvodni: pred, nova: popis() });
+}
+
+/** ZVEŘEJNIT ROZJÍŽĎKU: zapíše a zveřejní výsledky rozjížďky najednou. Pokusy, které v zápisu nejsou, zůstanou otevřené. */
+export function zverejniRozjizdku(s: Soutez, ctx: Ctx, rozjId: string, zapisy: ZapisPokusu[]): Vysledek {
+  const r = najdi(s.rozjizdky, rozjId, 'Rozjížďka');
+  // Dvojklik: stejný zápis podruhé nic nemění.
+  const nove = zapisy.filter((z) => {
+    const p = najdi(s.pokusy, z.pokusId, 'Pokus');
+    if (p.rozjizdkaId !== rozjId) throw new ChybaPrikazu('Výsledek patří do jiné rozjížďky.');
+    return !(p.stav === 'zverejneno' && stejneHodnoty(p.hodnoty, zkontrolujHodnoty(s, r, z.hodnoty, z.umisteni)) && (p.umisteni ?? null) === z.umisteni);
+  });
+  if (zapisy.length === 0) throw new ChybaPrikazu('Nejdřív zapište aspoň jeden výsledek.');
+  if (nove.length === 0) return beze(s);
+  zkontrolujUmisteni(s, r, nove);
+  let x = s;
+  const historie: ZapisHistorie[] = [];
+  for (const z of nove) {
+    const a = ulozVysledek(x, ctx, z.pokusId, z.hodnoty, true, z.umisteni);
+    const b = zverejniVysledek(a.s, ctx, z.pokusId);
+    historie.push(...a.historie, ...b.historie);
+    x = b.s;
+  }
+  const c = zmen(x, ctx, (k, h) => posunOstatni(k, najdi(k.rozjizdky, rozjId, 'Rozjížďka'), h));
+  return { s: c.s, historie: [...historie, ...c.historie], zmena: true };
+}
+
+/** Oprava jednoho zveřejněného výsledku. Zadané místo zůstává. */
 export function opravVysledek(s: Soutez, ctx: Ctx, pokusId: string, hodnoty: Hodnoty): Vysledek {
   const p = najdi(s.pokusy, pokusId, 'Pokus');
-  if (p.stav !== 'zverejneno') throw new ChybaPrikazu('Opravit jde jen zveřejněný výsledek.');
-  const r = najdi(s.rozjizdky, p.rozjizdkaId, 'Rozjížďka');
-  const h = zkontrolujHodnoty(s, r, hodnoty);
-  if (stejneHodnoty(p.hodnoty, h)) return beze(s);
-  const kolo = koloPokusu(s, p);
+  return oprav(s, ctx, p.rozjizdkaId, [{ pokusId, hodnoty, umisteni: p.umisteni ?? null }]);
+}
+
+/** OPRAVIT ROZJÍŽĎKU: změní zveřejněné výsledky jedné rozjížďky najednou, takže jde i prohodit místa. */
+export function opravRozjizdku(s: Soutez, ctx: Ctx, rozjId: string, zmeny: ZapisPokusu[]): Vysledek {
+  zkontrolujUmisteni(s, najdi(s.rozjizdky, rozjId, 'Rozjížďka'), zmeny);
+  return oprav(s, ctx, rozjId, zmeny);
+}
+
+function oprav(s: Soutez, ctx: Ctx, rozjId: string, zapisy: ZapisPokusu[]): Vysledek {
+  const r = najdi(s.rozjizdky, rozjId, 'Rozjížďka');
+  const zmeny = zapisy
+    .map((z) => ({ p: najdi(s.pokusy, z.pokusId, 'Pokus'), h: zkontrolujHodnoty(s, r, z.hodnoty, z.umisteni), umisteni: z.umisteni }))
+    .filter((z) => !stejneHodnoty(z.p.hodnoty, z.h) || (z.p.umisteni ?? null) !== z.umisteni);
+  if (zmeny.length === 0) return beze(s);
+  if (zmeny.some((z) => z.p.rozjizdkaId !== rozjId)) throw new ChybaPrikazu('Výsledek patří do jiné rozjížďky.');
+  if (zmeny.some((z) => z.p.stav !== 'zverejneno')) throw new ChybaPrikazu('Opravit jde jen zveřejněný výsledek.');
+  const kolo = najdi(s.kola, r.koloId, 'Kolo');
+  // Doplnění procent nebo parametrů, které pořadí neurčují, postupy nezmění a jde kdykoliv.
+  const podleMista = r.typ !== 'shoda' && rozhodujeUmisteni(s, kolo, skupinaRozjizdky(s, r).ids);
+  const meniPoradi = zmeny.some((z) => (z.p.umisteni ?? null) !== z.umisteni || (!podleMista && z.p.hodnoty.celkem !== z.h.celkem));
   const kola = aktivniKola(s);
   // Na malém finále žádné další kolo nestojí: jeho oprava postupy nezmění, jde i při připraveném finále.
   const dalsiPripravene = kolo.druh !== 'male' && kola.slice(kola.findIndex((x) => x.id === kolo.id) + 1).some((x) => x.stav !== 'planovano');
-  if (kolo.stav === 'uzavreno' && dalsiPripravene && r.typ !== 'shoda') {
+  if (meniPoradi && kolo.stav === 'uzavreno' && dalsiPripravene && r.typ !== 'shoda') {
     throw new ChybaPrikazu('Další kolo už je připravené. Oprava by mohla změnit postupy. Dokud v dalším kole není žádný výsledek, zrušte jeho přípravu (tlačítko ZRUŠIT PŘÍPRAVU KOLA) a opravu proveďte potom.');
   }
   // Oprava v rozstřelu ze shody: když změní jeho pořadí, shoda se přepočítá.
@@ -568,10 +695,16 @@ export function opravVysledek(s: Soutez, ctx: Ctx, pokusId: string, hodnoty: Hod
   if (sh) {
     const kroky = sh.kroky
       .map((kr, i) => ({ kr, i, rr: kr.rozjizdkaId ? s.rozjizdky.find((y) => y.id === kr.rozjizdkaId) : undefined }))
-      .filter((x) => x.kr.typ === 'rozstrel' && x.rr && x.kr.skupinaPred.includes(p.jednotkaId) && pokusVRozstrelu(s, x.rr, sh, p.jednotkaId)?.id === p.id);
+      .filter((x) => x.kr.typ === 'rozstrel' && x.rr && zmeny.some((z) => x.kr.skupinaPred.includes(z.p.jednotkaId) && pokusVRozstrelu(s, x.rr!, sh, z.p.jednotkaId)?.id === z.p.id));
     const posl = kroky[kroky.length - 1];
     if (posl?.rr) {
-      const s2: Soutez = { ...s, pokusy: s.pokusy.map((x) => (x.id === pokusId ? { ...x, hodnoty: h } : x)) };
+      const s2 = structuredClone(s) as Soutez;
+      for (const z of zmeny) {
+        const x = najdi(s2.pokusy, z.p.id, 'Pokus');
+        x.hodnoty = z.h;
+        x.umisteni = z.umisteni;
+      }
+      posunOstatni(s2, najdi(s2.rozjizdky, rozjId, 'Rozjížďka'), []);
       const nove = poradiRozstrelu(s2, posl.rr, sh);
       const zmena = klicSkupin(nove.skupiny) !== klicSkupin(posl.kr.vysledek);
       if (zmena && dalsiPripravene) {
@@ -581,11 +714,15 @@ export function opravVysledek(s: Soutez, ctx: Ctx, pokusId: string, hodnoty: Hod
     }
   }
   return zmen(s, ctx, (k, hist) => {
-    const x = najdi(k.pokusy, pokusId, 'Pokus');
-    const pred = { ...x.hodnoty };
-    x.hodnoty = h;
-    x.zverejneno = ctx.ted;
-    hist.push({ akce: 'OPRAVA zveřejněného výsledku', objekt: popisPokusu(k, x), puvodni: pred, nova: h });
+    for (const z of zmeny) {
+      const x = najdi(k.pokusy, z.p.id, 'Pokus');
+      const pred = doHistorie({ ...x.hodnoty }, x.umisteni ?? null);
+      x.hodnoty = z.h;
+      if (z.umisteni !== null) x.umisteni = z.umisteni;
+      x.zverejneno = ctx.ted;
+      hist.push({ akce: 'OPRAVA zveřejněného výsledku', objekt: popisPokusu(k, x), puvodni: pred, nova: doHistorie(z.h, z.umisteni) });
+    }
+    posunOstatni(k, najdi(k.rozjizdky, rozjId, 'Rozjížďka'), hist);
     // Neuzamčený los dalšího kola mohl vzniknout z původních výsledků.
     const poradiKol = aktivniKola(k).map((x) => x.id);
     for (const l of [...k.losy]) {
@@ -816,7 +953,7 @@ export function zrusRozstrelZeShody(s: Soutez, ctx: Ctx, rozjId: string): Vysled
   const hlavni = hlavniRozstrel(s, r, r.obsazeni[0]?.jednotkaId ?? '');
   const ids = new Set([hlavni.id, ...opakovaniRozstrelu(s, hlavni).map((x) => x.id)]);
   return zmen(s, ctx, (k, h) => {
-    const zapsane = k.pokusy.filter((p) => ids.has(p.rozjizdkaId) && p.hodnoty.celkem !== null).map((p) => ({ tym: jmeno(k, p.jednotkaId), celkem: p.hodnoty.celkem }));
+    const zapsane = k.pokusy.filter((p) => ids.has(p.rozjizdkaId) && p.stav === 'zverejneno').map((p) => ({ tym: jmeno(k, p.jednotkaId), misto: p.umisteni ?? null, celkem: p.hodnoty.celkem }));
     k.rozjizdky = k.rozjizdky.filter((x) => !ids.has(x.id));
     k.pokusy = k.pokusy.filter((p) => !ids.has(p.rozjizdkaId));
     if (k.obrazovka.vyvolana && ids.has(k.obrazovka.vyvolana.rozjizdkaId)) k.obrazovka.vyvolana = null;
@@ -850,9 +987,9 @@ function koloShody(s: Soutez, o: { koloId: string }): Kolo {
   return najdi(s.kola, o.koloId, 'Kolo');
 }
 
-/** Hodnoty, které lektor porovnává. Po rozstřelu hodnoty z posledního rozstřelu dané skupiny. */
-export function hodnotyProShodu(s: Soutez, o: { koloId: string; kontext: KontextShody; klic: string; vsechny: string[] }, ids: string[]): Record<string, Hodnoty | null> {
-  const out: Record<string, Hodnoty | null> = {};
+/** Pokusy, které lektor porovnává. Po rozstřelu pokusy z posledního rozstřelu dané skupiny. */
+export function pokusyProShodu(s: Soutez, o: { koloId: string; kontext: KontextShody; klic: string; vsechny: string[] }, ids: string[]): Record<string, Pokus | null> {
+  const out: Record<string, Pokus | null> = {};
   const sh = najdiRozhodnuti(s.shody, o.koloId, o.kontext, o.klic, o.vsechny);
   const rozstrely = sh ? s.rozjizdky.filter((r) => r.shodaId === sh.id) : [];
   const kolo = koloShody(s, o);
@@ -868,9 +1005,13 @@ export function hodnotyProShodu(s: Soutez, o: { koloId: string; kontext: Kontext
       }
     }
     if (!p) p = pokusProShodu(s, kolo, id);
-    out[id] = p ? { ...p.hodnoty } : null;
+    out[id] = p;
   }
   return out;
+}
+
+export function hodnotyProShodu(s: Soutez, o: { koloId: string; kontext: KontextShody; klic: string; vsechny: string[] }, ids: string[]): Record<string, Hodnoty | null> {
+  return Object.fromEntries(Object.entries(pokusyProShodu(s, o, ids)).map(([id, p]) => [id, p ? { ...p.hodnoty } : null]));
 }
 
 function zajistiShodu(k: Soutez, o: OtevrenaShoda): Shoda {
@@ -918,6 +1059,12 @@ export function rozhodniShodu(
   });
 }
 
+/** Los při shodě o rozdělení do skupin. O postupu ani o umístění se nelosuje. */
+export function rozlosujShodu(s: Soutez, ctx: Ctx, o: OtevrenaShoda): Vysledek {
+  if (o.kontext !== 'nasazeni' && o.kontext !== 'semifinale') throw new ChybaPrikazu('Losovat jde jen rozdělení do skupin, ne postup.');
+  return rozhodniShodu(s, ctx, o, zamichej([...o.jednotky], ctx.nahoda ?? nahodneCislo), null, 'Los');
+}
+
 export function zalozRozstrelZeShody(s: Soutez, ctx: Ctx, o: OtevrenaShoda): Vysledek {
   if (o.jednotky.length > 6) throw new ChybaPrikazu('Rozstřel je nejvýš pro 6 jednotek.');
   const sh0 = najdiRozhodnuti(s.shody, o.koloId, o.kontext, o.klic, o.vsechny);
@@ -953,6 +1100,10 @@ function poradiRozstrelu(s: Soutez, r: Rozjizdka, sh: Shoda): { ucastnici: strin
     const p = pokusVRozstrelu(s, r, sh, id);
     if (!p || p.stav !== 'zverejneno') throw new ChybaPrikazu('Nejdřív zveřejněte výsledky všech v rozstřelu.');
     vysl[id] = p;
+  }
+  // V CPR Game rozhoduje zadané místo. Starší rozstřely bez míst se řadí podle procent.
+  if (ucastnici.every((id) => (vysl[id].umisteni ?? null) !== null)) {
+    return { ucastnici, vysl, skupiny: [...ucastnici].sort((a, b) => vysl[a].umisteni! - vysl[b].umisteni!).map((id) => [id]) };
   }
   const skupiny: string[][] = [];
   const serazene = [...ucastnici].sort((a, b) => (vysl[b].hodnoty.celkem ?? 0) - (vysl[a].hodnoty.celkem ?? 0));

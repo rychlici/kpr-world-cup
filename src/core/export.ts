@@ -85,7 +85,7 @@ const STAV_POKUSU: Record<string, string> = {
 };
 
 export function csvPokusy(s: Soutez): string {
-  const hlavicka = ['Kolo', 'Rozjížďka', 'Figurína', 'Barva', 'Číslo týmu', 'Tým', NAZEV_POLE.celkem, ...POLE.map((p) => NAZEV_POLE[p]), 'Stav', 'Zveřejněno', 'Poznámka'];
+  const hlavicka = ['Kolo', 'Rozjížďka', 'Figurína', 'Barva', 'Číslo týmu', 'Tým', 'Pořadí v CPR Game', NAZEV_POLE.celkem, ...POLE.map((p) => NAZEV_POLE[p]), 'Stav', 'Zveřejněno', 'Poznámka'];
   const radky: unknown[][] = [hlavicka];
   const kola = [...s.kola].sort((a, b) => a.poradi - b.poradi);
   for (const k of kola) {
@@ -95,7 +95,7 @@ export function csvPokusy(s: Soutez): string {
         const j = s.jednotky.find((x) => x.id === p.jednotkaId);
         radky.push([
           k.nazev, r.nazev, p.figurina, figurina(p.figurina)?.nazev ?? '', j?.cislo ?? '', j?.nazev ?? '',
-          p.hodnoty.celkem, ...POLE.map((x) => p.hodnoty[x]), STAV_POKUSU[p.stav],
+          p.umisteni ?? '', p.hodnoty.celkem, ...POLE.map((x) => p.hodnoty[x]), STAV_POKUSU[p.stav],
           p.zverejneno ? new Date(p.zverejneno).toLocaleString('cs-CZ') : '', p.poznamka,
         ]);
       }

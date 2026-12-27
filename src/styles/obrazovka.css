@@ -376,6 +376,15 @@ body.obrazovka.bez-kurzoru * {
   justify-content: flex-end;
   align-items: flex-end;
   min-height: 60px;
+  gap: 12px;
+}
+.o-dl-misto {
+  margin-right: auto;
+  font-family: var(--nadpis);
+  font-weight: 800;
+  font-size: 80px;
+  line-height: 0.95;
+  white-space: nowrap;
 }
 .o-dl-skore {
   font-family: var(--nadpis);

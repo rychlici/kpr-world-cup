@@ -53,15 +53,42 @@ export const dalsiSkore = () => {
   return skore;
 };
 
-/** Zapíše a zveřejní výsledek vybrané figuríny. */
-export async function zapis(p: Page, karta: Locator, figurina: number, celkem: number) {
-  await karta.getByTestId(`figurina-${figurina}`).click();
-  const z = p.getByTestId('zapis');
-  await expect(z).toBeVisible();
-  await z.getByTestId('pole-celkem').fill(String(celkem));
-  await z.getByTestId('zverejnit').click();
-  await expect(karta.getByTestId(`figurina-${figurina}`).locator('.stav')).toHaveClass(/zverejneno/);
+/** Otevře kartu rozjížďky, když je sbalená. */
+export async function otevriKartu(karta: Locator) {
+  const hlava = karta.getByTestId('prepnout-rozjizdku');
+  if ((await hlava.count()) > 0 && (await hlava.getAttribute('aria-expanded')) === 'false') await hlava.click();
+  await expect(karta.getByTestId('zapis')).toBeVisible();
 }
+
+/** Zapíše výsledky figurín a zveřejní je najednou. V CPR Game je pořadí podle procent (první = nejvyšší). */
+export async function zapisVse(p: Page, karta: Locator, vysledky: [figurina: number, celkem: number][], prvniMisto = 1) {
+  await otevriKartu(karta);
+  // Nevyvolaná rozjížďka je zamčená. Překreslení po vyvolání chvilku trvá, proto opakovaně.
+  const iTak = karta.getByTestId('zapsat-i-tak');
+  let pokus = 0;
+  await expect(async () => {
+    if (await karta.getByTestId(`celkem-${vysledky[0][0]}`).isEnabled({ timeout: 500 })) return;
+    if (pokus++ > 1 && (await iTak.isVisible())) {
+      await iTak.click({ timeout: 500 });
+      await potvrdDialog(p);
+    }
+    throw new Error('Zápis je zatím zamčený.');
+  }).toPass({ intervals: [150], timeout: 10_000 });
+  const poradi = [...vysledky].sort((a, b) => b[1] - a[1]);
+  for (const [f, celkem] of vysledky) {
+    const misto = karta.getByTestId(`misto-${f}`);
+    if ((await misto.count()) > 0) await misto.fill(String(poradi.findIndex((x) => x[0] === f) + prvniMisto));
+    await karta.getByTestId(`celkem-${f}`).fill(String(celkem));
+  }
+  const otevrenych = await karta.locator('[data-testid^="celkem-"]').count();
+  await karta.getByTestId('zverejnit').click();
+  // Část výsledků chybí: potvrdit zveřejnění zbytku.
+  if (otevrenych > vysledky.length) await potvrdDialog(p);
+  if (otevrenych > vysledky.length) for (const [f] of vysledky) await expect(karta.getByTestId(`figurina-${f}`).locator('.stav')).toHaveClass(/zverejneno/);
+  else await expect(karta.getByTestId('zverejnit')).toHaveCount(0);
+}
+
+export const zapis = (p: Page, karta: Locator, figurina: number, celkem: number) => zapisVse(p, karta, [[figurina, celkem]], figurina);
 
 /** Odehraje aktuální kolo v administraci: příprava, los, vyvolání, zápis všech výsledků, uzavření. */
 export async function odehrajKolo(p: Page, poRozjizdce?: (karta: Locator) => Promise<void>) {
@@ -90,14 +117,13 @@ export async function odehrajKolo(p: Page, poRozjizdce?: (karta: Locator) => Pro
     const karta = karty.nth(i);
     const vyvolat = karta.getByTestId('vyvolat');
     if (await vyvolat.isVisible()) await vyvolat.click();
-    const figuriny = karta.locator('[data-testid^="figurina-"]');
-    const cisla: number[] = [];
-    for (let j = 0; j < (await figuriny.count()); j++) {
-      const id = await figuriny.nth(j).getAttribute('data-testid');
-      const stav = await figuriny.nth(j).locator('.stav').getAttribute('class');
-      if (id && stav && !stav.includes('zverejneno') && !stav.includes('neplatny')) cisla.push(Number(id.split('-')[1]));
-    }
-    for (const c of cisla) await zapis(p, karta, c, dalsiSkore());
+    if ((await karta.locator('.rozjizdka-hlava .stav').getAttribute('class'))?.includes('DOKONCENO')) continue;
+    await otevriKartu(karta);
+    const pole = karta.locator('[data-testid^="celkem-"]');
+    const vysledky: [number, number][] = [];
+    for (let j = 0; j < (await pole.count()); j++) vysledky.push([Number((await pole.nth(j).getAttribute('data-testid'))!.split('-')[1]), dalsiSkore()]);
+    const hotovych = await karta.locator('.zapis-tab .stav.zverejneno').count();
+    if (vysledky.length > 0) await zapisVse(p, karta, vysledky, hotovych + 1);
     if (poRozjizdce) await poRozjizdce(karta);
   }
   await expect(p.getByTestId('uzavrit-kolo')).toBeEnabled();

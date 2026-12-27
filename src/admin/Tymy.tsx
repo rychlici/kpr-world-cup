@@ -21,7 +21,8 @@ export function stavJednotky(s: Soutez, id: string): string {
   if (!posledniS) return 'čeká';
   if (posledniS.id !== posledni.id) return `vypadl v kole ${posledniS.nazev}`;
   const v = vysledekVKole(s, posledniS.id, id);
-  return v ? `${posledniS.nazev}: ${v.hodnoty.celkem} %` : `${posledniS.nazev}: čeká na výsledek`;
+  const vysledek = v ? [v.umisteni ? `${v.umisteni}. místo` : '', v.hodnoty.celkem !== null ? `${v.hodnoty.celkem} %` : ''].filter(Boolean).join(', ') : '';
+  return v ? `${posledniS.nazev}: ${vysledek}` : `${posledniS.nazev}: čeká na výsledek`;
 }
 
 export function TymySekce() {

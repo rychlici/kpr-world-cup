@@ -38,8 +38,8 @@ test('Slatina: odstoupení v malém finále, zapomenutá figurína, uzavření p
   const vyvolat = karta.getByTestId('vyvolat');
   if (await vyvolat.isVisible()) await vyvolat.click();
   for (const f of [1, 2, 3, 4, 6]) {
-    await karta.getByTestId(`figurina-${f}`).click();
-    await page.getByTestId('zapis').getByTestId('nenastoupil').click();
+    await karta.getByTestId(`moznosti-${f}`).click();
+    await karta.getByTestId(`nenastoupil-${f}`).click();
     await potvrdSDuvodem(page, 'kontumace');
     await expect(karta.getByTestId(`figurina-${f}`).locator('.stav')).toHaveClass(/nenastoupil/);
   }
@@ -69,14 +69,13 @@ test('NENASTOUPIL jde vrátit a tým pak výsledek zapíše', async ({ page }) =
   await zalozSoutez(page, { nazev: 'Krize návrat', lidi: 24 });
   await page.getByTestId('pripravit-kolo').click();
   const kontrola = page.getByTestId('kontrola-figurin');
-  if (await kontrola.isVisible()) await kontrola.click();
+  await kontrola.click();
   const karta = page.locator('.rozjizdka').first();
-  await karta.getByTestId('figurina-2').click();
-  await page.getByTestId('zapis').getByTestId('nenastoupil').click();
+  await karta.getByTestId('moznosti-2').click();
+  await karta.getByTestId('nenastoupil-2').click();
   await potvrdSDuvodem(page, 'nedostavil se');
-  await karta.getByTestId('figurina-2').click();
-  await expect(page.getByTestId('zapis-nenastoupil')).toBeVisible();
-  await page.getByTestId('vratit-nenastoupil').click();
+  await expect(karta.getByTestId('figurina-2').locator('.stav')).toHaveClass(/nenastoupil/);
+  await karta.getByTestId('vratit-nenastoupil-2').click();
   if (await page.locator('.dialog').isVisible()) await potvrdDialog(page);
   await zapis(page, karta, 2, 77);
 });

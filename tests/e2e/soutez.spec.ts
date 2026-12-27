@@ -141,25 +141,22 @@ test('chybějící výsledek blokuje uzavření, dvojklik nezdvojí zápis, opra
   await expect(page.getByTestId('duvody-uzavreni')).not.toBeEmpty();
 
   // Povinné celkové skóre.
-  await karta.getByTestId('figurina-1').click();
   await page.getByTestId('zverejnit').click();
   await expect(page.getByTestId('zapis-zprava')).toContainText('Celkové skóre je povinné');
 
   // Dvojklik na zveřejnění.
-  await page.getByTestId('pole-celkem').fill('64');
+  await page.getByTestId('celkem-1').fill('64');
   await page.getByTestId('zverejnit').dblclick();
+  await potvrdDialog(page);
   await expect(karta.getByTestId('figurina-1').locator('.stav')).toHaveClass(/zverejneno/);
-  // Po zveřejnění se zápis sám přesune na další figurínu.
-  await expect(page.getByTestId('zapis')).toContainText('FIGURÍNA 2');
   await expect(page.getByTestId('pocet-zverejnenych')).toContainText('Zveřejněno 1 z');
   await sekce(page, 'historie');
   await expect(page.getByTestId('historie').locator('tbody tr', { hasText: 'Výsledek zkontrolován a zveřejněn' })).toHaveCount(1);
 
   // Oprava zveřejněného výsledku.
   await sekce(page, 'kolo');
-  await page.locator('.rozjizdka').first().getByTestId('figurina-1').click();
   await page.getByTestId('opravit').click();
-  await page.getByTestId('pole-celkem').fill('66');
+  await page.getByTestId('celkem-1').fill('66');
   await page.getByTestId('ulozit-opravu').click();
   await potvrdDialog(page);
   await expect(obr.getByTestId('o-skore-1')).toHaveText('66 %');

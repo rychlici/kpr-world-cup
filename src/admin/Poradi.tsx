@@ -37,7 +37,7 @@ function TabulkaKola({ s, k }: { s: Soutez; k: Kolo }) {
                     <tr key={r.jednotkaId} class={hranice !== null && r.pozice === hranice - 1 ? 'hranice' : ''}>
                       <td class="cislo">{r.misto}.</td>
                       <td>{jm(s, r.jednotkaId)}</td>
-                      <td class="cislo">{r.nenastoupil ? 'NENASTOUPIL' : `${r.skore} %`}</td>
+                      <td class="cislo">{r.nenastoupil ? 'NENASTOUPIL' : r.skore === null ? '' : `${r.skore} %`}</td>
                       <td>
                         {otevrena?.relevantni && <span class="stitek limetka">SHODA, ROZHODNE LEKTOR</span>}
                         {otevrena && !otevrena.relevantni && <span class="pozn">sdílené místo</span>}
@@ -124,7 +124,7 @@ export function PoradiSekce() {
           </tbody>
         </table>
         {liga && <p class="pozn">Body za umístění v kole: první {s.jednotky.length} bodů, poslední 1 bod. Při rovnosti bodů rozhoduje lepší umístění ve finále.</p>}
-        {!liga && <p class="pozn">Pod finále: podle toho, kam jednotka došla, uvnitř fáze podle skóre z té fáze. Stejné skóre znamená sdílené místo.</p>}
+        {!liga && <p class="pozn">Pod finále: podle toho, kam jednotka došla, uvnitř fáze podle místa v rozjížďce a pak podle procent z té fáze. Stejné místo i procenta znamenají sdílené místo.</p>}
       </div>
       {[...kola].reverse().map((k) => (
         <TabulkaKola key={k.id} s={s} k={k} />

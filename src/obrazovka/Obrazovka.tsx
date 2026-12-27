@@ -3,7 +3,7 @@ import { Fragment } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import logoBile from '../assets/logo-bile.png';
 import { figurina, KRATKY_NAZEV_POLE, NAZEV_REZIMU } from '../core/konstanty';
-import { aktivniKola, konecnePoradi, nazevSkupiny, poradiKola, rozjizdkyKola, slozeniKola, tabulkaLigy } from '../core/poradi';
+import { maVysledek, aktivniKola, konecnePoradi, nazevSkupiny, poradiKola, rozjizdkyKola, slozeniKola, tabulkaLigy } from '../core/poradi';
 import { hodnotyProShodu } from '../core/prikazy';
 import { cerstvyVysledekRozstrelu } from '../core/rozstrel';
 import { NA_STUPNICH, rozsahMist, stavVyhlaseni } from '../core/vyhlaseni';
@@ -262,7 +262,7 @@ function Dlazdice({ s, r, n }: { s: Soutez; r: Rozjizdka; n: number }) {
     );
   }
   const pokus = s.pokusy.find((p) => p.rozjizdkaId === r.id && p.jednotkaId === ob.jednotkaId && p.figurina === n);
-  const zverejneno = pokus?.stav === 'zverejneno' && pokus.hodnoty.celkem !== null;
+  const zverejneno = pokus?.stav === 'zverejneno' && maVysledek(pokus);
   return (
     <div class={`o-dlazdice f-${n} ${zverejneno ? 'vysledek' : ''}`} data-testid={`o-figurina-${n}`}>
       <div class="o-dl-hlava">
@@ -273,9 +273,18 @@ function Dlazdice({ s, r, n }: { s: Soutez; r: Rozjizdka; n: number }) {
       <div class="o-dl-jmeno">{jmeno(s, ob.jednotkaId)}</div>
       <div class="o-dl-pata">
         {zverejneno ? (
-          <span class="o-dl-skore" data-testid={`o-skore-${n}`}>
-            {pokus!.hodnoty.celkem} %
-          </span>
+          <>
+            {pokus!.umisteni && (
+              <span class="o-dl-misto" data-testid={`o-misto-${n}`}>
+                {pokus!.umisteni}.{pokus!.hodnoty.celkem === null ? ' MÍSTO' : ''}
+              </span>
+            )}
+            {pokus!.hodnoty.celkem !== null && (
+              <span class="o-dl-skore" data-testid={`o-skore-${n}`}>
+                {pokus!.hodnoty.celkem} %
+              </span>
+            )}
+          </>
         ) : pokus?.stav === 'neplatny' ? (
           <span class="o-dl-neplatny">POKUS SE OPAKUJE</span>
         ) : pokus?.stav === 'nenastoupil' ? (
@@ -373,7 +382,7 @@ function VysledkyPohled({ s, z, ted }: { s: Soutez; z: Zobrazeni; ted: number })
                       <span class="o-jmeno">{jmeno(s, r.jednotkaId)}</span>
                       {shoda && <span class="o-shoda-znak">SHODA</span>}
                       {osud?.stitek && !vice && <span class="o-stitek">{osud.stitek}</span>}
-                      <span class="o-skore">{r.nenastoupil ? 'NENASTOUPIL' : `${r.skore} %`}</span>
+                      <span class="o-skore">{r.nenastoupil ? 'NENASTOUPIL' : r.skore === null ? '' : `${r.skore} %`}</span>
                     </div>
                   );
                 })}

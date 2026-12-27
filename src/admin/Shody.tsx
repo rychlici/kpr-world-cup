@@ -1,14 +1,14 @@
 import { useState } from 'preact/hooks';
 import { vysledekRozstrelu } from '../core/rozstrel';
 import { KRATKY_NAZEV_POLE } from '../core/konstanty';
-import { najdiRozhodnuti, pojistkaShody, type OtevrenaShoda } from '../core/poradi';
+import { kvalVysledek, najdiRozhodnuti, napovedaRozdeleni, napovedaVykonu, udajeNapovedy, type OtevrenaShoda } from '../core/poradi';
 import * as P from '../core/prikazy';
 import type { Pole, Soutez } from '../core/types';
 import { POLE } from '../core/types';
 import { obchod } from '../data/obchod';
 import { potvrd } from '../ui/spolecne';
-import { akce } from './akce';
-import { KartaRozjizdky } from './Rozjizdka';
+import { akce, oznam } from './akce';
+import { KartaRozjizdky, naCislo } from './Rozjizdka';
 import { oznaceniId } from '../core/jmena';
 
 const DUVOD: Record<string, string> = {
@@ -16,18 +16,21 @@ const DUVOD: Record<string, string> = {
   finale: 'Shoda ovlivní umístění ve finále.',
   liga: 'Stejný počet bodů i stejné umístění ve finále.',
   semifinale: 'Shoda ovlivní rozdělení do semifinále hadem.',
-  nasazeni: 'Shoda ovlivní nasazení.',
+  nasazeni: 'Shoda ovlivní rozdělení do rozstřelů.',
 };
 
-export function KartaShody({ s, o, vybrany, onVyber }: {
-  s: Soutez;
-  o: OtevrenaShoda;
-  vybrany: string | null;
-  onVyber: (pokusId: string) => void;
-}) {
+const NAZEV_CHYBEJICIHO: Record<Pole, string> = { hloubka: 'hloubka', uvolneni: 'uvolnění', frekvence: 'frekvence', poloha: 'poloha rukou' };
+
+export function KartaShody({ s, o }: { s: Soutez; o: OtevrenaShoda }) {
   const [poradi, setPoradi] = useState<string[]>([]);
   const [parametr, setParametr] = useState<Pole | ''>('');
   const [poznamka, setPoznamka] = useState('');
+  const [doplneno, setDoplneno] = useState<Record<string, string>>({});
+  // Rozdělení do skupin smí určit i dřívější výsledky. Postup a umístění jen výkon z téhle rozjížďky.
+  const rozdeleni = o.kontext === 'nasazeni' || o.kontext === 'semifinale';
+  const jm = (id: string) => oznaceniId(s, id);
+  const ro = obchod.jenCteni;
+  const pokusy = P.pokusyProShodu(s, o, o.jednotky);
   const hodnoty = P.hodnotyProShodu(s, o, o.jednotky);
   const sh = najdiRozhodnuti(s.shody, o.koloId, o.kontext, o.klic, o.vsechny);
   const rozstrely = sh ? s.rozjizdky.filter((r) => r.shodaId === sh.id && !sh.kroky.some((k) => k.rozjizdkaId === r.id)) : [];
@@ -36,80 +39,172 @@ export function KartaShody({ s, o, vybrany, onVyber }: {
   // Jen opakování po neplatném pokusu v tomto rozstřelu, ne rozstřel jiné skupiny.
   const opakovani = rozstrel ? P.opakovaniRozstrelu(s, rozstrel) : [];
   const rozstrelHotov = !!rozstrel && !!sh && o.jednotky.every((id) => P.pokusVRozstrelu(s, rozstrel, sh, id)?.stav === 'zverejneno');
-  const jm = (id: string) => oznaceniId(s, id);
-  const lisi = (p: Pole) => new Set(o.jednotky.map((id) => hodnoty[id]?.[p] ?? null)).size > 1;
-  const pocitano = o.kontext === 'liga' ? 'Body a umístění ve finále jsou stejné. Porovnávají se hodnoty z finále.' : null;
-  const ro = obchod.jenCteni;
   // Stejné jednotky už rozstřel měly a skončil znovu shodou.
   const uzRozstrel = !!sh?.kroky.some((k) => k.typ === 'rozstrel' && o.jednotky.every((id) => k.skupinaPred.includes(id)));
 
-  const klik = (id: string) => {
-    if (poradi.includes(id)) setPoradi(poradi.filter((x) => x !== id));
-    else setPoradi([...poradi, id]);
+  const vykon = napovedaVykonu(hodnoty, o.jednotky);
+  const navrh = rozdeleni ? napovedaRozdeleni(s, o.jednotky) : vykon;
+  const udaje = rozdeleni ? udajeNapovedy(s, o.jednotky) : [];
+  const poradiText = (ids: string[]) => ids.map((id, i) => `${i + 1}. ${jm(id)}`).join(', ');
+
+  // Chybějící hodnoty jdou doplnit přímo tady, do stejného pokusu.
+  const pokusKDoplneni = (id: string) => (rozdeleni ? kvalVysledek(s, id) : pokusy[id]);
+  const uloz = async () => {
+    const zmeny = Object.entries(doplneno).filter(([, v]) => v.trim() !== '');
+    for (const [klic, v] of zmeny) {
+      const n = naCislo(v);
+      if (n === null || Number.isNaN(n) || n > 100) {
+        oznam('Doplněná hodnota musí být celé číslo 0 až 100.', 'chyba');
+        return;
+      }
+      const [id, pole] = klic.split('|') as [string, Pole];
+      const pokusId = pokusKDoplneni(id)?.id;
+      if (!pokusId) continue;
+      const r = await akce((x, c) => {
+        const p = x.pokusy.find((y) => y.id === pokusId)!;
+        return P.opravVysledek(x, c, pokusId, { ...p.hodnoty, [pole]: n });
+      });
+      if (!r.ok) return;
+    }
+    setDoplneno({});
+  };
+  const bunka = (id: string, pole: Pole, v: number | null | undefined) =>
+    v !== null && v !== undefined ? (
+      v
+    ) : rozstrel || !pokusKDoplneni(id) ? (
+      'nezadáno'
+    ) : (
+      <input
+        type="text"
+        inputMode="numeric"
+        maxLength={3}
+        class="zapis-pole male"
+        disabled={ro}
+        placeholder="doplnit"
+        value={doplneno[`${id}|${pole}`] ?? ''}
+        onInput={(e) => setDoplneno({ ...doplneno, [`${id}|${pole}`]: (e.target as HTMLInputElement).value })}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') void uloz();
+        }}
+        aria-label={`${KRATKY_NAZEV_POLE[pole]}, ${jm(id)}`}
+        data-testid={`doplnit-${pole}-${s.jednotky.find((j) => j.id === id)?.cislo}`}
+      />
+    );
+  const lisi = (p: Pole) => new Set(o.jednotky.map((id) => hodnoty[id]?.[p] ?? null)).size > 1;
+
+  const klik = (id: string) => setPoradi(poradi.includes(id) ? poradi.filter((x) => x !== id) : [...poradi, id]);
+
+  const rozhodni = async (ids: string[], par: Pole | null, pozn: string) => {
+    const r = await akce((x, c) => P.rozhodniShodu(x, c, o, ids, par, pozn), { hotovo: `Rozhodnuto: ${poradiText(ids)}.` });
+    if (r.ok) setPoradi([]);
   };
 
-  const uloz = async () => {
+  const ulozPoradi = async () => {
     const plne = poradi.length === o.jednotky.length - 1 ? [...poradi, o.jednotky.find((id) => !poradi.includes(id))!] : poradi;
+    const pozn = poznamka.trim() || (rozdeleni ? 'Rozhodnutí lektora' : '');
     const ok = await potvrd({
       nadpis: 'Uložit rozhodnutí lektora?',
       text: (
         <>
           Pořadí: {plne.map(jm).join(', ')}.<br />
-          Rozhodl parametr: {parametr ? KRATKY_NAZEV_POLE[parametr] : 'jiný důvod (poznámka)'}.
+          Důvod: {parametr ? KRATKY_NAZEV_POLE[parametr] : pozn}.
         </>
       ),
       ano: 'Uložit rozhodnutí',
     });
-    if (ok === null) return;
-    const r = await akce((x, c) => P.rozhodniShodu(x, c, o, plne, parametr || null, poznamka), { hotovo: 'Rozhodnutí je uložené.' });
-    if (r.ok) setPoradi([]);
+    if (ok !== null) await rozhodni(plne, parametr || null, pozn);
   };
 
+  const vysvetleni = navrh.rozhodla
+    ? null
+    : rozdeleni
+      ? 'Podle kvalifikace jsou týmy stejné, nebo údaj chybí. Doplňte ho, seřaďte týmy sami, nebo losujte.'
+      : vykon.chybi
+        ? `Chybí ${NAZEV_CHYBEJICIHO[vykon.chybi]}. Doplňte hodnoty z QCPR a aplikace navrhne pořadí. Chybějící se nebere jako nula.`
+        : 'Všechny čtyři parametry jsou stejné. Rozhodne rozstřel.';
+
   return (
-    <div class="shoda" data-testid="shoda">
-      <div class="shoda-hlava">SHODA, ROZHODNE LEKTOR</div>
+    <div class="shoda" data-testid="shoda" data-kontext={o.kontext}>
+      <div class="shoda-hlava">{rozdeleni ? 'ROZDĚLENÍ DO SKUPIN, ROZHODNE LEKTOR' : 'SHODA, ROZHODNE LEKTOR'}</div>
       <div style="padding:10px">
         <p style="margin-top:0">
-          {DUVOD[o.kontext]} Celkové skóre je stejné. {pocitano}
+          {DUVOD[o.kontext]} {o.kontext === 'liga' ? 'Porovnávají se hodnoty z finále.' : rozdeleni ? 'O postupu se tu nerozhoduje, všechny tyto týmy už postoupily.' : 'Celkové skóre je stejné.'}
         </p>
         <table class="tab">
           <thead>
-            <tr>
-              <th>Jednotka</th>
-              <th class="cislo">Celkem</th>
-              {POLE.map((p) => (
-                <th key={p} class="cislo">
-                  {KRATKY_NAZEV_POLE[p]}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {o.jednotky.map((id) => (
-              <tr key={id}>
-                <td>
-                  <b>{jm(id)}</b>
-                </td>
-                <td class="cislo">{hodnoty[id]?.celkem ?? ''}</td>
+            {rozdeleni ? (
+              <tr>
+                <th>Jednotka</th>
+                <th class="cislo">Kvalifikace %</th>
+                <th class="cislo">Kvalifikace hloubka</th>
+                <th class="cislo">Místo v kvalifikační rozjížďce</th>
+              </tr>
+            ) : (
+              <tr>
+                <th>Jednotka</th>
+                <th class="cislo">Celkem</th>
                 {POLE.map((p) => (
-                  <td key={p} class={`cislo ${lisi(p) ? 'lisi' : ''}`}>
-                    {hodnoty[id]?.[p] ?? 'nezadáno'}
-                  </td>
+                  <th key={p} class="cislo">
+                    {KRATKY_NAZEV_POLE[p]}
+                  </th>
                 ))}
               </tr>
-            ))}
+            )}
+          </thead>
+          <tbody>
+            {rozdeleni
+              ? udaje.map((u) => (
+                  <tr key={u.jednotkaId}>
+                    <td>
+                      <b>{jm(u.jednotkaId)}</b>
+                    </td>
+                    <td class="cislo">{u.kval ?? 'nezadáno'}</td>
+                    <td class="cislo">{bunka(u.jednotkaId, 'hloubka', u.hloubka)}</td>
+                    <td class="cislo">{u.mistoKval ? `${u.mistoKval}.` : ''}</td>
+                  </tr>
+                ))
+              : o.jednotky.map((id) => (
+                  <tr key={id}>
+                    <td>
+                      <b>{jm(id)}</b>
+                    </td>
+                    <td class="cislo">{hodnoty[id]?.celkem ?? ''}</td>
+                    {POLE.map((p) => (
+                      <td key={p} class={`cislo ${lisi(p) ? 'lisi' : ''}`}>
+                        {bunka(id, p, hodnoty[id]?.[p])}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
           </tbody>
         </table>
-        <p class="pozn">Pořadí porovnání: hloubka, uvolnění, frekvence, poloha rukou. Zvýrazněné hodnoty se liší. Aplikace sama nerozhoduje.</p>
+        {Object.values(doplneno).some((v) => v.trim()) && (
+          <button class="tl male tmave" style="margin-top:8px" disabled={ro} onClick={uloz} data-testid="ulozit-doplneni">
+            Uložit doplněné hodnoty
+          </button>
+        )}
 
-        {!rozstrel && <PojistkaPanel s={s} o={o} ro={ro} onNavrh={(ids, text) => {
-          setPoradi(ids);
-          setParametr('');
-          setPoznamka(text);
-        }} />}
+        {!rozstrel && (
+          <div class={`zprava ${navrh.rozhodla ? 'ok' : 'info'} radek mezera`} style="margin-top:10px" data-testid="napoveda">
+            <span>
+              {navrh.rozhodla ? (
+                <>
+                  <b>Návrh: {poradiText(navrh.skupiny.flat())}.</b> Důvod: {navrh.duvody.join('; ')}.
+                </>
+              ) : (
+                vysvetleni
+              )}
+            </span>
+            {navrh.rozhodla && (
+              <button class="tl hlavni" disabled={ro} onClick={() => rozhodni(navrh.skupiny.flat(), rozdeleni ? null : vykon.parametr, `Potvrzený návrh: ${navrh.duvody.join('; ')}`)} data-testid="potvrdit-navrh">
+                Potvrdit návrh
+              </button>
+            )}
+          </div>
+        )}
         {!rozstrel && (
           <div class="sloupec">
-            <b>Klikněte na jednotky od nejlepší:</b>
+            <b>Nebo klikněte na týmy od nejlepšího:</b>
             <div class="shoda-poradi">
               {o.jednotky.map((id) => (
                 <button key={id} class={`tl male ${poradi.includes(id) ? 'vybrano' : ''}`} disabled={ro} onClick={() => klik(id)}>
@@ -119,31 +214,46 @@ export function KartaShody({ s, o, vybrany, onVyber }: {
               ))}
             </div>
             <div class="mrizka2">
+              {!rozdeleni && (
+                <label class="pole">
+                  Rozhodující parametr
+                  <select value={parametr} onChange={(e) => setParametr((e.target as HTMLSelectElement).value as Pole | '')}>
+                    <option value="">Vyberte</option>
+                    {POLE.map((p) => (
+                      <option key={p} value={p}>
+                        {KRATKY_NAZEV_POLE[p]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
               <label class="pole">
-                Rozhodující parametr
-                <select value={parametr} onChange={(e) => setParametr((e.target as HTMLSelectElement).value as Pole | '')}>
-                  <option value="">Vyberte</option>
-                  {POLE.map((p) => (
-                    <option key={p} value={p}>
-                      {KRATKY_NAZEV_POLE[p]}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label class="pole">
-                Poznámka
+                Poznámka{rozdeleni ? ' (nepovinná)' : ''}
                 <input type="text" value={poznamka} onInput={(e) => setPoznamka((e.target as HTMLInputElement).value)} />
               </label>
             </div>
             <div class="radek">
               <button
-                class="tl hlavni"
-                disabled={ro || poradi.length < o.jednotky.length - 1 || (!parametr && !poznamka.trim())}
-                onClick={uloz}
+                class="tl tmave"
+                disabled={ro || poradi.length < o.jednotky.length - 1 || (!rozdeleni && !parametr && !poznamka.trim())}
+                onClick={ulozPoradi}
                 data-testid="ulozit-rozhodnuti"
               >
                 Uložit rozhodnutí
               </button>
+              {rozdeleni && (
+                <button
+                  class="tl"
+                  disabled={ro}
+                  data-testid="losovat-shodu"
+                  onClick={async () => {
+                    const ok = await potvrd({ nadpis: 'Losovat pořadí?', text: `Aplikace náhodně seřadí: ${o.jednotky.map(jm).join(', ')}. Výsledek platí hned a zapíše se do historie.`, ano: 'Losovat' });
+                    if (ok !== null) await akce((x, c) => P.rozlosujShodu(x, c, o), { hotovo: 'Vylosováno, pořadí je v historii.' });
+                  }}
+                >
+                  Losovat
+                </button>
+              )}
               <button
                 class="tl"
                 disabled={ro || o.jednotky.length > 6}
@@ -169,7 +279,7 @@ export function KartaShody({ s, o, vybrany, onVyber }: {
               <span class="delka">1 MINUTA</span>
             </div>
             {[rozstrel, ...opakovani].map((r) => (
-              <KartaRozjizdky key={r.id} s={s} r={r} vybrany={vybrany} onVyber={onVyber} blokovatVyvolani={false} />
+              <KartaRozjizdky key={r.id} s={s} r={r} otevrena onPrepnout={null} blokovatVyvolani={false} />
             ))}
             <button
               class="tl hlavni"
@@ -188,7 +298,7 @@ export function KartaShody({ s, o, vybrany, onVyber }: {
                 onClick={async () => {
                   const ok = await potvrd({
                     nadpis: 'Zrušit rozstřel ze shody?',
-                    text: 'Například když ho týmy odmítnou nebo není čas. Rozstřel se zruší, případně zapsané výsledky rozstřelu se uloží jen do historie. Shoda zůstane otevřená a rozhodnete ji pojistkou nebo rozhodnutím lektora.',
+                    text: 'Například když ho týmy odmítnou nebo není čas. Rozstřel se zruší, případně zapsané výsledky rozstřelu se uloží jen do historie. Shoda zůstane otevřená a rozhodnete ji sami.',
                     ano: 'Zrušit rozstřel',
                     nebezpeci: true,
                   });
@@ -201,47 +311,6 @@ export function KartaShody({ s, o, vybrany, onVyber }: {
           </>
         )}
       </div>
-    </div>
-  );
-}
-
-/** Pojistka při shodě: celkové % z kvalifikace, pak správná hloubka z kvalifikace. Jen návrh, potvrzuje lektor. */
-function PojistkaPanel({ s, o, ro, onNavrh }: { s: Soutez; o: OtevrenaShoda; ro: boolean; onNavrh: (ids: string[], text: string) => void }) {
-  const p = pojistkaShody(s, o.jednotky);
-  const jm = (id: string) => oznaceniId(s, id);
-  const hodnota = (v: number | null) => (v === null ? 'nezadáno' : `${v} %`);
-  const text = `Pojistka podle kvalifikace: ${p.radky
-    .slice()
-    .sort((a, b) => p.skupiny.flat().indexOf(a.jednotkaId) - p.skupiny.flat().indexOf(b.jednotkaId))
-    .map((r) => `${jm(r.jednotkaId)} ${hodnota(r.kval)}${r.hloubka !== null ? `, hloubka ${r.hloubka} %` : ''}`)
-    .join('; ')}`;
-  return (
-    <div class="karta" style="margin:8px 0" data-testid="pojistka">
-      <b>Pojistka, když se rozstřel nejede</b>
-      <p class="pozn" style="margin:4px 0">Pořadí pravidla: 1. celkové % z kvalifikace, 2. správná hloubka z kvalifikace. Chybějící hodnota se nepočítá jako nula.</p>
-      <table class="tab">
-        <thead>
-          <tr>
-            <th>Jednotka</th>
-            <th class="cislo">Kvalifikace celkem</th>
-            <th class="cislo">Kvalifikace hloubka</th>
-          </tr>
-        </thead>
-        <tbody>
-          {p.radky.map((r) => (
-            <tr key={r.jednotkaId}>
-              <td>{jm(r.jednotkaId)}</td>
-              <td class="cislo">{hodnota(r.kval)}</td>
-              <td class="cislo">{hodnota(r.hloubka)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <p class="pozn" style="margin:4px 0" data-testid="pojistka-popis">{p.popis}</p>
-      <button class="tl male tmave" disabled={ro || !p.rozhodla} onClick={() => onNavrh(p.skupiny.flat(), text)} data-testid="pojistka-navrh">
-        Seřadit podle pojistky
-      </button>
-      {p.rozhodla && <span class="pozn"> Pak zkontrolujte a uložte rozhodnutí.</span>}
     </div>
   );
 }

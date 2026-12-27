@@ -111,6 +111,9 @@ export interface Pokus {
   jednotkaId: string;
   figurina: number;
   hodnoty: Hodnoty;
+  // Místo zadané lektorem v CPR Game (1 = nejlepší v celé skupině). Rozhoduje o pořadí, procenta jsou pak jen doplněk.
+  // Starší zálohy ho nemají: tam pořadí určují procenta.
+  umisteni?: number | null;
   stav: StavPokusu;
   poznamka: string;
   zverejneno: number | null;

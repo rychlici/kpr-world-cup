@@ -457,11 +457,6 @@ table.tab th.cislo {
   background: var(--seda-2);
   color: var(--modra);
 }
-.fkarta.nepouzita {
-  cursor: default;
-  opacity: 0.45;
-  filter: grayscale(1);
-}
 .chybi-seznam {
   margin: 6px 0 0;
   padding-left: 20px;
@@ -469,138 +464,136 @@ table.tab th.cislo {
 .chybi-seznam li {
   margin: 3px 0;
 }
-.figuriny {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-  gap: 8px;
-  padding: 10px;
+/* Každá rozjížďka je samostatný blok. Otevřená má tmavou hlavičku s velkým názvem, ostatní jsou sbalené. */
+.rozjizdka-obal {
+  margin-bottom: 18px;
 }
-.fkarta {
-  border: 2px solid var(--fb);
-  border-radius: var(--radius);
-  overflow: hidden;
-  background: var(--bila);
-  cursor: pointer;
-  text-align: left;
-  padding: 0;
-  font: inherit;
+.rozjizdka.otevrena {
+  border: 4px solid var(--modra);
+  margin-bottom: 0;
+}
+.rozjizdka.sbalena {
+  background: var(--seda);
+  margin-bottom: 0;
+}
+.rozjizdka-obal .shoda {
+  margin: 8px 0 0;
+}
+.rozjizdka.otevrena > .rozjizdka-hlava {
+  background: var(--modra);
+  color: var(--bila);
+}
+.rozjizdka-titul {
+  flex: 1 1 220px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  background: none;
   color: inherit;
-  display: flex;
-  flex-direction: column;
+  text-align: left;
+  padding: 4px 0;
+  font: inherit;
 }
-.fkarta.vybrano {
-  outline: 3px solid var(--limetka);
-  outline-offset: 1px;
+button.rozjizdka-titul {
+  cursor: pointer;
 }
-.fkarta-hlava {
-  background: var(--fb);
-  color: var(--bila);
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 5px 8px;
-  font-family: var(--nadpis);
-  font-weight: 800;
+.rozjizdka-titul h3 {
+  flex: 1;
+  color: inherit;
+  font-size: 18px;
 }
-.fkarta-hlava .sanitka {
-  height: 22px;
-}
-.fkarta-hlava .cislo {
-  font-size: 24px;
-  line-height: 1;
-}
-.fkarta-hlava .barva {
-  font-size: 12px;
-  letter-spacing: 0.08em;
-  margin-left: auto;
-}
-.fkarta-telo {
-  padding: 6px 8px;
-  display: grid;
-  gap: 4px;
-}
-.fkarta-telo .tym {
-  font-family: var(--nadpis);
-  font-weight: 800;
-  font-size: 16px;
-  text-transform: uppercase;
-  line-height: 1.15;
-}
-.fkarta-telo .radek {
-  justify-content: space-between;
-}
-.fkarta-telo .skore {
-  font-family: var(--nadpis);
-  font-weight: 800;
-  font-size: 20px;
-}
-
-/* ---------- zápis ---------- */
-.zapis {
-  border: 3px solid var(--fb);
-  border-radius: var(--radius);
-  background: var(--bila);
-  margin-bottom: 12px;
-}
-.zapis-hlava {
-  background: var(--fb);
-  color: var(--bila);
-  padding: 10px 12px;
-  display: flex;
-  gap: 12px;
-  align-items: center;
-}
-.zapis-hlava .sanitka {
-  height: 40px;
-  flex: none;
-}
-.zapis-hlava .cislo {
-  font-family: var(--nadpis);
-  font-weight: 800;
-  font-size: 48px;
-  line-height: 1;
-  flex: none;
-}
-.zapis-hlava .cara {
-  width: 2px;
-  align-self: stretch;
-  background: rgba(255, 255, 255, 0.7);
-}
-.zapis-hlava .tym {
-  font-family: var(--nadpis);
-  font-weight: 800;
-  font-size: 26px;
-  text-transform: uppercase;
+.rozjizdka.otevrena .rozjizdka-titul h3 {
+  font-size: 28px;
   line-height: 1.05;
 }
-.zapis-hlava .kolo {
-  font-weight: 500;
+.rozjizdka-titul .sipka {
+  font-size: 20px;
+}
+.rozjizdka-souhrn {
+  padding: 8px 10px;
   font-size: 14px;
-  opacity: 0.95;
 }
-.zapis-telo {
-  padding: 12px;
+.rozjizdka-telo {
+  padding: 10px;
 }
-.zapis-pole {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
+.zapis-tab {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0 4px;
 }
-.zapis-pole label.hlavni {
-  grid-column: 1 / -1;
+.zapis-tab th {
+  text-align: left;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 0 6px;
 }
-.zapis-pole label.hlavni input {
-  font-size: 32px;
+.zapis-tab th.cislo,
+.zapis-tab td.cislo {
+  text-align: right;
+}
+.zapis-tab td {
+  padding: 3px 6px;
+  border-top: 1px solid var(--seda-2);
+}
+.zapis-tab tr[class*='f-'] > td:first-child {
+  border-left: 8px solid var(--fb);
+}
+.zapis-tab tr.nepouzita {
+  opacity: 0.45;
+  filter: grayscale(1);
+}
+.zapis-tym {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  line-height: 1.25;
+}
+.zapis-figurina {
+  display: inline-block;
+  min-width: 32px;
+  text-align: center;
+  background: var(--fb);
+  color: var(--bila);
   font-family: var(--nadpis);
   font-weight: 800;
-  min-height: 60px;
-}
-.zapis-pole input {
   font-size: 22px;
+  line-height: 32px;
+  border-radius: var(--radius);
+}
+.zapis-pole {
+  width: 76px;
+  min-height: 44px;
+  text-align: right;
+  font-family: var(--nadpis);
+  font-weight: 800;
+  font-size: 24px;
   font-variant-numeric: tabular-nums;
 }
-.zapis-pole input:disabled {
+.zapis-pole.misto {
+  width: 60px;
+  border-width: 3px;
+}
+.zapis-pole.male {
+  font-size: 16px;
+  min-height: 32px;
+}
+.zapis-pole:disabled {
   background: var(--seda-2);
+}
+.zapis-hodnota {
+  font-family: var(--nadpis);
+  font-weight: 800;
+  font-size: 22px;
+}
+.zapis-hodnota.chybi {
+  font-size: 14px;
+  background: var(--varovani-pozadi);
+  color: var(--varovani);
+  padding: 2px 6px;
+}
+.zapis-moznosti td {
+  border-top: 0;
 }
 
 /* ---------- shody ---------- */

@@ -3,7 +3,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { odehrajKolo, potvrdDialog, sekce, zalozSoutez, zapis } from './pomoc';
+import { odehrajKolo, potvrdDialog, sekce, zalozSoutez, zapis, zapisVse } from './pomoc';
 
 const CIL = process.env.SNIMKY_PODKLADY ?? '';
 test.skip(!CIL, 'Snímky do podkladů jen na vyžádání (SNIMKY_PODKLADY).');
@@ -52,11 +52,8 @@ test('snímky do provozních pravidel', async ({ page, context }) => {
   await vyrez(page, 'admin-rozjizdka', karty.nth(0));
   for (let i = 0; i < 4; i++) {
     if (i > 0) await karty.nth(i).getByTestId('vyvolat').click();
-    for (let f = 1; f <= 6; f++) {
-      const stav = await karty.nth(i).getByTestId(`figurina-${f}`).locator('.stav').getAttribute('class');
-      if (stav?.includes('zverejneno')) continue;
-      await zapis(page, karty.nth(i), f, f === 1 && i < 2 ? 95 : 90 - i * 6 - f);
-    }
+    const figuriny = i === 0 ? [3, 4, 5, 6] : [1, 2, 3, 4, 5, 6];
+    await zapisVse(page, karty.nth(i), figuriny.map((f) => [f, f === 1 && i < 2 ? 95 : 90 - i * 6 - f]));
   }
   await page.getByTestId('uzavrit-kolo').click();
   await potvrdDialog(page);
@@ -84,8 +81,7 @@ test('snímky do provozních pravidel', async ({ page, context }) => {
   await shoda.getByTestId('zalozit-rozstrel').click();
   await potvrdDialog(page);
   const rozstrel = shoda.locator('.rozjizdka');
-  await zapis(page, rozstrel, 1, 84);
-  await zapis(page, rozstrel, 2, 79);
+  await zapisVse(page, rozstrel, [[1, 84], [2, 79]]);
   await shoda.getByTestId('potvrdit-rozstrel').click();
   await expect(obr.getByTestId('o-vysledek-rozstrelu')).toBeVisible();
   await obrazovka(obr, 'obr-rozstrel');

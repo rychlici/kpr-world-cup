@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import * as P from '../../src/core/prikazy';
 import {
-  aktivniKola, chybejiciVysledky, coBlokujeUzavreni, konecnePoradi, otevreneShody, pojistkaShody, poradiKola, primoPostupujici, slozeniKola, tabulkaLigy,
+  aktivniKola, chybejiciVysledky, coBlokujeUzavreni, konecnePoradi, otevreneShody, napovedaRozdeleni, poradiKola, primoPostupujici, slozeniKola, tabulkaLigy,
 } from '../../src/core/poradi';
 import type { Hodnoty, Kolo, Pokus } from '../../src/core/types';
 import { dorovnejTymy, rozdelDoTymu } from '../../src/core/ucastnici';
@@ -183,7 +183,7 @@ describe('Shoda: zrušení rozstřelu a pojistka podle kvalifikace', () => {
     priprav(sim, 'kval');
     const [a, b, c] = [1, 2, 3].map((n) => idCisla(sim.s, n));
     // Bez kvalifikace pojistka nerozhodne.
-    expect(pojistkaShody(sim.s, [a, b]).rozhodla).toBe(false);
+    expect(napovedaRozdeleni(sim.s, [a, b]).rozhodla).toBe(false);
     const k = kolo(sim, 'kval');
     const zapis = (n: number, h: Hodnoty) => spust(sim, (s, x) => P.ulozAZverejni(s, x, pokusTymu(sim, kolo(sim, 'kval'), n).id, h));
     zapis(1, hodnoty(96, { hloubka: 90 }));
@@ -191,11 +191,11 @@ describe('Shoda: zrušení rozstřelu a pojistka podle kvalifikace', () => {
     zapis(3, hodnoty(96));
     void k;
     // Stejné celkové %, hloubka rozhodne.
-    const p = pojistkaShody(sim.s, [a, b]);
+    const p = napovedaRozdeleni(sim.s, [a, b]);
     expect(p.rozhodla).toBe(true);
     expect(p.skupiny).toEqual([[b], [a]]);
     // Tým 3 hloubku nemá: mezi týmy se stejným % pojistka nerozhodne.
-    expect(pojistkaShody(sim.s, [a, c]).rozhodla).toBe(false);
+    expect(napovedaRozdeleni(sim.s, [a, c]).rozhodla).toBe(false);
   });
 
   it('rozstřel, který týmy odmítnou: zrušit a rozhodnout pojistkou', () => {
@@ -217,7 +217,7 @@ describe('Shoda: zrušení rozstřelu a pojistka podle kvalifikace', () => {
     expect(sim.historie.some((h) => h.akce.startsWith('ROZSTŘEL ZE SHODY zrušen'))).toBe(true);
     // Shoda je dál otevřená a pojistka ji rozhodne podle hloubky z kvalifikace.
     const o2 = otevreneShody(sim.s)[0];
-    const pj = pojistkaShody(sim.s, o2.jednotky);
+    const pj = napovedaRozdeleni(sim.s, o2.jednotky);
     expect(pj.rozhodla).toBe(true);
     expect(cislo(sim.s, pj.skupiny[0][0])).toBe(4);
     spust(sim, (s, c) => P.rozhodniShodu(s, c, o2, pj.skupiny.flat(), null, 'Pojistka podle kvalifikace'));
@@ -291,9 +291,9 @@ describe('Ramirent: 24 týmů s krizovými zásahy pořadatele až do konce', ()
     }
     const shoda = otevreneShody(sim.s).find((o) => o.koloId === rs.id)!;
     expect(shoda).toBeTruthy();
-    const pj = pojistkaShody(sim.s, shoda.jednotky);
+    const pj = napovedaRozdeleni(sim.s, shoda.jednotky);
     expect(pj.rozhodla).toBe(true);
-    spust(sim, (s, c) => P.rozhodniShodu(s, c, shoda, pj.skupiny.flat(), null, pj.popis));
+    spust(sim, (s, c) => P.rozhodniShodu(s, c, shoda, pj.skupiny.flat(), null, pj.duvody.join("; ")));
     rozhodniShody(sim, (x) => x);
     spust(sim, (s, c) => P.uzavriKolo(s, c, kolo(sim, 'rozstrel').id));
 

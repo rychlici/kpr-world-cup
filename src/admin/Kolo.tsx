@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { NAZEV_REZIMU } from '../core/konstanty';
 import {
   aktivniKola, chybejiciVysledky, coBlokujeUzavreni, nazevSkupiny, otevreneShody, poradiKola, rozjizdkyKola, slozeniKola, tabulkaLigy, type OtevrenaShoda,
 } from '../core/poradi';
 import * as P from '../core/prikazy';
-import type { Kolo, Soutez } from '../core/types';
+import { stavRozjizdky } from '../core/casovac';
+import type { Kolo, Rozjizdka, Soutez } from '../core/types';
 import { figurina } from '../core/konstanty';
 import { aktualniKolo, dalsiKolo, posledniUzavreneKolo } from '../core/zobrazeni';
 import { obchod } from '../data/obchod';
@@ -14,7 +15,6 @@ import type { Sekce } from './App';
 import { KartaRozjizdky } from './Rozjizdka';
 import { KartaShody, VysledekRozstreluKarta } from './Shody';
 import { useObchod } from './useObchod';
-import { Zapis } from './Zapis';
 import { oznaceniId } from '../core/jmena';
 
 const jm = (s: Soutez, id: string) => oznaceniId(s, id);
@@ -30,6 +30,17 @@ export function PokynQcpr({ kolo }: { kolo: Kolo }) {
   );
 }
 
+/** Která rozjížďka čeká na výsledky: nejdřív ta, která byla vyvolaná jako první, pak první bez výsledků. */
+function rozjizdkaNaRade(s: Soutez, rozj: Rozjizdka[]): string | null {
+  const ceka = rozj.filter((r) => s.pokusy.some((p) => p.rozjizdkaId === r.id && (p.stav === 'nezadano' || p.stav === 'zadano')));
+  const vyvolane = ceka.filter((r) => r.vyvolano !== null && stavRozjizdky(s, r) !== 'DOKONCENO').sort((a, b) => a.vyvolano! - b.vyvolano!);
+  return (vyvolane[0] ?? [...ceka].sort((a, b) => a.cislo - b.cislo)[0])?.id ?? null;
+}
+
+/** Shoda mezi týmy jedné rozjížďky patří hned pod ni. Shody napříč rozjížďkami jsou pod všemi. */
+const shodaVRozjizdce = (x: OtevrenaShoda, r: Rozjizdka) =>
+  x.kontext !== 'nasazeni' && x.kontext !== 'semifinale' && x.jednotky.every((id) => r.obsazeni.some((o) => o.jednotkaId === id));
+
 function shodyKola(s: Soutez, kolo: Kolo): OtevrenaShoda[] {
   const vsechny = otevreneShody(s);
   return vsechny.filter((o) => o.koloId === kolo.id || (o.kontext === 'liga' && kolo.druh === 'finale'));
@@ -41,7 +52,8 @@ export function KoloSekce({ onSekce }: { onSekce: (s: Sekce) => void }) {
   const kola = aktivniKola(s);
   const vychozi = aktualniKolo(s) ?? dalsiKolo(s) ?? posledniUzavreneKolo(s);
   const [koloId, setKoloId] = useState<string | null>(null);
-  const [pokusId, setPokusId] = useState<string | null>(null);
+  // Ručně otevřená (nebo sbalená) rozjížďka. undefined = otevřená je ta, která je na řadě.
+  const [rucne, setRucne] = useState<string | null | undefined>(undefined);
   const kolo = kola.find((k) => k.id === koloId) ?? vychozi;
 
   useEffect(() => {
@@ -49,47 +61,31 @@ export function KoloSekce({ onSekce }: { onSekce: (s: Sekce) => void }) {
     if (koloId && kola.find((k) => k.id === koloId)?.stav === 'uzavreno' && vychozi && vychozi.id !== koloId && vychozi.stav !== 'uzavreno') setKoloId(null);
   }, [s.rev]);
 
+  const naRadeId = kolo ? rozjizdkaNaRade(s, rozjizdkyKola(s, kolo.id)) : null;
   useEffect(() => {
-    // Zápis z jiného kola nenechávej otevřený.
-    setPokusId(null);
-  }, [kolo?.id]);
+    // Jiné kolo nebo další rozjížďka na řadě: otevři ji a ruční volbu zapomeň.
+    setRucne(undefined);
+  }, [kolo?.id, naRadeId]);
+  const otevrenaId = rucne === undefined ? naRadeId : rucne;
+  useEffect(() => {
+    // Otevřená rozjížďka musí být vidět bez rolování i s názvem, který by jinak zakryl horní pruh.
+    // Shoda z právě zveřejněné rozjížďky má přednost, ať ji lektor nepřejede.
+    const shoda = rucne === undefined ? document.querySelector('.rozjizdka-obal .shoda') : null;
+    const karta = (shoda ?? (otevrenaId ? document.querySelector(`[data-rozjizdka="${otevrenaId}"]`) : null))?.getBoundingClientRect();
+    const pruh = document.querySelector('.pruh')?.getBoundingClientRect().height ?? 0;
+    if (karta && (karta.top < pruh || karta.bottom > window.innerHeight)) window.scrollBy(0, karta.top - pruh - 6);
+  }, [otevrenaId]);
 
-  const pokus = pokusId ? s.pokusy.find((p) => p.id === pokusId) ?? null : null;
-  const rozjPokusu = pokus ? s.rozjizdky.find((r) => r.id === pokus.rozjizdkaId)! : null;
-  const koloPokusu = rozjPokusu ? s.kola.find((k) => k.id === rozjPokusu.koloId)! : null;
-
-  const dalsi = useCallback(
-    (smer: number) => {
-      if (!pokus) return;
-      const vRozj = s.pokusy.filter((p) => p.rozjizdkaId === pokus.rozjizdkaId).sort((a, b) => a.figurina - b.figurina);
-      if (smer > 100) {
-        const cil = vRozj.find((p) => p.figurina === smer - 100);
-        if (cil) setPokusId(cil.id);
-        return;
-      }
-      const i = vRozj.findIndex((p) => p.id === pokus.id);
-      const n = vRozj[(i + smer + vRozj.length) % vRozj.length];
-      if (n) setPokusId(n.id);
-    },
-    [pokus, s.rev],
-  );
-
-  /** Po zveřejnění otevři další tým téže rozjížďky, který ještě nemá výsledek. */
-  const poZverejneni = (id: string) => {
-    const sx = obchod.soutez;
-    const p0 = sx?.pokusy.find((p) => p.id === id);
-    if (!sx || !p0) {
-      setPokusId(null);
-      return;
-    }
-    const otevreny = (p: { stav: string }) => p.stav === 'nezadano' || p.stav === 'zadano';
-    const vRozj = sx.pokusy.filter((p) => p.rozjizdkaId === p0.rozjizdkaId).sort((a, b) => a.figurina - b.figurina);
-    const dalsiPokus = vRozj.find((p) => p.figurina > p0.figurina && otevreny(p)) ?? vRozj.find(otevreny);
-    if (dalsiPokus) setPokusId(dalsiPokus.id);
-    else {
-      setPokusId(null);
-      oznam('Všechny výsledky rozjížďky jsou na obrazovce.', 'ok');
-    }
+  /** Otevře rozjížďku a skočí do řádku chybějícího výsledku. */
+  const otevriPokus = (pokusId: string | null) => {
+    const p = s.pokusy.find((x) => x.id === pokusId);
+    if (!p) return;
+    setRucne(p.rozjizdkaId);
+    setTimeout(() => {
+      const radek = document.querySelector(`[data-pokus="${p.id}"]`);
+      radek?.scrollIntoView({ block: 'center' });
+      radek?.querySelector<HTMLInputElement>('input:not(:disabled)')?.focus();
+    }, 50);
   };
 
   if (!s.plan?.potvrzeno) {
@@ -126,7 +122,6 @@ export function KoloSekce({ onSekce }: { onSekce: (s: Sekce) => void }) {
             class={`tl male ${k.id === kolo.id ? 'tmave' : ''}`}
             onClick={() => {
               setKoloId(k.id);
-              setPokusId(null);
             }}
           >
             {k.nazev}
@@ -148,11 +143,7 @@ export function KoloSekce({ onSekce }: { onSekce: (s: Sekce) => void }) {
 
       <VysledekRozstreluKarta s={s} />
 
-      {pokus && rozjPokusu && koloPokusu && (
-        <Zapis key={pokus.id} s={s} pokus={pokus} rozjizdka={rozjPokusu} kolo={koloPokusu} onDalsi={dalsi} onZverejneno={poZverejneni} />
-      )}
-
-      {kolo.stav === 'planovano' && <PripravaKola s={s} kolo={kolo} vybrany={pokusId} onVyber={setPokusId} />}
+      {kolo.stav === 'planovano' && <PripravaKola s={s} kolo={kolo} />}
 
       {kolo.stav !== 'planovano' && blokovatVyvolani && (
         <div class="karta" style="border:3px solid var(--limetka)">
@@ -168,12 +159,17 @@ export function KoloSekce({ onSekce }: { onSekce: (s: Sekce) => void }) {
 
       {kolo.druh === 'semi' && kolo.stav === 'pripraveno' && <ResetLosu s={s} kolo={kolo} />}
 
-      {shody.map((x) => (
-        <KartaShody key={x.klic + x.jednotky.join()} s={s} o={x} vybrany={pokusId} onVyber={setPokusId} />
+      {rozj.map((r) => (
+        <div key={r.id} class="rozjizdka-obal">
+          <KartaRozjizdky s={s} r={r} otevrena={otevrenaId === r.id} onPrepnout={() => setRucne(otevrenaId === r.id ? null : r.id)} blokovatVyvolani={blokovatVyvolani} />
+          {shody.filter((x) => shodaVRozjizdce(x, r)).map((x) => (
+            <KartaShody key={x.klic + x.jednotky.join()} s={s} o={x} />
+          ))}
+        </div>
       ))}
 
-      {rozj.map((r) => (
-        <KartaRozjizdky key={r.id} s={s} r={r} vybrany={pokusId} onVyber={setPokusId} blokovatVyvolani={blokovatVyvolani} />
+      {shody.filter((x) => !rozj.some((r) => shodaVRozjizdce(x, r))).map((x) => (
+        <KartaShody key={x.kontext + x.klic + x.jednotky.join()} s={s} o={x} />
       ))}
 
       {neshodyInfo.length > 0 && (
@@ -200,7 +196,7 @@ export function KoloSekce({ onSekce }: { onSekce: (s: Sekce) => void }) {
                       <b>{jm(s, c.jednotkaId)}</b>
                       {c.pokusId ? `: figurína ${c.figurina} ${figurina(c.figurina!)?.nazev ?? ''}, ${c.rozjizdka}, ${c.stav === 'zadano' ? 'zadáno, nezveřejněno' : 'nezadáno'} ` : ': nemá otevřený pokus '}
                       {c.pokusId && (
-                        <button class="tl male tmave" onClick={() => setPokusId(c.pokusId)} data-testid="otevrit-chybejici">
+                        <button class="tl male tmave" onClick={() => otevriPokus(c.pokusId)} data-testid="otevrit-chybejici">
                           Otevřít zápis
                         </button>
                       )}
@@ -209,7 +205,7 @@ export function KoloSekce({ onSekce }: { onSekce: (s: Sekce) => void }) {
                   {nezverejnene.filter((p) => !chybi.some((c) => c.pokusId === p.id)).map((p) => (
                     <li key={p.id}>
                       <b>{jm(s, p.jednotkaId)}</b>: figurína {p.figurina}, {s.rozjizdky.find((r) => r.id === p.rozjizdkaId)?.nazev}, zadáno, nezveřejněno{' '}
-                      <button class="tl male tmave" onClick={() => setPokusId(p.id)}>
+                      <button class="tl male tmave" onClick={() => otevriPokus(p.id)}>
                         Otevřít zápis
                       </button>
                     </li>
@@ -287,7 +283,6 @@ export function KoloSekce({ onSekce }: { onSekce: (s: Sekce) => void }) {
           Kolo {kolo.nazev} je uzavřené.
           <button class="tl male tmave" onClick={() => {
             setKoloId(dalsiKolo(s)!.id);
-            setPokusId(null);
           }}>
             Na další kolo: {dalsiKolo(s)!.nazev}
           </button>
@@ -305,7 +300,7 @@ export function KoloSekce({ onSekce }: { onSekce: (s: Sekce) => void }) {
   );
 }
 
-function PripravaKola({ s, kolo, vybrany, onVyber }: { s: Soutez; kolo: Kolo; vybrany: string | null; onVyber: (pokusId: string) => void }) {
+function PripravaKola({ s, kolo }: { s: Soutez; kolo: Kolo }) {
   const sl = slozeniKola(s, kolo);
   const ro = obchod.jenCteni;
   const nasazeni = kolo.druh === 'rozstrel' ? otevreneShody(s).filter((x) => x.kontext === 'nasazeni') : [];
@@ -315,12 +310,12 @@ function PripravaKola({ s, kolo, vybrany, onVyber }: { s: Soutez; kolo: Kolo; vy
         <h2>Nasazení do rozstřelů</h2>
         <p class="pozn">Přímo postupující se do rozstřelů nasadí nejdřív podle místa v rozjížďce, pak podle procent z kvalifikace, a rozdělí hadem. Stejné místo i procento mění rozdělení, rozhodněte proto pořadí.</p>
         {nasazeni.map((x) => (
-          <KartaShody key={x.klic + x.jednotky.join()} s={s} o={x} vybrany={vybrany} onVyber={onVyber} />
+          <KartaShody key={x.klic + x.jednotky.join()} s={s} o={x} />
         ))}
       </div>
     );
   if (sl.chyba) return <div class="zprava info">{sl.chyba}</div>;
-  if (sl.potrebujeLos) return <Losovani s={s} kolo={kolo} kandidati={sl.kandidatiLosu} vybrany={vybrany} onVyber={onVyber} />;
+  if (sl.potrebujeLos) return <Losovani s={s} kolo={kolo} kandidati={sl.kandidatiLosu} />;
   const liga = s.plan?.format === 'liga';
   return (
     <div class="karta">
@@ -348,7 +343,7 @@ function LigaTabulkaMala({ s }: { s: Soutez }) {
   );
 }
 
-function Losovani({ s, kolo, kandidati, vybrany, onVyber }: { s: Soutez; kolo: Kolo; kandidati: string[]; vybrany: string | null; onVyber: (pokusId: string) => void }) {
+function Losovani({ s, kolo, kandidati }: { s: Soutez; kolo: Kolo; kandidati: string[] }) {
   const los = s.losy.find((l) => l.koloId === kolo.id);
   const had = s.nastaveni.semifinaleZpusob === 'had';
   const ro = obchod.jenCteni;
@@ -362,7 +357,7 @@ function Losovani({ s, kolo, kandidati, vybrany, onVyber }: { s: Soutez; kolo: K
       </p>
       <p class="pozn">{had ? (s.plan?.format === 'k24' ? 'Rozdělení hadem podle pořadí v kvalifikaci.' : 'Rozdělení hadem podle pořadí v rozstřelech.') : 'Náhodný los do dvou skupin po 6, nezávislý na skóre. Po potvrzení se uzamkne.'}</p>
       {shody.map((x) => (
-        <KartaShody key={x.klic} s={s} o={x} vybrany={vybrany} onVyber={onVyber} />
+        <KartaShody key={x.klic} s={s} o={x} />
       ))}
       {los && (
         <div class="mrizka2" data-testid="los">
