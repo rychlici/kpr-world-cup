@@ -1,6 +1,7 @@
 // Formát zálohy JSON a export CSV pro Excel.
 import { figurina, NAZEV_POLE } from './konstanty';
 import { konecnePoradi } from './poradi';
+import { cisloPrumeru, prumerTymu } from './prumer';
 import type { Soutez, ZaznamHistorie } from './types';
 import { POLE } from './types';
 
@@ -106,10 +107,11 @@ export function csvPokusy(s: Soutez): string {
 
 export function csvPoradi(s: Soutez): string {
   const liga = s.plan?.format === 'liga';
-  const radky: unknown[][] = [['Místo', 'Číslo týmu', 'Tým', 'Členů', liga ? 'Body' : 'Fáze', liga ? '' : 'Skóre v té fázi (%)']];
+  const radky: unknown[][] = [['Místo', 'Číslo týmu', 'Tým', 'Členů', liga ? 'Body' : 'Fáze', liga ? '' : 'Skóre v té fázi (%)', 'Průměr všech pokusů (%), nerozhoduje o pořadí', 'Pokusů v průměru']];
   for (const r of konecnePoradi(s)) {
     const j = s.jednotky.find((x) => x.id === r.jednotkaId);
-    radky.push([r.misto, j?.cislo, j?.nazev, j?.clenu, liga ? r.body : r.faze, liga ? '' : r.skore]);
+    const pr = prumerTymu(s, r.jednotkaId);
+    radky.push([r.misto, j?.cislo, j?.nazev, j?.clenu, liga ? r.body : r.faze, liga ? '' : r.skore, pr ? cisloPrumeru(pr) : '', pr?.pokusu ?? 0]);
   }
   return csv(radky);
 }

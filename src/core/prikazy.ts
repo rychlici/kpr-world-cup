@@ -1229,6 +1229,28 @@ export function zmenDelkuKola(s: Soutez, ctx: Ctx, koloId: string, delka: number
   });
 }
 
+/** Délky, které jdou nastavit opravné rozjížďce: stejná jako u kola, nebo kratší. */
+export function delkyOpravne(s: Soutez, r: Rozjizdka): number[] {
+  const kolo = najdi(s.kola, r.koloId, 'Kolo');
+  const mozne = rucneDelky(kolo.rezimQcpr === 'trenink' ? s.nastaveni.delkyTrenink : s.nastaveni.delkyHra);
+  return [...new Set([kolo.delka, ...mozne.filter((d) => d < kolo.delka)])];
+}
+
+/** Opravná rozjížďka má délku kola. Lektor ji může před vyvoláním zkrátit. */
+export function zmenDelkuOpravne(s: Soutez, ctx: Ctx, rozjizdkaId: string, delka: number): Vysledek {
+  const r = najdi(s.rozjizdky, rozjizdkaId, 'Rozjížďka');
+  if (r.delka === delka) return beze(s);
+  if (r.typ !== 'opravna') throw new ChybaPrikazu('Délku jde změnit jen u opravné rozjížďky.');
+  if (najdi(s.kola, r.koloId, 'Kolo').stav === 'uzavreno') throw new ChybaPrikazu('Kolo je uzavřené.');
+  if (stavRozjizdky(s, r) !== 'PRIPRAVENO') throw new ChybaPrikazu('Rozjížďka už běží, délku nejde změnit.');
+  const mozne = delkyOpravne(s, r);
+  if (!mozne.includes(delka)) throw new ChybaPrikazu(`Povolené délky: ${[...mozne].reverse().join(', ')} min.`);
+  return zmen(s, ctx, (k, h) => {
+    najdi(k.rozjizdky, rozjizdkaId, 'Rozjížďka').delka = delka;
+    h.push({ akce: 'Změna délky opravné rozjížďky', objekt: r.nazev, puvodni: r.delka, nova: delka });
+  });
+}
+
 export function vypustKolo(s: Soutez, ctx: Ctx, koloId: string): Vysledek {
   const kolo = najdi(s.kola, koloId, 'Kolo');
   if (kolo.vypusteno) return beze(s);

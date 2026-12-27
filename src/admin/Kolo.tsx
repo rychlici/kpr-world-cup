@@ -19,12 +19,12 @@ import { oznaceniId } from '../core/jmena';
 
 const jm = (s: Soutez, id: string) => oznaceniId(s, id);
 
-export function PokynQcpr({ kolo }: { kolo: Kolo }) {
+export function PokynQcpr({ kolo, delka }: { kolo: Kolo; delka: number }) {
   return (
     <div class="qcpr" data-testid="qcpr-pokyn">
       <span>V QCPR NASTAVTE:</span>
       <span class="co">{NAZEV_REZIMU[kolo.rezimQcpr]}</span>
-      <span class="delka">{kolo.delka} MIN</span>
+      <span class="delka">{delka} MIN</span>
       <span>{kolo.rezimQcpr === 'trenink' ? 'Start a čas měří jen QCPR. Každý tým začne v QCPR, až je připravený, aplikace nic nespouští.' : 'Start a čas měří jen QCPR. Společný start 3, 2, 1 spusťte v QCPR, aplikace nic nespouští.'}</span>
     </div>
   );
@@ -142,7 +142,7 @@ export function KoloSekce({ onSekce }: { onSekce: (s: Sekce) => void }) {
         </div>
       )}
 
-      <PokynQcpr kolo={kolo} />
+      <PokynQcpr kolo={kolo} delka={rozj.find((r) => r.id === otevrenaId && r.typ === 'opravna')?.delka ?? kolo.delka} />
 
       <VysledekRozstreluKarta s={s} />
 

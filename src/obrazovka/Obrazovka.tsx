@@ -1143,7 +1143,7 @@ function Cekame({ s, z, ted }: { s: Soutez; z: Zobrazeni; ted: number }) {
       <div class={`o-rozpis pocet-${Math.min(heats.length, 8)}`}>
         {heats.map((r) => (
           <section key={r.id} class="o-rozpis-karta">
-            <h2>{r.nazev}</h2>
+            <h2>{r.nazev}{r.delka !== kolo!.delka ? `, ${r.delka} MIN` : ''}</h2>
             <ul>
               {[...r.obsazeni]
                 .sort((a, b) => a.figurina - b.figurina)

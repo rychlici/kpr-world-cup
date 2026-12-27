@@ -293,6 +293,26 @@ export function KartaRozjizdky({ s, r, otevrena, onPrepnout, blokovatVyvolani }:
             {hra ? 'CPR Game' : 'Trénink'} · {r.delka} min · start a čas jen v QCPR.{' '}
             {hra ? 'Zapište pořadí z CPR Game, to rozhoduje. Procenta jsou nepovinná.' : 'Pořadí se určí podle procent.'}
           </p>
+          {r.typ === 'opravna' && stav === 'PRIPRAVENO' && (
+            <label class="radek" style="margin:0 0 8px">
+              Délka opravné rozjížďky
+              <select
+                value={r.delka}
+                disabled={ro}
+                data-testid="delka-opravne"
+                onChange={(e) => {
+                  const d = Number((e.target as HTMLSelectElement).value);
+                  void akce((x, c) => P.zmenDelkuOpravne(x, c, r.id, d), { hotovo: `${r.nazev}: ${d} min. Stejnou délku nastavte v QCPR.` });
+                }}
+              >
+                {P.delkyOpravne(s, r).map((d, i) => (
+                  <option key={d} value={d}>
+                    {d} min{i === 0 ? ' (jako kolo)' : ''}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           {pokynFig && (
             <div class="zprava info" data-testid="pokyn-figuriny">
               {pokynFig}

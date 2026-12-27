@@ -2,11 +2,12 @@ import { DELKY_QCPR, KRATKY_NAZEV_POLE, NAZEV_FORMATU, NAZEV_REZIMU } from '../c
 import { celkemSRezervou, kolikKolNavic, naplanuj, rucneDelky, vychoziVolby } from '../core/planovac';
 import { stavRozjizdky } from '../core/casovac';
 import { aktivniKola, rozjizdkyKola } from '../core/poradi';
+import { odhadMasaze, popisMasaze, popisPrumeruMasaze } from '../core/masaz';
 import * as P from '../core/prikazy';
 import { REZERVA_PRODLOUZENI, spocitejSkluz } from '../core/skluz';
 import { obchod } from '../data/obchod';
 import { rozdelVelikosti } from '../core/tymy';
-import type { Nastaveni, Pole, RezimQcpr, Soutez, VolbyPlanu } from '../core/types';
+import type { DruhKola, Format, Nastaveni, Pole, RezimQcpr, Soutez, VolbyPlanu } from '../core/types';
 import { POLE } from '../core/types';
 import { pricistMinuty, potvrd, useTed } from '../ui/spolecne';
 import { akce } from './akce';
@@ -166,6 +167,7 @@ function NavrhPlanu({ s, onSekce }: { s: Soutez; onSekce: (x: Sekce) => void }) 
           <div class="karta">
             <h2>Harmonogram</h2>
             <Harmonogram s={s} kola={p.kola.map((k) => ({ ...k, id: k.druh + k.nazev }))} prechod={s.nastaveni.prechod} jadro={p.jadro} celkem={p.celkem} />
+            <OdhadMasaze format={p.format} kola={p.kola} velikosti={p.velikosti} />
             <div class="mrizka2" style="margin-top:10px">
               <label class="pole">
                 Délka pokusu v kvalifikaci (Trénink)
@@ -401,6 +403,18 @@ function Harmonogram({ s, kola, prechod, jadro, celkem, akceKola }: {
   );
 }
 
+function OdhadMasaze({ format, kola, velikosti }: { format: Format; kola: { druh: DruhKola; delka: number }[]; velikosti: number[] }) {
+  const o = odhadMasaze(format, kola, velikosti);
+  if (!o) return null;
+  return (
+    <p data-testid="odhad-masaze" style="margin:10px 0 0">
+      <b>Masáž na člověka: asi {popisPrumeruMasaze(o)}.</b>{' '}
+      {o.velikosti.map((v) => `${v.clenu === 1 ? 'Jednotlivec' : `Tým po ${v.clenu}`}: ${popisMasaze(v)}`).join(', ')}.{' '}
+      <span class="pozn">Odhad při rovnoměrném střídání, podle toho, jak daleko tým dojde.</span>
+    </p>
+  );
+}
+
 function PotvrzenyPlan({ s, onSekce }: { s: Soutez; onSekce: (x: Sekce) => void }) {
   const ted = useTed(5000);
   const kola = aktivniKola(s);
@@ -572,6 +586,7 @@ function PotvrzenyPlan({ s, onSekce }: { s: Soutez; onSekce: (x: Sekce) => void 
           <span class="stitek svetly">{NAZEV_FORMATU[s.plan!.format]}</span>
         </div>
         <Harmonogram s={s} kola={radky} prechod={s.nastaveni.prechod} jadro={jadro} celkem={celkem} akceKola={akceKola} />
+        <OdhadMasaze format={s.plan!.format} kola={kola} velikosti={s.jednotky.map((j) => j.clenu)} />
         {vypustena.length > 0 && <p class="pozn">Vypuštěno: {vypustena.map((k) => k.nazev).join(', ')}</p>}
       </div>
     </>

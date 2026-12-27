@@ -7,6 +7,7 @@ import logoBile from '../assets/logo-bile.png';
 import logoModre from '../assets/logo-modre.png';
 import { KRATKY_NAZEV_POLE, NAZEV_FORMATU, NAZEV_REZIMU } from '../core/konstanty';
 import { aktivniKola, konecnePoradi, poradiKola, rozjizdkyKola, tabulkaLigy } from '../core/poradi';
+import { popisPrumeru, POZNAMKA_PRUMERU, prumerTymu } from '../core/prumer';
 import type { Kolo, Soutez } from '../core/types';
 import { POLE } from '../core/types';
 import * as db from '../data/db';
@@ -64,6 +65,7 @@ function Listina({ s }: { s: Soutez }) {
             <th>{s.rezim === 'tymy' ? 'Tým' : 'Soutěžící'}</th>
             {liga ? <th class="c">Body</th> : <th>Fáze</th>}
             {!liga && <th class="c">Skóre</th>}
+            <th class="c">Průměr všech pokusů</th>
           </tr>
         </thead>
         <tbody>
@@ -73,6 +75,7 @@ function Listina({ s }: { s: Soutez }) {
                   <td class="c">{r.misto}.</td>
                   <td>{jm(s, r.jednotkaId)}</td>
                   <td class="c">{r.body}</td>
+                  <td class="c">{popisPrumeru(prumerTymu(s, r.jednotkaId))}</td>
                 </tr>
               ))
             : kon.map((r) => (
@@ -81,10 +84,13 @@ function Listina({ s }: { s: Soutez }) {
                   <td>{jm(s, r.jednotkaId)}</td>
                   <td>{r.faze}</td>
                   <td class="c">{r.skore === null ? '' : `${r.skore} %`}</td>
+                  <td class="c">{popisPrumeru(prumerTymu(s, r.jednotkaId))}</td>
                 </tr>
               ))}
         </tbody>
       </table>
+
+      <p class="l-pozn">{POZNAMKA_PRUMERU}</p>
 
       {kola.map((k) => {
         const pk = poradiKola(s, k);

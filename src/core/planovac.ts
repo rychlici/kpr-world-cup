@@ -81,15 +81,20 @@ export function moznostiDelky(druh: 'kval' | 'hra', rezim: Rezim, povolene: numb
   return [...new Set(povolene)].filter((d) => d >= r.min && d <= max).sort((a, b) => b - a);
 }
 
+/** Kolik týmů je v které kvalifikační rozjížďce (vyrovnané, nejvýš 6). */
+export function velikostiRozjizdek(jednotek: number): number[] {
+  const pocet = Math.ceil(jednotek / 6);
+  const zaklad = Math.floor(jednotek / pocet);
+  const zbytek = jednotek % pocet;
+  return Array.from({ length: pocet }, (_, r) => (r < zbytek ? zaklad + 1 : zaklad));
+}
+
 /**
  * Kolik bojů o postup se opravdu hraje (19 až 24): boj pátých a boj šestých z kvalifikačních rozjížděk.
  * Kdo je v boji sám, postupuje bez boje, takový boj se neplánuje. Rozjížďky jsou vyrovnané jako v aplikaci.
  */
 export function pocetBoju(jednotek: number): number {
-  const pocet = Math.ceil(jednotek / 6);
-  const zaklad = Math.floor(jednotek / pocet);
-  const zbytek = jednotek % pocet;
-  const velikosti = Array.from({ length: pocet }, (_, r) => (r < zbytek ? zaklad + 1 : zaklad));
+  const velikosti = velikostiRozjizdek(jednotek);
   const patych = velikosti.filter((v) => v >= 5).length;
   const sestych = velikosti.filter((v) => v >= 6).length;
   return (patych > 1 ? 1 : 0) + (sestych > 1 ? 1 : 0);

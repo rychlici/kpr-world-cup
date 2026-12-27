@@ -1,4 +1,5 @@
 import { aktivniKola, konecnePoradi, poradiKola, tabulkaLigy } from '../core/poradi';
+import { popisPrumeru, POZNAMKA_PRUMERU, prumerTymu } from '../core/prumer';
 import type { Kolo, Soutez } from '../core/types';
 import { hranicePostupu } from '../core/zobrazeni';
 import { useObchod } from './useObchod';
@@ -95,6 +96,7 @@ export function PoradiSekce() {
                   <th class="cislo">Skóre</th>
                 </>
               )}
+              <th class="cislo">Průměr všech pokusů</th>
             </tr>
           </thead>
           <tbody>
@@ -111,6 +113,7 @@ export function PoradiSekce() {
                     <td class="cislo">
                       <b>{r.body}</b>
                     </td>
+                    <td class="cislo">{popisPrumeru(prumerTymu(s, r.jednotkaId))}</td>
                   </tr>
                 ))
               : kon.map((r) => (
@@ -119,10 +122,12 @@ export function PoradiSekce() {
                     <td>{jm(s, r.jednotkaId)}</td>
                     <td>{r.faze}</td>
                     <td class="cislo">{r.skore === null ? '' : `${r.skore} %`}</td>
+                    <td class="cislo">{popisPrumeru(prumerTymu(s, r.jednotkaId))}</td>
                   </tr>
                 ))}
           </tbody>
         </table>
+        <p class="pozn">{POZNAMKA_PRUMERU}</p>
         {liga && <p class="pozn">Body za umístění v kole: první {s.jednotky.length} bodů, poslední 1 bod. Při rovnosti bodů rozhoduje lepší umístění ve finále.</p>}
         {!liga && <p class="pozn">Pod finále: podle toho, kam jednotka došla, uvnitř fáze podle místa v rozjížďce a pak podle procent z té fáze. Stejné místo i procenta znamenají sdílené místo.</p>}
       </div>

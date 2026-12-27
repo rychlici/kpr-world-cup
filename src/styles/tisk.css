@@ -314,3 +314,8 @@ body.tisk {
     max-width: none;
   }
 }
+
+.l-pozn {
+  font-size: 11px;
+  margin: 6px 0 0;
+}
