@@ -70,6 +70,9 @@ test('snímky do provozních pravidel', async ({ page, context }) => {
   if (await dalsi.isVisible()) await dalsi.click();
   await page.getByTestId('pripravit-kolo').click();
   await expect(karty.first().getByTestId('pokyn-figuriny')).toBeVisible();
+  await karty.first().getByTestId('vyvolat').click();
+  for (const [f, misto] of [[1, 2], [2, 1], [3, 4], [4, 3]]) await karty.first().getByTestId(`misto-${f}`).fill(String(misto));
+  await page.waitForTimeout(3800); // zmizí oznámení o vyvolání
   await vyrez(page, 'admin-figuriny', karty.first());
   await odehrajKolo(page);
 
@@ -77,6 +80,12 @@ test('snímky do provozních pravidel', async ({ page, context }) => {
   if (await dalsi.isVisible()) await dalsi.click();
   const shoda = page.getByTestId('shoda');
   await expect(shoda).toBeVisible();
+  // Doplněná hloubka: karta ukáže návrh pořadí.
+  await shoda.getByTestId('doplnit-hloubka-1').fill('88');
+  await shoda.getByTestId('doplnit-hloubka-7').fill('81');
+  await shoda.getByTestId('ulozit-doplneni').click();
+  await expect(shoda.getByTestId('potvrdit-navrh')).toBeVisible();
+  await page.waitForTimeout(3800);
   await vyrez(page, 'admin-shoda', shoda);
   await shoda.getByTestId('zalozit-rozstrel').click();
   await potvrdDialog(page);

@@ -159,7 +159,7 @@ function kartyTymu(): string {
       <h3>Název týmu</h3><div class="nazevpole"></div>
       <h3>Členové týmu</h3>
       ${[1, 2, 3, 4, 5].map((i) => `<div class="clen"><span>${i}</span></div>`).join('')}
-      <div class="vysl">${['Kvalifikace', 'Boj o postup', 'Rozstřel', 'Semifinále', 'Finále'].map((x) => `<div>${x}<i>%</i></div>`).join('')}</div>
+      <div class="vysl">${['Kvalifikace', 'Boj o postup', 'Rozstřel', 'Semifinále', 'Finále'].map((x) => `<div>${x}<i>${x === 'Kvalifikace' ? '%' : 'místo'}</i></div>`).join('')}</div>
       <div class="tip"><b>Číslo týmu si pamatujte.</b> Podle něj vás volá lektor a hledáte se na obrazovce. Kdy se vystřídáte, je na vás. Výměnu dělejte rychle.</div>
     </div></div>`;
   const strany: string[] = [];
@@ -212,7 +212,7 @@ function pravidla(): string {
     <p>Každá figurína má číslo a barvu. Stejné barvy vidíte na obrazovce i v aplikaci QCPR.</p>
     <div class="figs" style="margin-top:2.5mm">${FIGURINY.map((f) => `<div class="cip" style="background:${f.barva}">${f.cislo}<small>${f.nazev}</small></div>`).join('')}</div>
     ${sekce(4, 'Kdo vyhrává a co při shodě')}
-    <p>V rozjížďce rozhoduje celkové skóre v procentech z aplikace QCPR. V celkovém pořadí je výš, kdo došel dál. Kdo vypadne ve stejném kole, řadí se podle místa ve své rozjížďce a pak podle procent. Při stejném skóre lektor porovná podrobné hodnoty z QCPR v tomto pořadí:</p>
+    <p>V kvalifikaci rozhodují procenta z aplikace QCPR, v dalších kolech pořadí, které ukáže CPR Game. O postupu rozhoduje vždy jen výkon v daném kole. V celkovém pořadí je výš, kdo došel dál. Při shodě o postup lektor porovná hodnoty z téže rozjížďky v tomto pořadí:</p>
     <div class="mrizka m5 shoda" style="margin-top:2mm">
       <div class="box"><b>1.</b>správná hloubka</div><div class="box"><b>2.</b>úplné uvolnění</div><div class="box"><b>3.</b>správná frekvence</div><div class="box"><b>4.</b>správná poloha rukou</div>
       <div class="box limetka"><b>5.</b>rozstřel 1 minuta, jeden člověk bez střídání</div>
@@ -274,9 +274,9 @@ function provozni(): string {
     <div class="mrizka m2">
       <div class="box"><h3>Lektor 1 · stanoviště</h3><ul class="odr">
         <li>Moderuje a dává pokyny k nástupu.</li><li>Nastavuje režim a délku pokusu v QCPR a pokus v QCPR startuje. Čas měří jen QCPR.</li>
-        <li>Při jednom projektoru přepíná mezi tabletem a MacBookem.</li><li>Po pokusu čte nahlas výsledky z QCPR.</li></ul></div>
+        <li>Při jednom projektoru přepíná mezi tabletem a MacBookem.</li><li>Po pokusu čte nahlas procenta, v CPR Game pořadí.</li></ul></div>
       <div class="box"><h3>Lektor 2 · administrace</h3><ul class="odr">
-        <li>Vyvolá rozjížďku na obrazovku. Nic dalšího nespouští.</li><li>Zapisuje celkové skóre a čtyři dílčí hodnoty.</li>
+        <li>Vyvolá rozjížďku na obrazovku. Nic dalšího nespouští.</li><li>V kvalifikaci zapisuje procenta, v CPR Game pořadí.</li>
         <li>Kontroluje, že sedí tým, figurína a barva, a zveřejňuje.</li><li>Svolává další soutěžící předem.</li></ul></div>
     </div>
     ${sekce(2, 'Před akcí')}
@@ -290,8 +290,8 @@ function provozni(): string {
         <li>Projektor jako rozšířený monitor, ne zrcadlení, a posunutý v Uspořádat… na správnou stranu.</li>
         <li>Aplikace ve dvou oknech: administrace na MacBooku, obrazovka na projektoru přes celou plochu (klávesa F).</li>
         <li>Nová soutěž pro tuto akci: sekce Soutěže, tlačítko Nová soutěž. Starou soutěž tam můžete smazat.</li>
-        <li>Zadaný počet lidí, režim a čas. Plán potvrzený.</li><li>MacBook se neuspává, zapnuté Nerušit.</li>
-        <li>Jeden zkušební pokus, výsledek se propsal na obrazovku.</li></ul></div>
+        <li>Zadaný počet lidí, režim a čas. Plán potvrzený, nouzový Excel stažený.</li><li>MacBook se neuspává, zapnuté Nerušit.</li>
+        <li>Zkušební pokus se propsal na obrazovku.</li></ul></div>
     </div>
     ${sekce(3, 'Nastavení aplikace QCPR')}
     <div class="mrizka m2">
@@ -309,34 +309,36 @@ function provozni(): string {
       ${krok(2, 'Týmy nastoupí k figurínám podle cedulí.')}
       ${krok(3, '<b>Lektor 1</b> nastaví v QCPR režim a délku. Při jednom projektoru přepne na tablet.')}
       ${krok(4, 'Start jen v QCPR. Obrazovka ukazuje PROBÍHÁ · ČAS MĚŘÍ QCPR.')}
-      ${krok(5, 'Po pokusu <b>Lektor 1</b> čte výsledky z QCPR, <b>Lektor 2</b> je zapisuje.')}
+      ${krok(5, 'Po pokusu <b>Lektor 1</b> čte výsledky podle figurín, <b>Lektor 2</b> je zapisuje do tabulky.')}
       ${krok(6, 'Kontrola ve dvou: tým, figurína, barva, čísla.')}
-      ${krok(7, 'Tlačítko Zveřejnit. Zápis sám přejde na další tým.')}
+      ${krok(7, 'Tlačítko Zveřejnit pošle na obrazovku celou rozjížďku najednou. Shodu rozhodněte hned.')}
       ${krok(8, 'Projektor zpátky na MacBook. Další tým už stojí připravený.')}
     </div>
-    <p style="margin-top:2mm"><b>Mezi koly</b> obrazovka v režimu AUTOMATICKY každých 15 sekund střídá <b>cestu do finále</b>, u 7 až 12 týmů s malým finále i <b>cestu do malého finále</b>, a <b>rozdělení k figurínám</b>. Potřebujete obrazovku podržet? V sekci Obraz klikněte <b>Zastavit střídání</b>, zůstane ta, která je právě vidět. <b>Spustit střídání</b> ho vrátí. Zastavení platí do přípravy dalšího kola.</p>
+    <p style="margin-top:2mm"><b>Mezi koly</b> obrazovka v režimu AUTOMATICKY každých 15 sekund střídá <b>cestu do finále</b>, u 7 až 12 týmů s malým finále i <b>cestu do malého finále</b>, a <b>rozdělení k figurínám</b>. Podržíte ji v sekci Obraz tlačítkem <b>Zastavit střídání</b>.</p>
     ${sekce(6, 'Zápis výsledků')}
     <div class="mrizka m2">
-      <div class="box"><h3>Zapisujeme</h3><ul class="check"><li>Celkové skóre v procentech.</li><li>Správnou hloubku, úplné uvolnění, správnou frekvenci a správnou polohu rukou.</li><li>Jen hodnoty, které ukázala aplikace QCPR.</li></ul></div>
-      <div class="box"><h3>Nikdy</h3><ul class="check"><li>Nedopočítáváme ani neodhadujeme chybějící hodnotu. Necháme ji prázdnou a napíšeme poznámku.</li><li>Neopravujeme zveřejněný výsledek bez záznamu. Aplikace si změnu uloží.</li></ul></div>
+      <div class="box"><h3>Zapisujeme</h3><ul class="check"><li><b>Kvalifikace:</b> celkové skóre v procentech.</li><li><b>CPR Game:</b> pořadí z QCPR, to rozhoduje. Procenta jen když to stíháte.</li><li>Při stejných procentech v kvalifikaci i hloubku.</li></ul></div>
+      <div class="box"><h3>Nikdy</h3><ul class="check"><li>Neodhadujeme chybějící hodnotu.</li><li>Nevymýšlíme výsledek týmu, který nesoutěžil. Označíme ho NENASTOUPIL.</li><li>Nezapisujeme do nevyvolané rozjížďky.</li></ul></div>
     </div>
     ${sekce(7, 'Shoda')}
-    <p>Aplikace shodu zvýrazní a ukáže podrobné hodnoty vedle sebe. Shoda se řeší jen tehdy, když rozhoduje o postupu, o rozdělení do dalšího kola nebo o místě ve finále. Lektor hodnoty porovná a rozhodnutí i použitý parametr aplikace zapíše:</p>
+    <p>Karta shody se ukáže hned pod rozjížďkou. Aplikace navrhne pořadí, lektor ho potvrdí nebo změní. O postupu rozhoduje jen výkon z téže rozjížďky, v tomto pořadí:</p>
     <div class="mrizka m5 shoda5" style="margin-top:2.5mm">
       <div class="box tmavy"><b>1.</b>správná hloubka</div><div class="box tmavy"><b>2.</b>úplné uvolnění</div><div class="box tmavy"><b>3.</b>správná frekvence</div><div class="box tmavy"><b>4.</b>správná poloha rukou</div>
       <div class="box limetka"><b>5.</b>rozstřel 1 minuta, jeden člověk bez střídání</div>
     </div>
+    <p style="margin-top:2mm"><b>Rozdělení do skupin:</b> týmy už postoupily. Lektor návrh potvrdí, změní, nebo losuje.</p>
     ${sekce(8, 'Když nabíráte skluz')}
     <p>Aplikace ukazuje, kolik minut jste za plánem, a navrhne úpravu. Pořadí zásahů:</p>
     <div class="kroky2" style="margin-top:2mm">
       ${krok(1, 'Zrychlit nástupy a zápis.')}${krok(2, 'Zkrátit pokusy ve vyřazovacích kolech, nejméně na 2 minuty.')}
-      ${krok(3, 'Vynechat volitelná kola, třeba malé finále.')}${krok(4, 'Kvalifikaci a finále nikdy neškrtáme.')}
+      ${krok(3, 'Vynechat nebo zrušit malé finále.')}${krok(4, 'Kvalifikaci a finále nikdy neškrtáme.')}
     </div>
     ${sekce(9, 'Když něco selže')}
-    <div class="mrizka m3">
-      <div class="box"><h3>Figurína nebo QCPR</h3>Pokus nejde vyhodnotit? Lektor 1 rozhodne o opakování. V aplikaci označte NEPLATNÝ, tým jde znovu v pozdější rozjížďce téhož kola.</div>
+    <div class="mrizka m2">
+      <div class="box"><h3>Figurína nebo QCPR</h3>Pokus nejde vyhodnotit? Lektor 1 rozhodne o opakování. V řádku týmu klikněte na <b>…</b> a <b>Neplatný pokus</b>, tým jde znovu v témže kole.</div>
+      <div class="box"><h3>Tým nesoutěží</h3>Odstoupil nebo nepřišel? V řádku týmu <b>…</b> a <b>Nenastoupil</b>. Nikdy ne Neplatný pokus, kolo by na tým čekalo.</div>
       <div class="box"><h3>Projektor</h3>Soutěž jede dál. Výsledky jsou uložené v administraci, obrazovka se po obnovení dorovná.</div>
-      <div class="box"><h3>MacBook nebo aplikace</h3>Když nejde rychle obnovit, pokračujte na papíře podle papírové zálohy turnaje.</div>
+      <div class="box"><h3>MacBook nebo aplikace</h3>Když nejde rychle obnovit, pokračujte v nouzovém Excelu nebo podle papírové zálohy turnaje.</div>
     </div>
   </div>${pata('KPR WORLD CUP · Provozní pravidla pro lektory', 2)}</section>`;
   const s3 = `<section class="strana">${hlava()}<div class="obsah">
@@ -351,24 +353,24 @@ function provozni(): string {
     </tbody></table>
     <div class="mrizka m2" style="margin-top:3mm">
       <div class="box"><h3>Vyřazovací kola</h3><ul class="odr">
-        <li>V rozjížďce rozhoduje celkové skóre v procentech.</li>
+        <li>V kvalifikaci rozhodují procenta, v CPR Game pořadí.</li>
         <li>Postupuje se podle místa v rozjížďce. Jen u 25 až 48 týmů se kvalifikace počítá ze všech rozjížděk dohromady podle procent.</li>
-        <li>Celkové pořadí: kdo došel dál, je výš. Kdo vypadl ve stejném kole, řadí se podle místa v rozjížďce, pak podle procent. Výsledky kola se započítají po jeho uzavření.</li>
+        <li>Celkové pořadí: kdo došel dál, je výš. Kdo vypadl ve stejném kole, řadí se podle místa v rozjížďce, pak podle procent. Když někomu chybí, místo je sdílené.</li>
         <li>Pořadí ve finále je konečné pořadí na místech 1 až 6.</li></ul></div>
       <div class="box"><h3>Liga</h3><ul class="odr">
         <li>Body za místo v kole: 1. místo tolik bodů, kolik je týmů, poslední 1 bod.</li>
         <li>Body se sčítají ze všech kol včetně prvního.</li>
         <li>Při rovnosti bodů rozhoduje místo ve finále, tedy v posledním kole.</li></ul></div>
       <div class="box"><h3>Sdílené místo</h3><ul class="odr">
-        <li>Stejné procento znamená stejné místo. Další místo se přeskočí: 1., 1., 3.</li>
-        <li>Nikdo tím nic neztrácí. Postup se řídí pořadím v tabulce, ne číslem místa.</li>
+        <li>Stejné procento v kvalifikaci znamená stejné místo. Další místo se přeskočí: 1., 1., 3.</li>
+        <li>Postup se řídí pořadím v tabulce, ne číslem místa.</li>
         <li>Rozhoduje se jen shoda na hranici postupu, při rozdělení do dalšího kola nebo o místo ve finále. Postup viz část 7.</li></ul></div>
       <div class="box"><h3>Malé finále</h3><ul class="odr">
         <li>Jen u 7 až 12 týmů. Hrají ho týmy, které nepostoupily do finále, o 7. místo a níž.</li>
-        <li>Je volitelné. Při skluzu ho aplikace navrhne vynechat.</li></ul></div>
+        <li>Je volitelné. Finále na něj nečeká, soutěž ale skončí, až jsou obě uzavřená.</li><li>Když se nedohraje, zrušte ho. Místa pak určí kvalifikace.</li></ul></div>
     </div>
     ${sekce(11, 'Vyhlášení')}
-    <p>V sekci Obraz. klikáte na jediné tlačítko <b>Další</b>. Pod ním je vždy napsané, co další klik udělá. Každý tým se odkryje jen jednou.</p>
+    <p>V sekci Obraz klikáte na jediné tlačítko <b>Další</b>. Nad ním je vždy napsané, co další klik udělá. Každý tým se odkryje jen jednou.</p>
     <div class="kroky2" style="margin-top:2mm">
       ${krok(1, 'Při 7 a více týmech první klik ukáže kartu se 7. místem a dalšími, bez procent. Potlesk všem.')}
       ${krok(2, 'Tabulka odkryje 6., 5. a 4. místo. Místa 1 až 3 zůstanou zakrytá s nápisem NA STUPNÍCH VÍTĚZŮ.')}
@@ -386,9 +388,9 @@ function provozni(): string {
     ${sekceObr(5, 'Rozjížďka v obrazech')}
     <div class="snimky">
       ${obrazek('admin-qcpr', '<b>Pruh nad rozjížďkami.</b> Co nastavit v QCPR a jak dlouhý je pokus. Lektor 1 podle něj nastaví tablet.', 186)}
-      ${obrazek('admin-rozjizdka', '<b>Karta rozjížďky v administraci.</b> Lektor 2 ji vyvolá na obrazovku, pak klikne na figurínu a zapíše výsledek. Zelený štítek ZVEŘEJNĚNO znamená, že výsledek už je na obrazovce.', 186)}
+      ${obrazek('admin-rozjizdka', '<b>Karta rozjížďky v administraci.</b> Lektor 2 ji vyvolá na obrazovku, zapíše do tabulky všechny figuríny a klikne na Zveřejnit. Enter skočí na další pole. Zelený štítek ZVEŘEJNĚNO znamená, že výsledek už je na obrazovce.', 128, true)}
       ${obrazek('obr-rozjizdka', '<b>Obrazovka během rozjížďky.</b> Tým, číslo a barva figuríny. Aplikace nic neměří, čas běží jen v QCPR. Výsledky naskočí po zveřejnění.', 91, true)}
-      ${obrazek('admin-figuriny', '<b>Rozjížďka s méně než 6 týmy.</b> Aplikace napíše, které figuríny se použijí. Ostatní nechte připojené.', 186)}
+      ${obrazek('admin-figuriny', '<b>Kolo v CPR Game, méně než 6 týmů.</b> Do sloupce Pořadí se píše pořadí z QCPR. Aplikace napíše, které figuríny se použijí, ostatní nechte připojené.', 128, true)}
     </div>
   </div>${pata(PATA, 3)}</section>`;
   const obrM = !sObr || !snimek('obr-pavouk') ? '' : `<section class="strana">${hlava()}<div class="obsah">
@@ -406,7 +408,7 @@ function provozni(): string {
   const obrB = !sObr ? '' : `<section class="strana">${hlava()}<div class="obsah">
     ${sekceObr(7, 'Shoda v obrazech')}
     <div class="snimky">
-      ${obrazek('admin-shoda', '<b>Karta shody v administraci.</b> Hodnoty týmů vedle sebe. Lektor klikne na týmy od nejlepšího, vybere rozhodující parametr a uloží. Když rozhodnout nejde, založí rozstřel.', 110, true)}
+      ${obrazek('admin-shoda', '<b>Karta v administraci, tady rozdělení do skupin.</b> Aplikace navrhne pořadí a důvod. Lektor klikne na Potvrdit návrh, nebo na týmy od nejlepšího a Uložit rozhodnutí. U shody o postup vypadá stejně, porovnává čtyři hodnoty z rozjížďky.', 110, true)}
       ${obrazek('obr-rozstrel', '<b>Výsledek rozstřelu na obrazovce.</b> Ukáže se sám na 20 sekund po potvrzení rozstřelu. Vpravo je napsané, kam tým jde dál. Stejný výsledek zůstane v administraci nad rozjížďkami, dokud ho neskryjete. Skončí rozstřel znovu shodou? Rozhodněte podle parametrů, jinak založte další rozstřel.', 91, true)}
     </div>
     ${sekceObr(11, 'Vyhlášení v obrazech')}
@@ -484,6 +486,7 @@ function zaloha(): string {
     <p>Tento sešit stačí k tomu, abyste celý turnaj odehráli a vyhodnotili bez MacBooku, bez projektoru a bez naší aplikace. Pochopí ho i lektor, který soutěž nikdy neviděl. Měří dál figuríny a aplikace QCPR na tabletu, vy jen zapisujete, řadíte a vyhlašujete.</p></div>
     ${sekce(1, 'Kdy přejít na papír')}
     <ul class="odr"><li>MacBook nebo naše aplikace nefunguje a do 5 minut se nepodaří obnovit (zavřít a znovu otevřít aplikaci, načíst zálohu).</li>
+    <li>Funguje počítač, jen ne naše aplikace? Rychlejší je stažený nouzový Excel.</li>
     <li>O přechodu rozhodne vedoucí lektor. Nahlas to oznámí účastníkům a turnaj pokračuje.</li>
     <li>Když nefunguje ani QCPR, výsledky nejde férově změřit. Pokračujte jako trénink bez pořadí a vyhlášení vynechte.</li></ul>
     ${sekce(2, 'Co potřebujete')}
@@ -497,9 +500,10 @@ function zaloha(): string {
     <p>Rozjížďky, jejichž výsledky znáte (z obrazovky, z poznámek nebo z QCPR), opište do archů. Rozjížďku, jejíž výsledky neznáte, nechte odehrát znovu. Pokračujte tam, kde jste skončili.</p>
     ${sekce(5, 'Zásady zápisu')}
     <ul class="odr"><li>Zapisujte jen hodnoty, které ukázala aplikace QCPR. Chybějící hodnotu nedopočítávejte, nechte ji prázdnou a napište poznámku na okraj.</li>
-    <li>Po zapsání přečtěte řádek zpátky nahlas: „figurína 3, tým 15, 78 procent“. Lektor 1 potvrdí.</li>
+    <li>Po zapsání přečtěte řádek zpátky nahlas: „figurína 3, tým 15, 78 procent“, v CPR Game „druhé místo“. Lektor 1 potvrdí.</li>
     <li>Oprava: starou hodnotu přeškrtněte jednou čarou, napište novou a připojte parafu. Nikdy nepřepisujte přes sebe.</li>
-    <li>Pořadí v rozjížďce: místo 1 má nejvyšší celkové skóre. Stejné skóre znamená stejné místo, pokud shoda nerozhoduje o postupu.</li></ul>`);
+    <li>Pořadí v kvalifikaci: místo 1 má nejvyšší celkové skóre. Shodu řešte podle části 8.</li>
+    <li>Pořadí v CPR Game: do sloupce Místo opište pořadí z QCPR. To rozhoduje.</li></ul>`);
 
   // Strana 2: průběh a pravidla postupu
   pridej(`${sekce(6, 'Průběh turnaje pro 19 až 24 týmů')}
@@ -524,7 +528,7 @@ function zaloha(): string {
       <li><b>Konečné pořadí 7 až 24.</b> Vyplňte podle archu Konečné pořadí. Kdo vypadl v pozdějším kole, je vždy před tím, kdo vypadl dřív.</li>
     </ol>
     ${sekce(8, 'Shoda')}
-    <p>Stejné celkové skóre řešte jen tehdy, když rozhoduje o postupu, o rozdělení do dalšího kola nebo o místě ve finále. V kvalifikaci rozhodněte každou shodu v rozjížďce: místa 1 až 4 určují nasazení do rozstřelů, 5. a 6. místo boje o postup. V dalších kolech mají týmy mimo hranici postupu stejné místo. Rozhoduje v tomto pořadí: <b>1.</b> správná hloubka, <b>2.</b> úplné uvolnění, <b>3.</b> správná frekvence, <b>4.</b> správná poloha rukou. Vyhrává vyšší procento. Když nerozhodne nic, <b>rozstřel</b>: CPR Game, 1 minuta, za tým jeden člověk bez střídání. Každou shodu zapište do archu Shody a rozhodnutí.`);
+    <p>V kvalifikaci rozhodněte každou shodu v rozjížďce hned: místa 1 až 4 určují nasazení do rozstřelů, 5. a 6. místo boje o postup. Porovnávejte jen hodnoty z téže rozjížďky. V CPR Game určuje místa pořadí z QCPR, shodu tam řešte jen tehdy, když QCPR pořadí neurčí. Rozhoduje v tomto pořadí: <b>1.</b> správná hloubka, <b>2.</b> úplné uvolnění, <b>3.</b> správná frekvence, <b>4.</b> správná poloha rukou. Vyhrává vyšší procento, chybějící hodnota není nula. Když nerozhodne nic, <b>rozstřel</b>: CPR Game, 1 minuta, za tým jeden člověk bez střídání. Každou shodu zapište do archu Shody a rozhodnutí.`);
 
   // Strana 3: rozjížďka krok za krokem, neplatný pokus, jiný počet týmů
   const velikosti = [24, 23, 22, 21, 20, 19].map((n) => `<tr><td>${n}</td><td>${vyrovnaneRozjizdky(Array.from({ length: n }, (_, i) => String(i))).map((g) => g.length).join(', ')}</td><td>${n >= 22 ? '4 týmy' : n === 21 ? '4 týmy' : n === 20 ? '4 týmy' : '3 týmy'}</td><td>${n >= 22 ? `${n === 24 ? 4 : n === 23 ? 3 : 2} týmy` : n === 21 ? '1 tým, postupuje bez boje' : 'nehraje se'}</td><td>${n >= 21 ? 18 : 17}</td></tr>`).join('');
@@ -533,20 +537,21 @@ function zaloha(): string {
       <li>Zapisovatel vyplní do archu čísla a názvy týmů podle figurín a přečte je nahlas. Týmy nastoupí k figurínám podle cedulí.</li>
       <li>Lektor 1 nastaví v QCPR režim a délku z hlavičky archu. Zapisovatel napíše délku a čas začátku.</li>
       <li>Start v QCPR. V Tréninku startuje každý tým sám, jakmile je připravený. V CPR Game společný start, Lektor 1 odpočítá nahlas 3, 2, 1. Čas hlídá QCPR.</li>
-      <li>Po pokusu Lektor 1 čte z QCPR po figurínách celkové skóre a čtyři dílčí hodnoty. Zapisovatel zapisuje a čte zpátky.</li>
-      <li>Zapisovatel seřadí týmy podle celkového skóre a do sloupce Místo napíše 1, 2, 3 a dál.</li>
+      <li>Po pokusu Lektor 1 čte z QCPR po figurínách v kvalifikaci celkové skóre, v CPR Game pořadí. Zapisovatel zapisuje a čte zpátky.</li>
+      <li>V kvalifikaci zapisovatel seřadí týmy podle celkového skóre a vyplní sloupec Místo. V CPR Game do něj rovnou patří pořadí z QCPR.</li>
       <li>Do sloupce Postup napíše, kam tým jde, podle pravidla pod tabulkou. Shoda na hranici postupu? Rozhodněte ji hned.</li>
       <li>Lektor 1 vyhlásí, kdo postupuje. Zapisovatel přepíše postupující do archu dalšího kola.</li>
     </ol>
-    ${sekce(10, 'Neplatný pokus')}
-    <p>Když figurína nebo QCPR selže a pokus nejde vyhodnotit, rozhodne Lektor 1 o opakování. Do řádku napište NEPLATNÝ. Tým jde znovu na konci téhož kola. Zapište ho na prázdný arch jako opravnou rozjížďku a jeho nové skóre přeneste do původního archu.</p>
+    ${sekce(10, 'Neplatný pokus a tým, který nesoutěží')}
+    <p>Když figurína nebo QCPR selže a pokus nejde vyhodnotit, rozhodne Lektor 1 o opakování. Do řádku napište NEPLATNÝ. Tým jde znovu na konci téhož kola. Zapište ho na prázdný arch jako opravnou rozjížďku a jeho nový výsledek přeneste do původního archu.</p>
+    <p>Když tým odstoupí nebo nepřijde, napište NENASTOUPIL a důvod. Znovu nejde a je pod všemi s výsledkem.</p>
     ${sekce(11, 'Méně než 24 týmů')}
     <p>Pravidla zůstávají stejná, mění se jen velikost rozjížděk. V rozjížďce s 5 týmy není 6. místo. Kdo je v boji o místo sám, postupuje bez boje. Když v rozstřelu chybí nasazený, jeho figurína zůstane volná.</p>
     <table class="tab mini nahled" style="margin-top:2mm"><thead><tr><th>Týmů</th><th>Kvalifikační rozjížďky</th><th>Boj o 17. místo</th><th>Boj o 18. místo</th><th>Do rozstřelů</th></tr></thead><tbody>${velikosti}</tbody></table>
     ${sekce(12, 'Jiný počet týmů')}
     <table class="tab mini"><thead><tr><th style="width:22mm">Týmů</th><th>Průběh</th></tr></thead><tbody>
       <tr><td>2 až 6</td><td><b>Liga.</b> Počet kol je v plánu z aplikace, obvykle 3. Všichni v každém kole, první kolo Trénink, další CPR Game. Body za místo v kole: 1. místo tolik bodů, kolik je týmů, poslední 1 bod. Vítěz má nejvíc bodů, při rovnosti rozhoduje místo ve finále (posledním kole).</td></tr>
-      <tr><td>7 až 12</td><td>Kvalifikace ve 2 rozjížďkách. Z každé rozjížďky jdou první 3 do finále: figurína 1 vítěz rozjížďky 1, 2 vítěz rozjížďky 2, 3 a 4 druzí, 5 a 6 třetí. Ostatní mohou hrát malé finále.</td></tr>
+      <tr><td>7 až 12</td><td>Kvalifikace ve 2 rozjížďkách. Z každé rozjížďky jdou první 3 do finále: figurína 1 vítěz rozjížďky 1, 2 vítěz rozjížďky 2, 3 a 4 druzí, 5 a 6 třetí. Ostatní mohou hrát malé finále, finále na něj nečeká.</td></tr>
       <tr><td>13 až 18</td><td>Kvalifikace ve 3 rozjížďkách. Z každé rozjížďky jdou první 4 do 2 semifinále (los, nebo had podle místa v rozjížďce a procent), z každého první 3 do finále.</td></tr>
       <tr><td>19 až 24</td><td>Tento sešit.</td></tr>
       <tr><td>25 až 48</td><td>Kvalifikace. 18 nejlepších podle procent jde do 3 rozstřelů, rozdělení podle tabulky Nasazení. Z každého první 4 do semifinále, z každého semifinále první 3 do finále.</td></tr>
@@ -608,7 +613,7 @@ function zaloha(): string {
     <li>Seřaďte je nejdřív podle místa v rozjížďce: 4 vítězové rozjížděk jsou nasazení 1 až 4, druzí 5 až 8, třetí 9 až 12, čtvrtí 13 až 16. Uvnitř stejného místa rozhoduje vyšší procento z kvalifikace.</li>
     <li>Nasazený 17 je vítěz boje o 17. místo, nasazený 18 vítěz boje o 18. místo.</li>
     <li>Sloupce Rozstřel a Figurína jsou předvyplněné. Přepište týmy do archů rozstřelů.</li></ol>
-    <p class="pozn" style="margin:1.5mm 0 2.5mm">Stejné místo v rozjížďce i stejné procento u dvou nasazených, kteří by šli do různých rozstřelů, rozhodněte podle pravidel shody.</p>
+    <p class="pozn" style="margin:1.5mm 0 2.5mm">Stejné místo v rozjížďce i stejné procento u dvou nasazených, kteří by šli do různých rozstřelů? Výš je ten s lepší hloubkou z kvalifikace, jinak losujte. Všichni už postoupili.</p>
     <table class="tab nizka"><thead><tr><th style="width:18mm">Nasazený</th><th style="width:15mm">Tým č.</th><th>Název týmu</th><th style="width:22mm">Kvalifikace %</th><th style="width:20mm">Rozstřel</th><th style="width:24mm">Figurína</th></tr></thead><tbody>
       ${nas.map((x) => `<tr><td class="saira" style="text-align:center">${x.s}</td><td></td><td>${x.s === 17 ? '<span class="pozn">vítěz boje o 17. místo</span>' : x.s === 18 ? '<span class="pozn">vítěz boje o 18. místo</span>' : ''}</td><td></td><td class="sedy saira" style="text-align:center">${x.r}</td><td style="padding:1mm"><div class="cip" style="background:${barva(x.f)};height:6mm;width:100%;font-size:8pt;white-space:nowrap">${x.f} ${nazevBarvy(x.f)}</div></td></tr>`).join('')}
     </tbody></table>`);
@@ -623,7 +628,7 @@ function zaloha(): string {
   pridej(`${roz(1)}${roz(2)}`);
   pridej(`${roz(3)}
     ${sekce(16, 'Postupující do semifinále')}
-    <p style="margin-bottom:2mm">Sem vypište 12 postupujících z rozstřelů. Místo a procento z rozstřelu potřebujete jen pro rozdělení hadem.</p>
+    <p style="margin-bottom:2mm">Sem vypište 12 postupujících z rozstřelů. Místo a procento z rozstřelu potřebujete jen pro rozdělení hadem. Chybí procento? Použijte procento z kvalifikace.</p>
     <table class="tab mini"><thead><tr><th style="width:12mm">#</th><th style="width:16mm">Tým č.</th><th>Název týmu</th><th style="width:24mm">Z rozstřelu</th><th style="width:30mm">Místo v rozstřelu</th><th style="width:24mm">Rozstřel %</th></tr></thead><tbody>
       ${Array.from({ length: 12 }, (_, i) => `<tr><td class="saira" style="text-align:center">${i + 1}</td><td></td><td></td><td></td><td></td><td></td></tr>`).join('')}
     </tbody></table>`);
@@ -637,7 +642,7 @@ function zaloha(): string {
         <li>Losujte před všemi. Prvních 6 vylosovaných jde do semifinále 1, na figuríny 1 až 6 v pořadí, jak byli vylosovaní.</li>
         <li>Zbylých 6 jde stejně do semifinále 2.</li></ol></div>
       <div class="box"><h3>B. Hadem podle rozstřelů</h3><ol class="kroky">
-        <li>12 postupujících seřaďte: nejdřív vítězové rozstřelů, pak druzí, třetí a čtvrtí. Při stejném místě rozhodují procenta z rozstřelu. Nejlepší je pořadí 1.</li>
+        <li>12 postupujících seřaďte: nejdřív vítězové rozstřelů, pak druzí, třetí a čtvrtí. Při stejném místě rozhodují procenta z rozstřelu. Když je nemají všichni, procenta z kvalifikace. Nejlepší je pořadí 1.</li>
         <li>Rozdělte je podle tabulky níže. Obě semifinále jsou pak stejně silná.</li></ol></div>
     </div>
     <table class="tab mini" style="margin-top:4mm"><thead><tr><th style="width:24mm">Pořadí z rozstřelů</th><th style="width:15mm">Tým č.</th><th>Název týmu</th><th style="width:26mm">Semifinále</th><th style="width:24mm">Figurína</th></tr></thead><tbody>
@@ -652,7 +657,7 @@ function zaloha(): string {
 
   // Finále a shody
   const finPred = ['1. ze semifinále 1', '1. ze semifinále 2', '2. ze semifinále 1', '2. ze semifinále 2', '3. ze semifinále 1', '3. ze semifinále 2'];
-  pridej(`${arch({ nazev: 'Finále', rezim: 'CPR Game', predNazev: 'Kdo', radky: rad6((i) => finPred[i]), pravidlo: 'Pořadí ve finále je konečné pořadí na místech 1 až 6. <b>Shodu ve finále vždy rozhodněte</b> podle pravidel shody.' })}
+  pridej(`${arch({ nazev: 'Finále', rezim: 'CPR Game', predNazev: 'Kdo', radky: rad6((i) => finPred[i]), pravidlo: 'Pořadí ve finále je konečné pořadí na místech 1 až 6. Rozhoduje pořadí z QCPR. <b>Kdyby ho QCPR neurčilo</b>, rozhodněte podle pravidel shody.' })}
     ${sekce(19, 'Shody a rozhodnutí')}
     <table class="tab"><thead><tr><th style="width:30mm">Kolo a rozjížďka</th><th style="width:28mm">Týmy ve shodě</th><th style="width:16mm">Skóre %</th><th>Rozhodlo (hloubka, uvolnění, frekvence, poloha, rozstřel)</th><th style="width:28mm">Pořadí po rozhodnutí</th><th style="width:16mm">Lektor</th></tr></thead><tbody>
       ${Array.from({ length: 7 }, () => '<tr><td></td><td></td><td></td><td></td><td></td><td></td></tr>').join('')}
@@ -665,7 +670,7 @@ function zaloha(): string {
     <li><b>7 až 12:</b> ze semifinále nejdřív čtvrtí (7. a 8.), pak pátí (9. a 10.), pak šestí (11. a 12.). Stejné místo seřaďte podle procent v semifinále.</li>
     <li><b>13 až 18:</b> z rozstřelů nejdřív pátí (13. až 15.), pak šestí (16. až 18.). Stejné místo seřaďte podle procent v rozstřelu.</li>
     <li><b>19 až 21:</b> poražení v boji o 17. místo, <b>22 až 24:</b> poražení v boji o 18. místo, vždy podle místa v boji.</li>
-    <li>Stejné procento mimo finále znamená stejné místo.</li></ul>
+    <li>Stejné nebo chybějící procento mimo finále znamená stejné místo.</li></ul>
     <table class="tab nizka"><thead><tr><th style="width:14mm">Místo</th><th style="width:15mm">Tým č.</th><th>Název týmu</th><th style="width:34mm">Vypadl v kole</th><th style="width:20mm">Skóre %</th></tr></thead><tbody>
       ${Array.from({ length: 24 }, (_, i) => `<tr${i === 5 || i === 11 || i === 17 || i === 20 ? ' style="border-bottom:.8mm solid var(--modra)"' : ''}><td class="saira" style="text-align:center">${i + 1}.</td><td></td><td></td><td class="pred sedy">${faze(i + 1)}</td><td></td></tr>`).join('')}
     </tbody></table>`);

@@ -46,12 +46,13 @@ Data soutěže se ukládají v prohlížeči, a to zvlášť pro každou variant
 
 1. **Vyzkoušejte si to.** Na úvodní obrazovce zvolte **Zkušební soutěž**. Je oddělená od ostré, po vyzkoušení ji v sekci **Soutěže** smažete jedním tlačítkem.
 2. **Založte soutěž.** Název, počet lidí, týmy nebo jednotlivci, čas na soutěž, lektoři, případně čas startu. Aplikace hned ukáže, jestli se soutěž do času vejde. Když se po otevření aplikace ukáže minulá nebo zkušební soutěž, založte novou v sekci **Soutěže** tlačítkem **Nová soutěž**, viz kapitola **Nová soutěž a smazání staré**.
-3. **Zkontrolujte plán** v sekci **Plán**. Aplikace navrhne formát, počet a velikost týmů a délky pokusů v QCPR. Když se soutěž nevejde, nabídne zkrácení. Plán potvrďte.
+3. **Zkontrolujte plán** v sekci **Plán**. Aplikace navrhne formát, počet a velikost týmů a délky pokusů v QCPR. Když se soutěž nevejde, nabídne zkrácení. Pod harmonogramem je odhad **Masáž na člověka**: kolik minut bude průměrně masírovat jeden člověk a jaké je rozpětí podle velikosti týmu a podle toho, jak daleko tým dojde. Počítá s rovnoměrným střídáním. Plán potvrďte.
 4. **Rozdělte lidi do týmů** v sekci **Týmy** podle prezenční listiny (nepovinné), viz kapitola **Účastníci a rozdělení do týmů**.
 5. **Pojmenujte týmy** v sekci **Týmy** (nepovinné). Všude, i na obrazovce a v listině, se pak ukazuje číslo i jméno, například „5. Záchranáři“.
 6. **Vyberte složku pro zálohy** v sekci **Soutěže** (jen Chrome). Aplikace pak po každé změně uloží zálohu do této složky sama, už od založení soutěže. Soubor s koncovkou POSLEDNI je vždy aktuální, po každém uzavřeném kole a na konci soutěže přibude navíc soubor s časem. Bez složky horní lišta připomene, že je čas stáhnout zálohu.
 7. **Zapojte projektor a otevřete obrazovku** podle kapitoly **Zapojení MacBooku a projektoru**.
 8. **Připojte figuríny v QCPR v pořadí 1 až 6**, aby čísla v QCPR seděla s cedulemi a s obrazovkou. Před první rozjížďkou to aplikace chce potvrdit.
+9. **Stáhněte nouzový Excel** tlačítkem **Nouzový Excel** v sekci **Plán**, viz kapitola **Nouzový Excel**.
 
 ## Účastníci a rozdělení do týmů
 
@@ -84,13 +85,19 @@ Aplikace pak ukáže náhled a sama odhadne, kde je jméno, příjmení, pobočk
 
 Přednost má pohlaví, pak pobočka, pak pozice. Když je všude Nerozlišovat, míchá se čistě náhodně. Lidé s pohlavím **?** jdou kamkoli, aplikace na ně upozorní. U Muži proti ženám aplikace upozorní, když jedno pohlaví nestačí ani na jeden tým. Volitelně zadejte dvojice, které nesmí být spolu, třeba vedoucí a podřízený. Tlačítko **Rozdělit** spočítá týmy z počtu přítomných a plán se podle toho sám přepočítá. Byl už plán potvrzený, aplikace ho odemkne a vy ho potvrdíte znovu. Pod tlačítkem uvidíte kontrolu, například „v každém týmu 0 až 1 žena a 1 až 2 muži, rovnoměrněji to nejde“ nebo „všechny týmy jsou jen muži, nebo jen ženy“. Nelíbí se vám výsledek? **Zamíchat znovu**.
 
+**Velikost týmu.** V jednom týmu může být nejvýš 6 lidí. Nad 5 aplikace upozorní, protože každý pak masíruje kratší dobu.
+
 **4. Rozdejte týmy.**
 - **Týmy na obrazovku**: projektor ukáže každý tým jako dlaždici s číslem a jmény členů, aby se lidé rovnou seskupili. Písmo se samo zvětší, aby bylo co největší. Když je týmů hodně a písmo by bylo moc malé, střídají se dvě strany po 20 sekundách.
 - **Jména podle abecedy**: projektor ukáže abecední seznam „jméno a číslo týmu“. Hodí se u velké skupiny, kde si člověk rychleji najde své jméno. Stránky se po 15 sekundách střídají.
 - **Karty týmů se jmény**: karty k vytištění, dvě na A4, se jmény členů. Tým si dopíše název.
 - **Seznam podle abecedy**: k vyvěšení u vstupu, na druhé straně přehled týmů pro lektory.
 
-**Opozdilec.** Dopište ho dole nebo mu zaškrtněte prezenci. Aplikace ho dá do nejmenšího vhodného týmu podle zvoleného rozdělení (třeba ženu do týmu, kde žena chybí) a řekne kam. Ručně jde kohokoliv přesunout v seznamu ve sloupci Tým. Po zahájení soutěže se týmy už znovu nemíchají.
+**Opozdilec.** Dopište ho dole nebo mu zaškrtněte prezenci. Aplikace ho dá do nejmenšího vhodného týmu podle zvoleného rozdělení (třeba ženu do týmu, kde žena chybí) a řekne kam. Hlídá přitom i dvojice, které nesmí být spolu. Když ho kvůli tomu nebo kvůli plným týmům nemá kam dát, řekne to a zařadíte ho ručně. Ručně jde kohokoliv přesunout v seznamu ve sloupci Tým. Po zahájení soutěže se týmy už znovu nemíchají.
+
+**Někdo odešel.** Odškrtněte mu prezenci. Když ho zaškrtnete znovu, vrátí se do svého týmu. Tým, ve kterém nikdo nezbyl, aplikace červeně ohlásí.
+
+**Dorovnat týmy.** Když po odškrtnutí nebo přidání lidí nejsou týmy stejně velké, klikněte na **Dorovnat týmy**. Aplikace přesune co nejméně lidí a před potvrzením ukáže všechny přesuny. Ostatní týmy zůstanou, jak byly. **Zamíchat znovu** naopak rozdělí všechny od začátku a vytištěné karty týmů pak neplatí. Zamíchat jde jen do začátku soutěže.
 
 **Rozdělení ke schválení a přenos.** Tlačítko **Rozdělení do Excelu** stáhne soubor se dvěma listy: týmy se jmény a seznam podle abecedy. Pošlete ho klientovi. Chce někoho přehodit? Ať v listu „Rozdělení do týmů“ přepíše číslo ve sloupci Tým, nic jiného měnit nemusí. Na akci založte novou soutěž (sekce Soutěže, tlačítko Nová soutěž) a v Účastnících načtěte tento soubor jako seznam. Aplikace pozná sloupec Tým, ukáže kolik týmů a lidí v souboru je, a po potvrzení převezme rozdělení přesně podle souboru, včetně počtu týmů. Nic se znovu nemíchá. Takhle přenesete rozdělení i na jiný počítač nebo do jiné soutěže. Načíst rozdělení jde jen před zahájením soutěže. V jednom týmu může být nejvýš 6 lidí a týmy musí být číslované od 1 bez mezer.
 
@@ -159,6 +166,13 @@ Celé zapojení jednou vyzkoušejte se **Zkušební soutěží**. U varianty 1 z
 
 Kvalifikace je vždy v režimu **Trénink**, všechna další kola v režimu **CPR Game**.
 
+**Podle čeho se určuje pořadí v rozjížďce:**
+
+* **Kvalifikace (Trénink)**: podle celkového skóre v procentech.
+* **CPR Game**: podle pořadí, které ukáže QCPR a které lektor zapíše (1 je nejlepší). Procenta jsou tu nepovinná a o pořadí v rozjížďce nerozhodují.
+
+O postupu rozhoduje vždy jen výkon z daného kola. Lepší výsledek v kvalifikaci v dalších kolech nikomu k postupu nepomůže. Dřívější výsledky smí ovlivnit jen to, do které skupiny už postupující tým půjde.
+
 ### Formát 19 až 24 (soutěž na 6 figurínách)
 
 1. **Kvalifikace** (Trénink): 4 rozjížďky. Z každé postupují první 4, tedy 16.
@@ -168,11 +182,11 @@ Kvalifikace je vždy v režimu **Trénink**, všechna další kola v režimu **C
 5. **2 semifinále** po 6 (los nebo had), z každého první 3.
 6. **Finále** 6 týmů.
 
-Shodu na hranici postupu (4. a 5. místo, 5. a 6. místo v rozjížďce), shodu mezi 1. až 4. místem v rozjížďce (mění nasazení) nebo shodu, která mění rozdělení do rozstřelů, rozhoduje lektor.
+Shodu v kvalifikaci na hranici postupu (4. a 5. místo, 5. a 6. místo v rozjížďce), shodu mezi 1. až 4. místem v rozjížďce (mění nasazení) nebo shodu, která mění rozdělení do rozstřelů, rozhoduje lektor.
 
-Celkové pořadí je turnajové: kdo došel dál, je výš. Kdo vypadl ve stejném kole, řadí se podle místa v rozjížďce, pak podle procent. Výsledky kola se započítají po jeho uzavření, finále hned. Poražení z boje o 17. místo jsou na 19. až 21. místě, z boje o 18. místo na 22. až 24. Jen u 25 až 48 týmů se kvalifikace počítá ze všech rozjížděk dohromady podle procent.
+Celkové pořadí je turnajové: kdo došel dál, je výš. Kdo vypadl ve stejném kole, řadí se podle místa v rozjížďce, pak podle procent. Když na stejném místě někomu procenta chybí, mají ty týmy místo sdílené, chybějící hodnota se nikdy nebere jako nula. Výsledky kola se započítají po jeho uzavření, finále hned, jakmile jsou všechny jeho výsledky zveřejněné. Jen u 7 až 12 týmů se s výsledky finále čeká, až bude uzavřené nebo zrušené i malé finále. Poražení z boje o 17. místo jsou při 24 týmech na 19. až 21. místě, z boje o 18. místo na 22. až 24. Jen u 25 až 48 týmů se kvalifikace počítá ze všech rozjížděk dohromady podle procent.
 
-Tým má nejméně 4 lidi. Při méně než 8 lidech aplikace doporučí jednotlivce. Jednotlivců může být nejvýš 48.
+Aplikace navrhuje týmy nejlépe po 4 až 5 lidech. Menší navrhne, jen když to počtem lidí jinak nevychází, nejmenší tým je dvojice. Velikost jde v plánu upravit. Při méně než 8 lidech aplikace doporučí jednotlivce. Týmů i jednotlivců může být nejvýš 48.
 
 ## Průběh soutěže
 
@@ -182,28 +196,71 @@ Na začátku úvodu klikněte na **Zahájit soutěž**. Od té chvíle aplikace 
 
 V sekci **Kolo**:
 
-1. **Připravit kolo.** Aplikace rozdělí soutěžící do rozjížděk. Nahoře je pokyn, co nastavit v QCPR (režim a délka).
+1. **Připravit kolo.** Aplikace rozdělí soutěžící do rozjížděk. Nahoře je pokyn, co nastavit v QCPR (režim a délka). Každá rozjížďka má svou kartu a otevřená je vždy jen jedna, ta na řadě. Ostatní jsou sbalené, kliknutím na název je otevřete.
 2. **Vyvolat na obrazovku.** Obrazovka ukáže rozjížďku s barvami figurín a jmény. Vyvolání vždy přepne obrazovku zpět na AUTOMATICKY, i když byla předtím ručně přepnutá jinam. Hotovou rozjížďku jde vyvolat znovu tlačítkem **Znovu na obrazovku**.
 3. **Start a čas jen v QCPR.** Aplikace nic nespouští ani neodpočítává, dvě ručně spouštěné hodiny by se nikdy nesešly. V Tréninku startuje každý tým v QCPR sám, jakmile je připravený. V CPR Game spustí Lektor 1 společný start v QCPR a odpočítá nahlas 3, 2, 1. Obrazovka během pokusu ukazuje **PROBÍHÁ · ČAS MĚŘÍ QCPR**. Rozjížďka končí posledním zveřejněným výsledkem. Když rozjížďka nevyužije všech 6 figurín (rozstřel, rozstřel ze shody, opravná rozjížďka), aplikace u ní napíše, které figuríny se použijí. Nepoužité figuríny nechte v QCPR připojené, jinak by čísla přestala sedět.
-4. **Zápis výsledku.** Klikněte na figurínu, zapište **celkové skóre** (povinné) a podle chuti dílčí hodnoty. **Zveřejnit** pošle výsledek na obrazovku a zápis se sám přesune na další tým v rozjížďce.
-5. **Uzavřít kolo.** Jde to, až jsou všechny výsledky zveřejněné a shody vyřešené. Když něco chybí, aplikace napíše co.
+4. **Zapsat výsledky.** Přímo v kartě rozjížďky je tabulka se 6 řádky, jeden pro každou figurínu. Zapište celou rozjížďku a klikněte na **Zveřejnit**. Všechny výsledky se na obrazovce ukážou najednou. Podrobnosti jsou v části **Zápis výsledků**.
+5. **Rozhodnout shodu**, když se objeví. Karta je hned pod rozjížďkou, které se týká.
+6. **Uzavřít kolo.** Jde to, až jsou všechny výsledky zveřejněné a shody vyřešené. Když něco chybí, aplikace vypíše tým, figurínu a rozjížďku a tlačítkem **Otevřít zápis** vás tam rovnou přenese.
+
+### Zápis výsledků
+
+| Kolo | Co zapsat | Co rozhoduje |
+|---|---|---|
+| Kvalifikace (Trénink) | **Celkem %**, povinné | procenta |
+| Ostatní kola (CPR Game) | **Pořadí** z QCPR, povinné, každé místo jen jednou | pořadí |
+
+* **Procenta v CPR Game** zapište, když to stíháte. Slouží pro statistiku a pro pořadí týmů, které vypadly ve stejném kole na stejném místě. Doplnit je jde i později přes **Opravit výsledky**. Když procenta nesedí se zapsaným pořadím, aplikace upozorní, ale platí pořadí.
+* **Hloubka, uvolnění, frekvence a poloha rukou** jsou pod tlačítkem **Hloubka a další hodnoty**. Povinné nejsou. Hodí se hlavně při stejných procentech v kvalifikaci, aplikace pak z nich navrhne, kdo je výš.
+* **Rozepsané hodnoty se neztratí**, ani když kartu sbalíte nebo stránku obnovíte.
+* **Chybí jeden výsledek?** Zapsané jde zveřejnit hned, aplikace se jen zeptá. Zbytek doplníte potom.
+* **Ještě nevyvolaná rozjížďka je zamčená**, aby se výsledky nezapsaly jinam. Nejdřív ji vyvolejte na obrazovku. Když ji potřebujete zapsat bez vyvolání, klikněte na **Zapsat i tak** a potvrďte, že výsledky patří opravdu sem.
+* **Ukončit** označí rozjížďku jako dokončenou, i když nemá všechny výsledky. Zapisovat jde dál.
 
 Klávesy při zápisu:
 
-* **Enter**: další pole, na posledním poli zveřejní.
-* **Ctrl+Enter**: zveřejnit hned.
-* **Alt+šipka dolů / nahoru**: další nebo předchozí figurína.
-* **Alt+1 až 6**: figurína podle čísla.
+* **Enter**: další pole, z posledního pole na tlačítko Zveřejnit.
+* **Ctrl+Enter** (nebo Cmd+Enter): zveřejnit celou rozjížďku.
 
-### Oprava, neplatný pokus, poznámka
+### Oprava, nenastoupil, neplatný pokus, poznámka
 
-* **Oprava zveřejněného výsledku**: otevřete figurínu, **Opravit výsledek**. Původní i nová hodnota se uloží do historie.
-* **Neplatný pokus** (technická chyba figuríny nebo QCPR): soutěžící jde znovu v nejbližší rozjížďce téhož kola, jinak v opravné rozjížďce. V bojích o postup jde znovu jen v rámci svého boje, například BOJ O 17. MÍSTO, OPRAVNÁ ROZJÍŽĎKA. V rozstřelu ze shody jde znovu v opakování svého rozstřelu, nikdy do rozstřelu jiné skupiny.
+**Oprava zveřejněného výsledku**: v kartě rozjížďky klikněte na **Opravit výsledky**, přepište hodnoty a **Uložit opravu**. Původní i nová hodnota se uloží do historie.
+
+Ostatní volby jsou pod tlačítkem **…** na konci řádku týmu:
+
+* **Nenastoupil**: tým odstoupil, nedostavil se nebo dál nechce. Zadáte důvod. Tým nejde znovu, nedostane žádná procenta a v kole je pod všemi, kdo výsledek mají. V lize dostane 0 bodů. Dokud je kolo otevřené, jde to vrátit tlačítkem **Zrušit nenastoupil, tým soutěží**. V rozstřelu ze shody tato volba není, tam rozstřel zrušte.
+* **Neplatný pokus**: jen při technické chybě figuríny nebo QCPR. Zadáte, co se stalo, a tým jde znovu v nejbližší rozjížďce téhož kola, jinak v opravné rozjížďce. V bojích o postup jde znovu jen v rámci svého boje, například BOJ O 17. MÍSTO, OPRAVNÁ ROZJÍŽĎKA. V rozstřelu ze shody jde znovu v opakování svého rozstřelu, nikdy do rozstřelu jiné skupiny.
 * **Poznámka**: například proč chybí dílčí hodnota. Na obrazovce se neukáže.
+
+**Tým nesoutěží, nebo selhala technika?** Na tom záleží. Neplatný pokus vždy znamená, že tým pojede znovu, a kolo na něj čeká. Když tým dál nesoutěží, použijte Nenastoupil.
+
+**Opravná rozjížďka** trvá stejně jako kolo. Než ji vyvoláte, jde v její kartě zkrátit. Stejnou délku pak nastavte v QCPR, pokyn nahoře ji ukazuje. V CPR Game zapište opakujícímu týmu místo v celé jeho skupině, ostatní se sami posunou.
+
+### Když kolo nejde uzavřít
+
+* **Tým výsledek mít nebude**: označte ho Nenastoupil, nebo klikněte na **Uzavřít kolo rozhodnutím pořadatele** a napište důvod. Všechny týmy bez výsledku pak dostanou Nenastoupil. Pozor, může to ovlivnit postup. Zadané výsledky nejdřív zveřejněte a shody rozhodněte.
+* **Chyba v předchozím kole, a další už je připravené**: dokud v novém kole není žádný výsledek, klikněte dole na **Zrušit přípravu kola**. Předchozí kolo pak jde opravit a další připravíte znovu.
+
+### Malé finále a finále
+
+U 7 až 12 týmů finále **nečeká na malé finále**. Když se malé finále zdrží, připravte a odehrajte finále a výsledky malého finále doplňte potom. Soutěž skončí, až jsou obě uzavřená. Do té doby obrazovka výsledky odehraného finále neukáže.
+
+Když se malé finále nedohraje, klikněte na **Zrušit malé finále** a napište důvod. Jeho výsledky se nezveřejní a místa za finále určí kvalifikace. Do začátku vyhlášení ho jde vrátit tlačítkem **Vrátit malé finále**.
 
 ### Shoda
 
-Aplikace shodu nikdy nerozhodne sama. Když stejné celkové skóre ovlivní postup nebo pořadí, objeví se karta **SHODA, ROZHODNE LEKTOR** se srovnáním dílčích hodnot (hloubka, uvolnění, frekvence, poloha rukou). Lektor klikne na jednotky od nejlepší a uloží rozhodnutí s parametrem nebo poznámkou. Když rozhodnout nejde, založí **rozstřel ze shody**: CPR Game, 1 minuta, za tým jeden člověk bez střídání. Po **Potvrdit výsledek rozstřelu** aplikace napíše, jak rozstřel dopadl a kam kdo jde, a obrazovka to na 20 sekund ukáže všem. Když rozstřel skončí znovu shodou, rozhodněte podle hodnot z rozstřelu, jinak tlačítkem **Lektor nemůže rozhodnout: další rozstřel**.
+Aplikace shodu nikdy nerozhodne sama. Navrhne pořadí a vy ho potvrdíte, změníte, nebo založíte rozstřel. Karta se objeví hned po rozjížďce, které se týká.
+
+**SHODA, ROZHODNE LEKTOR**: stejná procenta, která ovlivní postup nebo umístění. Porovnává se jen výkon ze stejné rozjížďky, v pořadí hloubka, uvolnění, frekvence, poloha rukou. Aplikace navrhne pořadí podle první hodnoty, která se liší.
+
+* **Potvrdit návrh**: souhlasíte s návrhem.
+* Hodnota chybí? Opište ji z QCPR přímo do karty a klikněte na **Uložit doplněné hodnoty**. Chybějící hodnota se nikdy nebere jako nula.
+* Chcete jiné pořadí? Klikněte na týmy od nejlepšího, vyberte parametr nebo napište poznámku a **Uložit rozhodnutí**.
+* Všechny čtyři hodnoty jsou stejné, nebo rozhodnout nejde? Klikněte na **Lektor nemůže rozhodnout: rozstřel**.
+
+**Rozstřel ze shody**: CPR Game, 1 minuta, za tým jeden člověk bez střídání. Po **Potvrdit výsledek rozstřelu** aplikace napíše, jak rozstřel dopadl a kam kdo jde, a obrazovka to na 20 sekund ukáže všem. Když rozstřel skončí znovu shodou, rozhodněte podle hodnot z rozstřelu, jinak tlačítkem **Lektor nemůže rozhodnout: další rozstřel**. Když ho týmy odmítnou nebo není čas, klikněte na **Zrušit rozstřel** a rozhodněte sami.
+
+**ROZDĚLENÍ DO SKUPIN, ROZHODNE LEKTOR**: týmy už postoupily a rozhoduje se jen, kdo půjde do které skupiny. Uzavření kola to neblokuje. Aplikace navrhne pořadí podle procent z kvalifikace, pak hloubky z kvalifikace a pak místa v kvalifikační rozjížďce. Návrh potvrďte, seřaďte týmy jinak, nebo klikněte na **Losovat**.
 
 ### Losování semifinále
 
@@ -219,7 +276,7 @@ Obrazovka se ovládá jen z administrace, sekce **Obraz.** Režim **AUTOMATICKY*
 
 **Co znamená obrazovka ve výsledcích a v cestě do finále:** limetková čára je hranice postupu. Červeně přeškrtnutá jednotka v soutěži jistě skončila, přeškrtne se, až když o ní nerozhoduje žádný další výsledek ani shoda. Štítek nebo popisek pod čarou říká, kam jednotka jde jinam (MALÉ FINÁLE, BOJ O POSTUP, ROZSTŘELY). Nad 18 jednotek ve sloupci ukazuje cesta do finále jen čísla.
 
-**Vyhlášení:** po uzavření finále klikejte na **Další**. Pod tlačítkem je vždy napsané, co další klik udělá.
+**Vyhlášení:** po uzavření finále (a malého finále, když se hraje) klikejte na **Další**. Nad tlačítkem je vždy napsané, co další klik udělá.
 
 1. Při 7 a více týmech první klik ukáže kartu **KONEČNÉ POŘADÍ, 7. AŽ 12. MÍSTO** (nebo až do posledního místa) se všemi týmy najednou, bez procent. Poděkujte všem, potlesk.
 2. Další kliky přepnou na tabulku konečného pořadí a odkryjí 6., 5. a 4. místo. Tyto týmy dostanou potlesk od stolů. Řádky 1 až 3 zůstanou zakryté s nápisem **NA STUPNÍCH VÍTĚZŮ**.
@@ -251,9 +308,22 @@ V sekci **Soutěže**:
 * **CSV konečného pořadí** a **CSV všech pokusů** (otevřete v Excelu nebo Numbers).
 * **Tisková výsledková listina** (v dialogu tisku lze zvolit Uložit jako PDF).
 * **Stáhnout zálohu teď**: soubor JSON s celou soutěží a historií.
+* **Nouzový Excel**: viz další kapitola.
 * **Nová soutěž** pro další akci.
 
 Starší soutěže zůstávají v seznamu a jdou otevřít jen pro čtení. Postup, jak začít novou soutěž a smazat starou, je v kapitole **Nová soutěž a smazání staré**.
+
+**Průměr všech pokusů** najdete v sekci **Pořadí**, v tiskové listině a v CSV konečného pořadí. Je to průměr celkového skóre ze všech pokusů, u kterých jsou zapsaná procenta, v závorce je jejich počet. Rozstřely ze shody se nepočítají. O pořadí nerozhoduje a na projektoru není.
+
+## Nouzový Excel
+
+Sešit se vzorci, ve kterém jde soutěž dohrát, kdyby aplikace přestala fungovat. Tlačítko **Nouzový Excel** je po potvrzení plánu v sekci **Plán** a v sekci **Soutěže**, část Export.
+
+* **Kdy ho stáhnout:** před startem a po každém kole. Je v něm to, co bylo zveřejněné ve chvíli stažení.
+* **Jak s ním pracovat:** pište jen do žlutých políček. V kvalifikaci procenta, v kolech CPR Game pořadí. Když tým nenastoupil, napište místo toho písmeno N. Další kola a průběžné pořadí se dopočítají samy. Návod je i na prvním listu.
+* **Shodu o postup nerozhodne.** Políčko v dalším kole zůstane prázdné, dokud pořadí nedoplníte.
+* **Zpátky do aplikace se nenačte.** Používejte ho, jen když aplikace opravdu nejde.
+* Jména účastníků v něm nejsou.
 
 ## Když se něco pokazí
 
@@ -265,8 +335,15 @@ Starší soutěže zůstávají v seznamu a jdou otevřít jen pro čtení. Post
 | Displej MacBooku zčernal, když je obrazovka přes celou plochu | Plocha a Dock, Mission Control: zapněte Monitory mají oddělené prostory. |
 | Okno obrazovky se zavřelo, horní lišta ukazuje Obrazovka není otevřená | Sekce Obraz., Otevřít obrazovku. Nic se neztratí. |
 | „Administrace je už otevřená v jiném okně“ | Zapisovat smí jen jedno okno administrace. Pracujte v tom původním. Když ho nemůžete najít, klikněte na **Převzít zápis do tohoto okna**. Nic se neztratí, staré okno se zamkne a ukáže „Zápis převzalo jiné okno“, tlačítkem Převzít zpět ho jde zase použít. |
+| Kolo nejde uzavřít | Pod nadpisem Uzavření kola je seznam, co chybí. Klikněte na **Otevřít zápis**. Když tým výsledek mít nebude, označte ho Nenastoupil. |
+| Tým odstoupil nebo nepřišel | V jeho řádku **…**, **Nenastoupil**. Ne Neplatný pokus, na ten by kolo čekalo. |
+| Zápis je zamčený | Rozjížďka ještě nebyla na obrazovce. Klikněte na **Vyvolat na obrazovku**. |
+| Výsledky jsou zapsané u špatného týmu | **Opravit výsledky** v kartě rozjížďky. Když už je připravené další kolo bez výsledků, nejdřív **Zrušit přípravu kola**. |
+| Malé finále se zdrželo | Pokračujte finále, na malé finále nečeká. Když se nedohraje, zrušte ho. |
+| „Aplikace narazila na chybu“ | Klikněte na **Obnovit stránku**, výsledky jsou uložené. Když se to opakuje, stáhněte zálohu a pokračujte v nouzovém Excelu nebo na papíře. Obrazovka na projektoru se zkusí obnovit sama. |
+| Aplikace nejde vůbec | Pokračujte v nouzovém Excelu, nebo podle papírové zálohy turnaje. |
 | Prohlížeč spadl nebo se restartoval MacBook | Otevřete aplikaci znovu. Soutěž pokračuje tam, kde skončila. |
-| Je potřeba jiný počítač | Na starém stáhněte zálohu (nebo vezměte soubor POSLEDNI ze složky záloh), na novém ji načtěte na úvodní obrazovce. |
+| Je potřeba jiný počítač | Na starém stáhněte zálohu (nebo vezměte soubor POSLEDNI ze složky záloh), na novém ji načtěte na úvodní obrazovce. Když tam soutěž už je, aplikace před přepsáním sama stáhne současný stav a varuje, když je načítaná záloha starší. |
 | Varianta B hlásí chybějící Python | Potvrďte instalaci nástrojů pro vývojáře, nebo použijte aplikaci z webu. |
 | Varianta B hlásí obsazený port | Aplikace už běží. Soubor Spustit jen otevře prohlížeč. |
 
